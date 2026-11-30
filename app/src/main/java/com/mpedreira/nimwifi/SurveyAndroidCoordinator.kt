@@ -1,6 +1,7 @@
 package com.mpedreira.nimwifi
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -33,9 +34,10 @@ internal class SurveyAndroidCoordinator(
         ActivityResultContracts.TakePicture()
     ) { callbacks.onPictureCaptured(it) }
 
+    // The page that says what to look for comes first; going back from it is a cancellation (null).
     private val selectFloorMapLauncher = activity.registerForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { callbacks.onFloorMapSelected(it) }
+        ActivityResultContracts.StartActivityForResult()
+    ) { result -> callbacks.onFloorMapSelected(result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK }) }
 
     private val saveEsxLauncher = activity.registerForActivityResult(
         ActivityResultContracts.CreateDocument(ESX_MIME_TYPE)
@@ -91,7 +93,7 @@ internal class SurveyAndroidCoordinator(
 
     fun takePicture(uri: Uri) = takePictureLauncher.launch(uri)
 
-    fun selectFloorMap() = selectFloorMapLauncher.launch("image/*")
+    fun selectFloorMap() = selectFloorMapLauncher.launch(SelectFileActivity.intent(activity, FileChoice.ADD_FLOOR_PLAN))
 
     fun createEsxDocument(suggestedName: String) = saveEsxLauncher.launch(suggestedName)
 

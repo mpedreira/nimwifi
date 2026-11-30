@@ -2,6 +2,14 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0.
 
+## Unreleased
+
+### Added
+- **A page before the file picker** that says what to look for: for the floor plan of a new project and for *Add floor* (a PNG or JPG of the whole floor seen from above; WebP and HEIC also work; one image per floor; the scale is set later in the survey) and for *Open ESX or project copy* (an `.esx`, a project copy ZIP or an export ZIP, and what each brings). After the picker, the chosen file is shown with a preview and only **Continue** takes it, so a wrong pick can be changed first. In English and Spanish.
+
+### Fixed
+- The iPerf3 control connection is retried (4 attempts, 100 ms) when refused: an iPerf3 server closes its port for a few milliseconds while it handles a connection (such as each latency sample), and a connect in that gap failed the download with `connection_refused` although the server was up.
+
 ## 4.2.2
 
 Same app as 4.2.1 with the monochrome style; published as the debug APK (`com.mpedreira.nimwifi.debug`).

@@ -482,4 +482,37 @@ SHA-256: %1$s</string>
     <string name="action_points_by_verdict">Colour points by verdict</string>
     <string name="points_by_verdict_on">Points by verdict: green meets, red does not, grey not conclusive. Coverage stays by signal.</string>
     <string name="points_by_verdict_off">Points by signal: green good, orange weak, red SSID not detected.</string>
+    <!-- Page before the file picker: what to look for -->
+    <string name="select_file_intro">The next step opens a file picker on your phone. This is what to look for:</string>
+    <string name="select_file_title_add_floor">Add floor</string>
+    <string name="select_file_heading_floor_plan">Choose the image of the floor plan</string>
+    <string name="select_file_heading_add_floor">Choose the image of the new floor</string>
+    <string name="select_file_heading_project">Choose the file to open</string>
+    <string name="select_file_choose_image">Choose image</string>
+    <string name="select_file_choose_file">Choose file</string>
+    <string name="select_file_choose_another">Choose another file</string>
+    <string name="select_file_choose_another_image">Choose another image</string>
+    <string name="select_file_continue">Continue</string>
+    <string name="select_file_selected">Selected</string>
+    <string name="select_file_preview_cd">Preview of the selected image</string>
+    <string-array name="select_floor_plan_tips">
+        <item>An image of the floor plan seen from above: PNG or JPG (WebP and HEIC also work, up to 150 MB).</item>
+        <item>The whole floor in one image, sharp enough to tell aisles and racks apart.</item>
+        <item>One image per floor. This one starts the project; you add the other floors later from the survey screen.</item>
+        <item>Nothing to prepare for the scale: you set it in the survey by marking a distance you know.</item>
+        <item>Look in Downloads, Photos, Drive or any other place the picker offers.</item>
+    </string-array>
+    <string-array name="select_add_floor_tips">
+        <item>An image of the floor plan seen from above: PNG or JPG (WebP and HEIC also work, up to 150 MB).</item>
+        <item>The whole floor in one image, sharp enough to tell aisles and racks apart.</item>
+        <item>One image per floor. This one becomes a new floor of the project; the floors you already have stay as they are.</item>
+        <item>Nothing to prepare for the scale: you set it on that floor by marking a distance you know.</item>
+        <item>Look in Downloads, Photos, Drive or any other place the picker offers.</item>
+    </string-array>
+    <string-array name="select_project_file_tips">
+        <item>An Ekahau survey: a file ending in .esx. The original file is kept unchanged.</item>
+        <item>Or a nimWifi project copy: the ZIP made with “Back up project”. It restores everything, with the same IDs.</item>
+        <item>An export ZIP (results plus ESX) also opens, but it only brings what the ESX holds; the app tells you what is left out.</item>
+        <item>Look in Downloads, Drive or wherever you saved or received the file.</item>
+    </string-array>
 </resources>

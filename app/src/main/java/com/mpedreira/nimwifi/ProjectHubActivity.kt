@@ -33,9 +33,10 @@ class ProjectHubActivity : AppCompatActivity() {
     private var isBusy = false
     private var recentProjectsLoadJob: Job? = null
 
+    /** The page that says what to look for, then the picker; returns the chosen plan image. */
     private val selectMapLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            uri?.let(::openCreateProjectForm)
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) result.data?.data?.let(::openCreateProjectForm)
         }
 
     private val createProjectLauncher =
@@ -56,8 +57,8 @@ class ProjectHubActivity : AppCompatActivity() {
         }
 
     private val openEsxLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            uri?.let(::prepareEsxImport)
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) result.data?.data?.let(::prepareEsxImport)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,18 +111,10 @@ class ProjectHubActivity : AppCompatActivity() {
                 .show()
         }
         binding.newProjectButton.setOnClickListener {
-            if (!isBusy) selectMapLauncher.launch(arrayOf("image/*"))
+            if (!isBusy) selectMapLauncher.launch(SelectFileActivity.intent(this, FileChoice.FLOOR_PLAN))
         }
         binding.openEsxButton.setOnClickListener {
-            if (!isBusy) {
-                openEsxLauncher.launch(
-                    arrayOf(
-                        ESX_MIME_TYPE,
-                        "application/zip",
-                        "application/octet-stream"
-                    )
-                )
-            }
+            if (!isBusy) openEsxLauncher.launch(SelectFileActivity.intent(this, FileChoice.PROJECT_FILE))
         }
         binding.retryRecentProjectsButton.setOnClickListener { refreshRecentProjects() }
     }

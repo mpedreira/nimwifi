@@ -96,7 +96,7 @@ This is a debug-signed APK (`com.mpedreira.nimwifi.debug`), not a production-sig
 ## How to Use
 
 ### Projects
-1.  On the start screen, tap **"New project"** and select the first floor-plan image, or tap **"Open ESX project"**.
+1.  On the start screen, tap **"New project"** or **"Open ESX or project copy"**. A page first says what to look for (a PNG or JPG of the floor plan seen from above; or an `.esx` / project copy ZIP) and opens the file picker; the chosen file is shown and you confirm it with **Continue** (or pick another). **Add floor…** in the survey screen opens the same page.
 2.  A multi-floor ESX is imported as one project and initially opens on its first floor.
 3.  Use the anchored **Floor** dropdown on the survey screen to switch floors. Its last item, **Add floor…**, creates another named floor.
 4.  Projects are copied into app-owned storage, autosaved, and appear under **Recent projects** for later use. For an imported project, the complete original ESX is retained as an immutable source archive.

@@ -482,4 +482,37 @@ SHA-256: %1$s</string>
     <string name="action_points_by_verdict">Colorear puntos por veredicto</string>
     <string name="points_by_verdict_on">Puntos por veredicto: verde cumple, rojo no cumple, gris no concluyente. La cobertura sigue por señal.</string>
     <string name="points_by_verdict_off">Puntos por señal: verde buena, naranja débil, rojo SSID no detectado.</string>
+    <!-- Page before the file picker: what to look for -->
+    <string name="select_file_intro">El siguiente paso abre un selector de archivos del móvil. Esto es lo que debes buscar:</string>
+    <string name="select_file_title_add_floor">Añadir planta</string>
+    <string name="select_file_heading_floor_plan">Elige la imagen del plano</string>
+    <string name="select_file_heading_add_floor">Elige la imagen de la nueva planta</string>
+    <string name="select_file_heading_project">Elige el archivo que abrir</string>
+    <string name="select_file_choose_image">Elegir imagen</string>
+    <string name="select_file_choose_file">Elegir archivo</string>
+    <string name="select_file_choose_another">Elegir otro archivo</string>
+    <string name="select_file_choose_another_image">Elegir otra imagen</string>
+    <string name="select_file_continue">Continuar</string>
+    <string name="select_file_selected">Seleccionado</string>
+    <string name="select_file_preview_cd">Vista previa de la imagen seleccionada</string>
+    <string-array name="select_floor_plan_tips">
+        <item>Una imagen del plano visto desde arriba: PNG o JPG (también sirven WebP y HEIC, hasta 150 MB).</item>
+        <item>La planta entera en una sola imagen, con nitidez suficiente para distinguir pasillos y estanterías.</item>
+        <item>Una imagen por planta. Esta inicia el proyecto; las demás plantas las añades después desde la pantalla del survey.</item>
+        <item>No tienes que preparar la escala: se fija en el survey marcando una distancia que conozcas.</item>
+        <item>Búscala en Descargas, Fotos, Drive o en cualquier otro sitio que ofrezca el selector.</item>
+    </string-array>
+    <string-array name="select_add_floor_tips">
+        <item>Una imagen del plano visto desde arriba: PNG o JPG (también sirven WebP y HEIC, hasta 150 MB).</item>
+        <item>La planta entera en una sola imagen, con nitidez suficiente para distinguir pasillos y estanterías.</item>
+        <item>Una imagen por planta. Esta será una planta nueva del proyecto; las que ya tienes no cambian.</item>
+        <item>No tienes que preparar la escala: se fija en esa planta marcando una distancia que conozcas.</item>
+        <item>Búscala en Descargas, Fotos, Drive o en cualquier otro sitio que ofrezca el selector.</item>
+    </string-array>
+    <string-array name="select_project_file_tips">
+        <item>Un survey de Ekahau: un archivo que termina en .esx. El archivo original se conserva sin cambios.</item>
+        <item>O una copia de proyecto de nimWifi: el ZIP creado con «Copia de seguridad del proyecto». Restaura todo, con los mismos ID.</item>
+        <item>Un ZIP de exportación (resultados más ESX) también se abre, pero solo trae lo que contiene el ESX; la app te dice qué se queda fuera.</item>
+        <item>Búscalo en Descargas, Drive o donde hayas guardado o recibido el archivo.</item>
+    </string-array>
 </resources>
