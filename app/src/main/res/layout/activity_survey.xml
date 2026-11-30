@@ -26,7 +26,7 @@
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/floorDropdownLayout"
-            style="@style/Widget.Material3.TextInputLayout.FilledBox.ExposedDropdownMenu"
+            style="@style/Widget.NimWifi.TextInputLayout.FilledBox.ExposedDropdownMenu"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
@@ -69,7 +69,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/skipSuggestionButton"
-        style="@style/Widget.Material3.Button.TonalButton"
+        style="@style/Widget.NimWifi.Button.Secondary"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_margin="12dp"
@@ -117,11 +117,10 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_margin="8dp"
-        app:cardElevation="6dp"
+        app:cardElevation="0dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Large">
+        app:layout_constraintStart_toStartOf="parent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -139,7 +138,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/stopAndGoModeButton"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.NimWifi.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -147,7 +146,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/continuousModeButton"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.NimWifi.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -166,7 +165,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/measureCoverageButton"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.NimWifi.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -175,7 +174,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/measurePerformanceButton"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.NimWifi.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -192,7 +191,7 @@
                 android:gravity="center"
                 android:minHeight="32dp"
                 android:text="@string/scan_hint_stop_and_go"
-                android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+                android:textAppearance="?attr/textAppearanceBodyMedium" />
 
             <TextView
                 android:id="@+id/surveySummaryText"
@@ -200,7 +199,7 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:maxLines="2"
-                android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                android:textAppearance="?attr/textAppearanceLabelMedium"
                 tools:text="2 points · 1 route · 3 notes" />
 
             <com.google.android.material.button.MaterialButton
@@ -222,7 +221,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/undoButton"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.NimWifi.Button.Text"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -233,7 +232,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/addNoteButton"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.NimWifi.Button.Text"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -244,7 +243,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/scaleButton"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.NimWifi.Button.Text"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -273,7 +272,7 @@
         android:id="@+id/projectOperationOverlay"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:background="#99000000"
+        android:background="@color/nw_bg_overlay"
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone"
@@ -312,7 +311,7 @@
                     android:layout_marginTop="16dp"
                     android:accessibilityLiveRegion="assertive"
                     android:gravity="center"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+                    android:textAppearance="?attr/textAppearanceBodyLarge" />
 
                 <LinearLayout
                     android:id="@+id/projectOperationErrorActions"
@@ -324,7 +323,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/closeProjectButton"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        style="@style/Widget.NimWifi.Button.Text"
                         android:layout_width="wrap_content"
                         android:layout_height="48dp"
                         android:text="@string/action_back_projects" />

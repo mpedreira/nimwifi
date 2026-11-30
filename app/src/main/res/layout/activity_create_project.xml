@@ -39,7 +39,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/create_project_explanation"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+                    android:textAppearance="?attr/textAppearanceBodyLarge" />
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
@@ -73,7 +73,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/selected_floor_plan_label"
-                                android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
+                                android:textAppearance="?attr/textAppearanceLabelLarge" />
 
                             <TextView
                                 android:id="@+id/floorPlanFileName"
@@ -82,7 +82,7 @@
                                 android:layout_marginTop="4dp"
                                 android:ellipsize="middle"
                                 android:maxLines="2"
-                                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                android:textAppearance="?attr/textAppearanceBodyMedium"
                                 tools:text="office-floor-plan.png" />
                         </LinearLayout>
                     </LinearLayout>
@@ -90,7 +90,7 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/projectNameLayout"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    style="@style/Widget.NimWifi.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
@@ -107,7 +107,7 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/firstFloorNameLayout"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    style="@style/Widget.NimWifi.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
@@ -136,7 +136,7 @@
         android:id="@+id/createProjectBusyOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#99000000"
+        android:background="@color/nw_bg_overlay"
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone">
@@ -170,7 +170,7 @@
                     android:accessibilityLiveRegion="assertive"
                     android:gravity="center"
                     android:text="@string/creating_project"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+                    android:textAppearance="?attr/textAppearanceBodyLarge" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </FrameLayout>

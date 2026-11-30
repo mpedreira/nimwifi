@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark icons on the system bars in light mode, light icons in dark mode (values-night). -->
+    <bool name="nw_light_system_bars">true</bool>
+</resources>

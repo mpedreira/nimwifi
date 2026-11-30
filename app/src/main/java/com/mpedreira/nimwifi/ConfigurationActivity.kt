@@ -281,13 +281,13 @@ class ConfigurationActivity : AppCompatActivity() {
 
     private fun header(text: String) = TextView(this).apply {
         this.text = text
-        setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
+        setTextAppearance(R.style.TextAppearance_NimWifi_TitleMedium)
         setPadding(0, dp(20), 0, dp(4))
     }
 
     private fun note(text: String) = TextView(this).apply {
         this.text = text
-        setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+        setTextAppearance(R.style.TextAppearance_NimWifi_BodySmall)
         setPadding(0, dp(4), 0, dp(4))
     }
 

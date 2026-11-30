@@ -22,7 +22,7 @@
             android:id="@+id/projectThumbnail"
             android:layout_width="72dp"
             android:layout_height="64dp"
-            android:background="#E0E0E0"
+            android:background="@color/nw_bg_low"
             android:importantForAccessibility="no"
             android:scaleType="centerCrop" />
 
@@ -39,7 +39,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+                android:textAppearance="?attr/textAppearanceTitleMedium" />
 
             <TextView
                 android:id="@+id/projectDetails"
@@ -48,7 +48,8 @@
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
         <ImageButton

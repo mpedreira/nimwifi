@@ -1,9 +1,229 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!--
+        Monochrome style (4.1.2): colours from colors.xml (light and dark), square corners, thin
+        lines instead of shadows, and the system sans-serif at medium and regular weights.
+    -->
     <style name="Base.Theme.NimWifi" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">@bool/nw_light_system_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/nw_light_system_bars</item>
+
+        <!-- Colour roles: black and white; colour only for state. -->
+        <item name="colorPrimary">@color/nw_content</item>
+        <item name="colorOnPrimary">@color/nw_content_inverse</item>
+        <item name="colorPrimaryContainer">@color/nw_bg_pressed</item>
+        <item name="colorOnPrimaryContainer">@color/nw_content</item>
+        <item name="colorSecondary">@color/nw_content</item>
+        <item name="colorOnSecondary">@color/nw_content_inverse</item>
+        <!-- Selected (checked) = inverted: black fill, white text. -->
+        <item name="colorSecondaryContainer">@color/nw_content</item>
+        <item name="colorOnSecondaryContainer">@color/nw_content_inverse</item>
+        <item name="colorTertiary">@color/nw_content</item>
+        <item name="colorOnTertiary">@color/nw_content_inverse</item>
+        <item name="colorTertiaryContainer">@color/nw_bg_pressed</item>
+        <item name="colorOnTertiaryContainer">@color/nw_content</item>
+        <item name="colorError">@color/nw_danger</item>
+        <item name="colorOnError">@color/nw_content_inverse</item>
+        <item name="colorErrorContainer">@color/nw_danger_low</item>
+        <item name="colorOnErrorContainer">@color/nw_danger</item>
+        <item name="android:colorBackground">@color/nw_bg</item>
+        <item name="colorOnBackground">@color/nw_content</item>
+        <item name="colorSurface">@color/nw_bg</item>
+        <item name="colorOnSurface">@color/nw_content</item>
+        <item name="colorSurfaceVariant">@color/nw_bg_low</item>
+        <item name="colorOnSurfaceVariant">@color/nw_content_low</item>
+        <item name="colorSurfaceInverse">@color/nw_content</item>
+        <item name="colorOnSurfaceInverse">@color/nw_content_inverse</item>
+        <item name="colorOutline">@color/nw_border</item>
+        <item name="colorOutlineVariant">@color/nw_border_low</item>
+        <item name="colorSurfaceDim">@color/nw_bg_low</item>
+        <item name="colorSurfaceBright">@color/nw_bg</item>
+        <item name="colorSurfaceContainerLowest">@color/nw_bg</item>
+        <item name="colorSurfaceContainerLow">@color/nw_bg</item>
+        <item name="colorSurfaceContainer">@color/nw_bg_low</item>
+        <item name="colorSurfaceContainerHigh">@color/nw_bg</item>
+        <item name="colorSurfaceContainerHighest">@color/nw_bg_pressed</item>
+
+        <!-- Square corners everywhere (buttons, cards, fields, dialogs, menus). -->
+        <item name="shapeAppearanceCornerExtraSmall">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.NimWifi.Square</item>
+
+        <!-- Components. -->
+        <item name="materialButtonStyle">@style/Widget.NimWifi.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.NimWifi.Button.Outlined</item>
+        <item name="borderlessButtonStyle">@style/Widget.NimWifi.Button.Text</item>
+        <item name="materialCardViewStyle">@style/Widget.NimWifi.CardView</item>
+        <item name="textInputStyle">@style/Widget.NimWifi.TextInputLayout.OutlinedBox</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.NimWifi.MaterialAlertDialog</item>
+
+        <!-- Type: system sans-serif, medium for titles and labels, regular for text. -->
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.NimWifi.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.NimWifi.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.NimWifi.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.NimWifi.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.NimWifi.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.NimWifi.TitleSmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.NimWifi.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.NimWifi.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.NimWifi.LabelSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.NimWifi.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.NimWifi.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.NimWifi.BodySmall</item>
     </style>
 
     <style name="Theme.NimWifi" parent="Base.Theme.NimWifi" />
+
+    <!-- Shape -->
+    <style name="ShapeAppearance.NimWifi.Square" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">0dp</item>
+    </style>
+
+    <!-- Type -->
+    <style name="TextAppearance.NimWifi.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+    <style name="TextAppearance.NimWifi.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+    <style name="TextAppearance.NimWifi.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">400</item>
+    </style>
+    <style name="TextAppearance.NimWifi.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">500</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.NimWifi.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.NimWifi.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.NimWifi.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">500</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.NimWifi.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.NimWifi.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+    <style name="TextAppearance.NimWifi.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">400</item>
+    </style>
+    <style name="TextAppearance.NimWifi.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">400</item>
+    </style>
+    <style name="TextAppearance.NimWifi.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">400</item>
+    </style>
+
+    <!-- Buttons: filled black, outlined with a 1 dp black line, text; all square, 48 dp tall. -->
+    <style name="Widget.NimWifi.Button" parent="Widget.Material3.Button">
+        <item name="shapeAppearance">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+    </style>
+    <style name="Widget.NimWifi.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+        <item name="strokeColor">@color/nw_button_stroke</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+    <style name="Widget.NimWifi.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+    </style>
+    <!-- Secondary: light grey fill, black text. -->
+    <style name="Widget.NimWifi.Button.Secondary" parent="Widget.Material3.Button.TonalButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+        <item name="backgroundTint">@color/nw_bg_low</item>
+        <item name="android:textColor">@color/nw_content</item>
+        <item name="iconTint">@color/nw_content</item>
+        <item name="rippleColor">@color/nw_bg_pressed</item>
+    </style>
+
+    <!-- Cards: flat, no shadow, a thin low-contrast line. -->
+    <style name="Widget.NimWifi.CardView" parent="Widget.Material3.CardView.Outlined">
+        <item name="shapeAppearance">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="cardBackgroundColor">?attr/colorSurface</item>
+        <item name="shapeAppearanceOverlay">@null</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeColor">@color/nw_border_low</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <!-- Text fields: 1 dp black line, grey on hover, blue when focused, no rounding. -->
+    <style name="Widget.NimWifi.TextInputLayout.OutlinedBox" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/nw_field_stroke</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">2dp</item>
+        <item name="boxCornerRadiusTopStart">0dp</item>
+        <item name="boxCornerRadiusTopEnd">0dp</item>
+        <item name="boxCornerRadiusBottomStart">0dp</item>
+        <item name="boxCornerRadiusBottomEnd">0dp</item>
+        <item name="hintTextColor">@color/nw_field_hint</item>
+        <item name="boxStrokeErrorColor">@color/nw_danger</item>
+    </style>
+    <style name="Widget.NimWifi.TextInputLayout.OutlinedBox.ExposedDropdownMenu" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="boxStrokeColor">@color/nw_field_stroke</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">2dp</item>
+        <item name="boxCornerRadiusTopStart">0dp</item>
+        <item name="boxCornerRadiusTopEnd">0dp</item>
+        <item name="boxCornerRadiusBottomStart">0dp</item>
+        <item name="boxCornerRadiusBottomEnd">0dp</item>
+        <item name="hintTextColor">@color/nw_field_hint</item>
+        <item name="boxStrokeErrorColor">@color/nw_danger</item>
+    </style>
+    <style name="Widget.NimWifi.TextInputLayout.FilledBox.ExposedDropdownMenu" parent="Widget.Material3.TextInputLayout.FilledBox.ExposedDropdownMenu">
+        <item name="boxBackgroundColor">@color/nw_bg_low</item>
+        <item name="boxStrokeColor">@color/nw_field_stroke</item>
+        <item name="boxCornerRadiusTopStart">0dp</item>
+        <item name="boxCornerRadiusTopEnd">0dp</item>
+        <item name="hintTextColor">@color/nw_field_hint</item>
+    </style>
+
+    <!-- Dialogs: square, white, title in medium weight. -->
+    <style name="ThemeOverlay.NimWifi.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/MaterialAlertDialog.NimWifi</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/MaterialAlertDialog.NimWifi.Title.Text</item>
+    </style>
+    <style name="MaterialAlertDialog.NimWifi" parent="MaterialAlertDialog.Material3">
+        <item name="shapeAppearance">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="shapeAppearanceOverlay">@null</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+    </style>
+    <style name="MaterialAlertDialog.NimWifi.Title.Text" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textAppearance">?attr/textAppearanceTitleLarge</item>
+    </style>
 </resources>
