@@ -32,7 +32,7 @@ class Iperf3Client(
     fun run(address: InetAddress, port: Int, durationSeconds: Int, direction: Direction): TransferResult {
         val cookie = newCookie()
         val reverse = direction == Direction.DOWNLOAD
-        openSocket(address, port, durationSeconds).use { control ->
+        openSocket(address, port, durationSeconds, retryRefused = true).use { control ->
             val input = DataInputStream(control.getInputStream().buffered())
             val output = DataOutputStream(control.getOutputStream())
             output.write(cookie)
@@ -85,12 +85,30 @@ class Iperf3Client(
         }
     }
 
-    private fun openSocket(address: InetAddress, port: Int, durationSeconds: Int): Socket =
-        control.track(socketFactory.createSocket()).apply {
-            tcpNoDelay = true
-            soTimeout = (durationSeconds + CONTROL_GRACE_SECONDS) * 1_000
-            connect(InetSocketAddress(address, port), connectTimeoutMillis)
+    /**
+     * [retryRefused]: the control connection is retried a few times when refused. An iperf3 server
+     * closes its listening port while it handles a connection (such as each latency probe sample
+     * just before the transfer) and opens it again a few milliseconds later; a connect in between
+     * is refused although the server is up. A server that is really down still fails, after
+     * [CONNECT_ATTEMPTS] attempts. Data streams are not retried: the server is already in the test.
+     */
+    private fun openSocket(address: InetAddress, port: Int, durationSeconds: Int, retryRefused: Boolean = false): Socket {
+        var attempt = 0
+        while (true) {
+            val socket = control.track(socketFactory.createSocket())
+            try {
+                socket.tcpNoDelay = true
+                socket.soTimeout = (durationSeconds + CONTROL_GRACE_SECONDS) * 1_000
+                socket.connect(InetSocketAddress(address, port), connectTimeoutMillis)
+                return socket
+            } catch (e: java.net.ConnectException) {
+                runCatching { socket.close() }
+                control.untrack(socket)
+                if (!retryRefused || ++attempt >= CONNECT_ATTEMPTS) throw e
+                Thread.sleep(CONNECT_RETRY_MILLIS)
+            }
         }
+    }
 
     /** Counts bytes until the deadline, then keeps draining so the server sender never blocks. */
     private fun receive(stream: Socket, durationSeconds: Int): Transfer {
@@ -214,6 +232,8 @@ class Iperf3Client(
         const val BLOCK_SIZE = 128 * 1024
         const val MAX_JSON_BYTES = 1_000_000
         const val CONTROL_GRACE_SECONDS = 10
+        const val CONNECT_ATTEMPTS = 4
+        const val CONNECT_RETRY_MILLIS = 100L
         const val NANOS_PER_SECOND = 1_000_000_000L
         const val CLIENT_VERSION = "3.12"
 

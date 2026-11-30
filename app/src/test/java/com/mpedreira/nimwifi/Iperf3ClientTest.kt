@@ -62,6 +62,64 @@ class Iperf3ClientTest {
         }
     }
 
+    @Test
+    fun theControlConnectionIsRetriedWhenTheServerIsBetweenListens() {
+        // The first two connects are refused (the server is re-opening its port); the third reaches it.
+        ServerSocket(0).use { socket ->
+            thread(isDaemon = true) {
+                socket.accept().use { connection ->
+                    connection.getInputStream().readNBytes(37)
+                    connection.getOutputStream().apply { write(-1); flush() } // ACCESS_DENIED
+                    Thread.sleep(200)
+                }
+            }
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            val factory = object : javax.net.SocketFactory() {
+                override fun createSocket(): java.net.Socket = object : java.net.Socket() {
+                    override fun connect(endpoint: java.net.SocketAddress, timeout: Int) {
+                        if (attempts.incrementAndGet() <= 2) throw java.net.ConnectException("Connection refused")
+                        super.connect(endpoint, timeout)
+                    }
+                }
+                override fun createSocket(host: String?, port: Int): java.net.Socket = throw UnsupportedOperationException()
+                override fun createSocket(host: String?, port: Int, localHost: java.net.InetAddress?, localPort: Int): java.net.Socket = throw UnsupportedOperationException()
+                override fun createSocket(host: java.net.InetAddress?, port: Int): java.net.Socket = throw UnsupportedOperationException()
+                override fun createSocket(address: java.net.InetAddress?, port: Int, localAddress: java.net.InetAddress?, localPort: Int): java.net.Socket = throw UnsupportedOperationException()
+            }
+            try {
+                Iperf3Client(factory).run(java.net.InetAddress.getByName("127.0.0.1"), socket.localPort, 1, Iperf3Client.Direction.DOWNLOAD)
+                fail("expected IOException")
+            } catch (expected: IOException) {
+                // Reached the server on the third attempt: it answered "busy", not "refused".
+                assertEquals(ErrorCodes.IPERF_BUSY, (expected as MeasurementException).code)
+            }
+            assertEquals(3, attempts.get())
+        }
+    }
+
+    @Test
+    fun aServerThatIsReallyDownStillFailsAfterTheAttempts() {
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val factory = object : javax.net.SocketFactory() {
+            override fun createSocket(): java.net.Socket = object : java.net.Socket() {
+                override fun connect(endpoint: java.net.SocketAddress, timeout: Int) {
+                    attempts.incrementAndGet()
+                    throw java.net.ConnectException("Connection refused")
+                }
+            }
+            override fun createSocket(host: String?, port: Int): java.net.Socket = throw UnsupportedOperationException()
+            override fun createSocket(host: String?, port: Int, localHost: java.net.InetAddress?, localPort: Int): java.net.Socket = throw UnsupportedOperationException()
+            override fun createSocket(host: java.net.InetAddress?, port: Int): java.net.Socket = throw UnsupportedOperationException()
+            override fun createSocket(address: java.net.InetAddress?, port: Int, localAddress: java.net.InetAddress?, localPort: Int): java.net.Socket = throw UnsupportedOperationException()
+        }
+        try {
+            Iperf3Client(factory).run(java.net.InetAddress.getByName("127.0.0.1"), 9, 1, Iperf3Client.Direction.UPLOAD)
+            fail("expected ConnectException")
+        } catch (expected: java.net.ConnectException) {
+            assertEquals(4, attempts.get())
+        }
+    }
+
     @Test(expected = IOException::class)
     fun failsWhenNothingListens() {
         val port = ServerSocket(0).use { it.localPort }
