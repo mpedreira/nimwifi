@@ -2,7 +2,9 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0.
 
-## Unreleased
+## 4.2.2
+
+Same app as 4.2.1 with the monochrome style; published as the debug APK (`com.mpedreira.nimwifi.debug`).
 
 ### Changed
 - **Monochrome style**: black on white (white on near-black in dark mode), flat surfaces with thin lines instead of shadows, square corners, filled-black and 1 dp-outlined buttons, square text fields (grey on hover, blue when focused), flat cards, square dialogs, and the system sans-serif at medium and regular weights. Colour is kept for state (focus, error) and for the map. Selected toggles are inverted (black fill, white text). Applies to every screen through the theme (`values/themes.xml`, `values/colors.xml`, `values-night/colors.xml`); no behaviour changes.
