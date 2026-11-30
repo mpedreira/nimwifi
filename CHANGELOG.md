@@ -2,7 +2,7 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0.
 
-## Unreleased
+## 4.2.3
 
 ### Added
 - **A page before the file picker** that says what to look for: for the floor plan of a new project and for *Add floor* (a PNG or JPG of the whole floor seen from above; WebP and HEIC also work; one image per floor; the scale is set later in the survey) and for *Open ESX or project copy* (an `.esx`, a project copy ZIP or an export ZIP, and what each brings). After the picker, the chosen file is shown with a preview and only **Continue** takes it, so a wrong pick can be changed first. In English and Spanish.
