@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Margin of a screen and the thin line between rows. -->
+    <dimen name="nw_screen_margin">32dp</dimen>
+    <dimen name="nw_hairline">0.5dp</dimen>
+</resources>

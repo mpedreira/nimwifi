@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- A project row: no box, a thin line under it; the whole row opens the project. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/recentProjectCard"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="10dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
-    app:cardUseCompatPadding="true">
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="88dp"
+        android:minHeight="112dp"
         android:orientation="horizontal"
-        android:padding="12dp">
+        android:paddingTop="16dp"
+        android:paddingBottom="16dp">
 
         <ImageView
             android:id="@+id/projectThumbnail"
-            android:layout_width="72dp"
-            android:layout_height="64dp"
+            android:layout_width="112dp"
+            android:layout_height="84dp"
             android:background="@color/nw_bg_low"
             android:importantForAccessibility="no"
             android:scaleType="centerCrop" />
@@ -29,7 +29,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:layout_marginStart="20dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -45,7 +45,7 @@
                 android:id="@+id/projectDetails"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="6dp"
                 android:ellipsize="end"
                 android:maxLines="2"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
@@ -61,4 +61,10 @@
             android:padding="12dp"
             android:src="@drawable/ic_more_vert" />
     </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/nw_hairline"
+        android:background="@color/nw_border_low"
+        android:importantForAccessibility="no" />
+</LinearLayout>

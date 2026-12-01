@@ -27,9 +27,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="24dp"
-                android:paddingTop="20dp"
-                android:paddingEnd="24dp"
+                android:paddingStart="@dimen/nw_screen_margin"
+                android:paddingTop="24dp"
+                android:paddingEnd="@dimen/nw_screen_margin"
                 android:paddingBottom="16dp">
 
                 <TextView
@@ -37,13 +37,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
-                    android:textAppearance="?attr/textAppearanceHeadlineMedium" />
+                    android:textAppearance="@style/TextAppearance.NimWifi.Display" />
 
                 <TextView
                     android:id="@+id/selectFileIntro"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="16dp"
                     android:text="@string/select_file_intro"
                     android:textAppearance="?attr/textAppearanceBodyLarge"
                     android:textColor="?attr/colorOnSurfaceVariant" />
@@ -52,7 +52,7 @@
                     android:id="@+id/selectFileTips"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
+                    android:layout_marginTop="28dp"
                     android:orientation="vertical" />
 
                 <com.google.android.material.card.MaterialCardView
@@ -110,10 +110,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="24dp"
+            android:paddingStart="@dimen/nw_screen_margin"
             android:paddingTop="8dp"
-            android:paddingEnd="24dp"
-            android:paddingBottom="16dp">
+            android:paddingEnd="@dimen/nw_screen_margin"
+            android:paddingBottom="24dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/selectFilePrimaryButton"

@@ -4,7 +4,7 @@
     <color name="white">#FFFFFFFF</color>
 
     <!--
-        Monochrome style (4.1.2): black on white, flat surfaces, thin lines, square corners, and
+        Monochrome style: black on white, flat surfaces, thin lines, square corners, and
         colour only for state (focus, error, success). Light values here; dark ones in values-night.
     -->
     <color name="nw_content">#000000</color>
@@ -14,6 +14,7 @@
     <color name="nw_bg">#FFFFFF</color>
     <color name="nw_bg_low">#F7F7F7</color>
     <color name="nw_bg_pressed">#EDEDED</color>
+    <color name="nw_surface_high">#FFFFFF</color>
     <color name="nw_bg_overlay">#CCFFFFFF</color>
     <color name="nw_border">#000000</color>
     <color name="nw_border_low">#E3E3E3</color>

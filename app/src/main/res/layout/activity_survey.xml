@@ -112,12 +112,22 @@
         app:layout_constraintHorizontal_bias="0"
         app:layout_constraintStart_toStartOf="@id/mapImageView" />
 
+    <View
+        android:id="@+id/surveyDockLine"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="@color/nw_border_low"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toTopOf="@id/surveyDock"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/surveyDock"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_margin="8dp"
         app:cardElevation="0dp"
+        app:strokeWidth="0dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
@@ -138,7 +148,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/stopAndGoModeButton"
-                    style="@style/Widget.NimWifi.Button.Outlined"
+                    style="@style/Widget.NimWifi.Button.Tab"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -146,7 +156,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/continuousModeButton"
-                    style="@style/Widget.NimWifi.Button.Outlined"
+                    style="@style/Widget.NimWifi.Button.Tab"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -165,7 +175,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/measureCoverageButton"
-                    style="@style/Widget.NimWifi.Button.Outlined"
+                    style="@style/Widget.NimWifi.Button.Tab"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -174,7 +184,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/measurePerformanceButton"
-                    style="@style/Widget.NimWifi.Button.Outlined"
+                    style="@style/Widget.NimWifi.Button.Tab"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"

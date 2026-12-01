@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!--
-        Monochrome style (4.1.2): colours from colors.xml (light and dark), square corners, thin
+        Monochrome style: colours from colors.xml (light and dark), square corners, thin
         lines instead of shadows, and the system sans-serif at medium and regular weights.
     -->
     <style name="Base.Theme.NimWifi" parent="Theme.Material3.DayNight.NoActionBar">
@@ -40,7 +40,7 @@
         <item name="colorSurfaceContainerLowest">@color/nw_bg</item>
         <item name="colorSurfaceContainerLow">@color/nw_bg</item>
         <item name="colorSurfaceContainer">@color/nw_bg_low</item>
-        <item name="colorSurfaceContainerHigh">@color/nw_bg</item>
+        <item name="colorSurfaceContainerHigh">@color/nw_surface_high</item>
         <item name="colorSurfaceContainerHighest">@color/nw_bg_pressed</item>
 
         <!-- Square corners everywhere (buttons, cards, fields, dialogs, menus). -->
@@ -84,30 +84,30 @@
     <!-- Type -->
     <style name="TextAppearance.NimWifi.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">400</item>
+        <item name="android:textFontWeight">300</item>
         <item name="android:letterSpacing">-0.01</item>
     </style>
     <style name="TextAppearance.NimWifi.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">400</item>
+        <item name="android:textFontWeight">300</item>
         <item name="android:letterSpacing">-0.01</item>
     </style>
     <style name="TextAppearance.NimWifi.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">400</item>
+        <item name="android:textFontWeight">300</item>
     </style>
     <style name="TextAppearance.NimWifi.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">500</item>
+        <item name="android:textFontWeight">400</item>
         <item name="android:letterSpacing">0</item>
     </style>
     <style name="TextAppearance.NimWifi.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">500</item>
+        <item name="android:textFontWeight">400</item>
     </style>
     <style name="TextAppearance.NimWifi.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">500</item>
+        <item name="android:textFontWeight">400</item>
     </style>
     <style name="TextAppearance.NimWifi.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
         <item name="android:fontFamily">sans-serif</item>
@@ -124,15 +124,22 @@
     </style>
     <style name="TextAppearance.NimWifi.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">400</item>
+        <item name="android:textFontWeight">350</item>
     </style>
     <style name="TextAppearance.NimWifi.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">400</item>
+        <item name="android:textFontWeight">350</item>
     </style>
     <style name="TextAppearance.NimWifi.BodySmall" parent="TextAppearance.Material3.BodySmall">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">400</item>
+        <item name="android:textFontWeight">350</item>
+    </style>
+
+    <!-- Large light heading for the first line of a screen. -->
+    <style name="TextAppearance.NimWifi.Display" parent="TextAppearance.NimWifi.HeadlineLarge">
+        <item name="android:textSize">32sp</item>
+        <item name="android:textFontWeight">300</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <!-- Buttons: filled black, outlined with a 1 dp black line, text; all square, 48 dp tall. -->
@@ -170,6 +177,20 @@
         <item name="android:textColor">@color/nw_content</item>
         <item name="iconTint">@color/nw_content</item>
         <item name="rippleColor">@color/nw_bg_pressed</item>
+    </style>
+
+    <!-- Tab: text only, grey when not chosen, black with a 2 dp line under it when chosen. -->
+    <style name="Widget.NimWifi.Button.Tab" parent="Widget.Material3.Button.TextButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.NimWifi.Square</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+        <item name="android:textColor">@color/nw_tab_text</item>
+        <item name="iconTint">@color/nw_tab_text</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="rippleColor">@color/nw_bg_pressed</item>
+        <item name="android:foreground">@drawable/nw_tab_indicator</item>
     </style>
 
     <!-- Cards: flat, no shadow, a thin low-contrast line. -->
@@ -221,7 +242,7 @@
     <style name="MaterialAlertDialog.NimWifi" parent="MaterialAlertDialog.Material3">
         <item name="shapeAppearance">@style/ShapeAppearance.NimWifi.Square</item>
         <item name="shapeAppearanceOverlay">@null</item>
-        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
     </style>
     <style name="MaterialAlertDialog.NimWifi.Title.Text" parent="MaterialAlertDialog.Material3.Title.Text">
         <item name="android:textAppearance">?attr/textAppearanceTitleLarge</item>

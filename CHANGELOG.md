@@ -2,6 +2,13 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0.
 
+## 4.2.4
+
+### Changed
+- **Lighter, airier look**: light weights for headlines and text, a large light heading on the start, new-project and file-selection screens, wider screen margins, and project rows separated by a thin line instead of boxed cards (larger thumbnail).
+- **Survey screen**: the mode and action selectors are text tabs — grey, with a black 2 dp line under the chosen one — instead of black blocks, and the dock is a full-width bar with a thin line above it instead of a floating card.
+- **Follows the system theme**: light is white; dark is pure black (it was very dark grey), with dialogs and menus one step above it so their edge shows.
+
 ## 4.2.3
 
 ### Added
