@@ -61,7 +61,7 @@ class GpsTest {
     private var now = 1_000L
     private var ids = 0
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private fun viewModel(source: (suspend () -> GpsFix)?) = MainViewModel({ now }, { "id-${ids++}" }, scope).apply {
+    private fun viewModel(source: (suspend () -> GpsFix?)?) = MainViewModel({ now }, { "id-${ids++}" }, scope).apply {
         loadProject(MapInfo("m.png", 1000, 800), 0.1, emptyList(), emptyList(), emptyList())
         gpsSource = source
     }
@@ -108,6 +108,32 @@ class GpsTest {
         val vm = viewModel(null)
         scan(vm)
         assertNull(vm.screenState.value.scanPoints.single().gps)
+    }
+
+    @Test
+    fun withTheOptionOffNothingIsReadOrRecorded() {
+        // The screen's source answers null while the option is off (it is read at each reading).
+        var asked = 0
+        var enabled = false
+        val vm = viewModel { asked++; if (enabled) fix else null }
+        scan(vm)
+        assertNull(vm.screenState.value.scanPoints.single().gps)
+        vm.setScanMode(SurveyScanMode.CONTINUOUS)
+        vm.armContinuousStart()
+        vm.requestContinuousStart(1f, 2f)
+        vm.grantPendingScanAccess()
+        val route = vm.stopContinuousTrack(5f, 6f)!!
+        val saved = vm.screenState.value.continuousScanSessions.single { it.id == route.id }
+        assertNull(saved.gpsStart)
+        assertNull(saved.gpsEnd)
+        // Turning it on takes effect at the next reading, and nothing is filled in backwards.
+        enabled = true
+        vm.setScanMode(SurveyScanMode.STOP_AND_GO)
+        scan(vm)
+        val scans = vm.screenState.value.scanPoints
+        assertNull(scans.first().gps)
+        assertEquals(fix, scans.last().gps)
+        assertTrue(asked >= 4)
     }
 
     @Test

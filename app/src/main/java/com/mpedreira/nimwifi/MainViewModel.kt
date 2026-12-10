@@ -378,9 +378,10 @@ class MainViewModel @JvmOverloads constructor(
 
     /**
      * Where the phone's position is read from (set by the screen; null reads nothing). Called for each
-     * scan and at the start and end of each route, in the background: nothing waits for it.
+     * scan and at the start and end of each route, in the background: nothing waits for it. It answers
+     * null when the user has not turned the option on: then nothing is read and nothing is recorded.
      */
-    var gpsSource: (suspend () -> GpsFix)? = null
+    var gpsSource: (suspend () -> GpsFix?)? = null
 
     /** The start position of the route being tracked, kept until the route is saved. */
     private var activeGpsStart: GpsFix? = null
@@ -395,7 +396,7 @@ class MainViewModel @JvmOverloads constructor(
             } catch (e: Exception) {
                 GpsFix(GpsStatus.UNAVAILABLE, clock.now())
             }
-            onFix(fix)
+            if (fix != null) onFix(fix)
         }
     }
 

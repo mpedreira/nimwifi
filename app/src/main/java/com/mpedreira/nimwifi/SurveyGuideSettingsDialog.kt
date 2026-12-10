@@ -42,8 +42,17 @@ class SurveyGuideSettingsStore(context: Context) {
 
     fun setPointsByVerdict(value: Boolean) = prefs.edit { putBoolean(POINTS_BY_VERDICT, value) }
 
+    /**
+     * Whether the phone's position is read and recorded (GPS). Off until the user turns it on: no
+     * coordinates are read without their say-so, on top of the location permission.
+     */
+    fun recordGps(): Boolean = prefs.getBoolean(RECORD_GPS, false)
+
+    fun setRecordGps(value: Boolean) = prefs.edit { putBoolean(RECORD_GPS, value) }
+
     private companion object {
         const val POINTS_BY_VERDICT = "points_by_verdict"
+        const val RECORD_GPS = "record_gps"
         const val PREFS = "survey_guide_settings"
         const val ENABLED = "enabled"
         const val SPACING = "spacing_m"

@@ -92,8 +92,10 @@ class SurveyActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         wifiScanner = WifiScanner(applicationContext, lifecycle)
         // Position readings for each scan and route (the reader holds only the application context).
+        // Only while the user has the option on (read each time, so changing it takes effect at once).
         val locationReader = LocationReader(applicationContext)
-        viewModel.gpsSource = { locationReader.read() }
+        val gpsOption = SurveyGuideSettingsStore(applicationContext)
+        viewModel.gpsSource = { if (gpsOption.recordGps()) locationReader.read() else null }
         setupAndroidCoordinator()
         val projectId = intent.getStringExtra(EXTRA_PROJECT_ID)
         if (projectId.isNullOrBlank()) {
@@ -382,6 +384,7 @@ class SurveyActivity : AppCompatActivity() {
             if (canChangeFloor()) finish()
         }
         binding.surveyToolbar.menu.findItem(R.id.action_points_by_verdict)?.isChecked = surveyGuideStore.pointsByVerdict()
+        binding.surveyToolbar.menu.findItem(R.id.action_record_gps)?.isChecked = surveyGuideStore.recordGps()
         binding.surveyToolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_export_esx -> {
@@ -400,6 +403,26 @@ class SurveyActivity : AppCompatActivity() {
                 }
                 R.id.action_point_template -> {
                     androidCoordinator.openPointTemplateFile()
+                    true
+                }
+                R.id.action_record_gps -> {
+                    if (surveyGuideStore.recordGps()) {
+                        surveyGuideStore.setRecordGps(false)
+                        item.isChecked = false
+                        Toast.makeText(this, R.string.record_gps_off, Toast.LENGTH_LONG).show()
+                    } else {
+                        // Turning it on is the user's explicit choice, after being told what it does.
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle(R.string.record_gps_title)
+                            .setMessage(R.string.record_gps_message)
+                            .setPositiveButton(R.string.record_gps_turn_on) { _, _ ->
+                                surveyGuideStore.setRecordGps(true)
+                                item.isChecked = true
+                                Toast.makeText(this, R.string.record_gps_on, Toast.LENGTH_LONG).show()
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
                     true
                 }
                 R.id.action_points_by_verdict -> {

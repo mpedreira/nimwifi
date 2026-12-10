@@ -304,11 +304,11 @@ An open route is checkpointed in `drafts/<sessionId>.json` next to the floor sur
 
 ## 3f. Where the phone was: GPS (`scanPoints`, `site`, `gpsStart`/`gpsEnd`)
 
-When a Stop-and-Go point is scanned, and when a Continuous route starts and ends, nimWifi reads the phone's position from Android's location providers (GPS and the network provider's Wi-Fi/cell positioning, whichever is more accurate; no Google Play Services) with the location permission it already needs for Wi-Fi scans. The reading is made **in the background** (up to about 12 s) and attached to that scan or route when it arrives; nothing waits for it. It is the phone's **physical position**, independent of where the point is on the plan — so it can be compared with the plan position — and it is **only in this file, never in the ESX**.
+**Only when the user turns on *Record GPS position*** (survey menu; off by default, and turning it on asks first): without it nothing is read and `gps` is `null` everywhere. Then, when a Stop-and-Go point is scanned and when a Continuous route starts and ends, nimWifi reads the phone's position from Android's location providers (GPS and the network provider's Wi-Fi/cell positioning, whichever is more accurate; no Google Play Services) with the location permission it already needs for Wi-Fi scans. The reading is made **in the background** (up to about 12 s) and attached to that scan or route when it arrives; nothing waits for it. It is the phone's **physical position**, independent of where the point is on the plan — so it can be compared with the plan position — and it is **only in this file, never in the ESX**.
 
 `scanPoints`: one row per **local** passive scan (imported ones are not ours): `surveyId` (this ESX's survey of the scan, as in section 4), `floorPlanId`, `floorName`, `pointId`, `scanId`, `scannedAt`, `x`, `y` (plan pixels) and `gps`.
 
-`gps` (also `gpsStart` and `gpsEnd` of a route): `null` when no reading was recorded (projects made before 4.3.0, or the app closed before it arrived); otherwise an object that **always says how the reading ended**:
+`gps` (also `gpsStart` and `gpsEnd` of a route): `null` when no reading was recorded (the option was off, projects made before the option existed, or the app closed before the reading arrived); otherwise an object that **always says how the reading ended**:
 
 | Field | Description |
 |---|---|
