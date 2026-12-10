@@ -31,6 +31,7 @@ class ProjectHubActivity : AppCompatActivity() {
     private val projectRepository by lazy { ProjectRepository(applicationContext) }
     private val importService by lazy { EsxImportService(applicationContext, projectRepository) }
     private var isBusy = false
+    private val updateFlow by lazy { UpdateFlow(this, binding) { isBusy } }
     private var recentProjectsLoadJob: Job? = null
 
     /** The page that says what to look for, then the picker; returns the chosen plan image. */
@@ -67,6 +68,9 @@ class ProjectHubActivity : AppCompatActivity() {
         setContentView(binding.root)
         setupInsets()
         setupActions()
+        updateFlow.bind()
+        // An automatic check (only if the user turned it on) when the app starts, not on every rotation.
+        if (savedInstanceState == null) updateFlow.autoCheckIfDue()
         onBackPressedDispatcher.addCallback(this) {
             if (!isBusy) finish()
         }

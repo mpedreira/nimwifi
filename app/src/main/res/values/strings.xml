@@ -214,7 +214,7 @@
     <string name="invalid_calibration_points">The calibration points are invalid</string>
     <string name="scale_calibrated">Scale calibrated</string>
     <string name="privacy_policy_title">Privacy policy</string>
-    <string name="privacy_policy_body">Revision date: 10 December 2026.\n\nnimWifi is a personal, open-source project by mpedreira, based on WiProber by htechno (MIT License). It has no accounts, advertising, analytics or developer server: nothing is collected by the author.\n\nSurveys: the app processes Wi-Fi network names and identifiers (SSID, BSSID), signal level, frequencies and security capabilities provided by Android. Projects (points and routes you mark, floor plans, notes, photos, imported ESX files and test results) stay in private storage until you delete them or clear the app\'s data. Projects may be included in Android\'s backup, depending on your device settings.\n\nAndroid requires the location permission to return Wi-Fi scan results. nimWifi does not read your coordinates unless you give it that permission and turn on Record GPS position in the survey menu (off by default). Then it reads the phone\'s position (GPS, or the network provider\'s Wi-Fi and cell positioning) when you scan a point or start or end a route, and stores it with that point or route in the project and, when you create an export, in its results JSON (never in the ESX), so the site can be placed in the world and the position on the plan checked. The coordinates never leave your device on their own: nimWifi sends them nowhere, and they only go as far as the export file you choose to share. Android\'s location service may contact its own provider to work out a network position; that is Android, not nimWifi. Without a fix only the reason is stored.\n\nImported configuration and credentials stay in private storage, excluded from backups; credentials are never shown or exported, and those in a .har recording are removed on import.\n\nNetwork: nothing is sent unless you enable a test or import a configuration. Then the app connects over Wi-Fi only to the servers you configured and, for the default Internet speed test, to speed.cloudflare.com. Those servers receive the phone\'s IP address and the test traffic.\n\nExports are written only where you choose.\n\nQuestions: github.com/mpedreira/nimwifi/issues.</string>
+    <string name="privacy_policy_body">Revision date: 10 December 2026.\n\nnimWifi is a personal, open-source project by mpedreira, based on WiProber by htechno (MIT License). It has no accounts, advertising, analytics or developer server: nothing is collected by the author.\n\nSurveys: the app processes Wi-Fi network names and identifiers (SSID, BSSID), signal level, frequencies and security capabilities provided by Android. Projects (points and routes you mark, floor plans, notes, photos, imported ESX files and test results) stay in private storage until you delete them or clear the app\'s data. Projects may be included in Android\'s backup, depending on your device settings.\n\nAndroid requires the location permission to return Wi-Fi scan results. nimWifi does not read your coordinates unless you give it that permission and turn on Record GPS position in the survey menu (off by default). Then it reads the phone\'s position (GPS, or the network provider\'s Wi-Fi and cell positioning) when you scan a point or start or end a route, and stores it with that point or route in the project and, when you create an export, in its results JSON (never in the ESX), so the site can be placed in the world and the position on the plan checked. The coordinates never leave your device on their own: nimWifi sends them nowhere, and they only go as far as the export file you choose to share. Android\'s location service may contact its own provider to work out a network position; that is Android, not nimWifi. Without a fix only the reason is stored.\n\nImported configuration and credentials stay in private storage, excluded from backups; credentials are never shown or exported, and those in a .har recording are removed on import.\n\nNetwork: nothing is sent unless you enable a test or import a configuration. Then the app connects over Wi-Fi only to the servers you configured and, for the default Internet speed test, to speed.cloudflare.com. Those servers receive the phone\'s IP address and the test traffic.\n\nUpdates: only if you turn on Check for updates automatically (off by default) or press Check now, the app asks GitHub (api.github.com) whether there is a newer nimWifi release and, if you accept one, downloads its APK from github.com. GitHub receives the phone\'s IP address and that request; nimWifi sends nothing about you, your projects or the app version. The file is checked against its published SHA-256 and the app\'s signing certificate, and Android asks you to confirm the installation.\n\nExports are written only where you choose.\n\nQuestions: github.com/mpedreira/nimwifi/issues.</string>
     <string name="precise_location_required_title">Precise location is required for Wi-Fi scanning</string>
     <string name="precise_location_required_message">Android does not allow Wi-Fi scanning with approximate location alone. Open app settings, select Permissions → Location, allow location access while using the app, and enable Use precise location. Return to nimWifi to continue the scan you requested. If you turn on Record GPS position, nimWifi also records the phone\'s position with each scan.</string>
     <string name="open_app_settings">Open app settings</string>
@@ -529,4 +529,40 @@ SHA-256: %1$s</string>
     <string name="record_gps_turn_on">Turn on</string>
     <string name="record_gps_on">GPS position will be recorded with each scan and route</string>
     <string name="record_gps_off">GPS position is no longer recorded. Readings already made stay in the project.</string>
+    <!-- Updates: opt-in check of GitHub releases -->
+    <string name="update_section_title">Updates</string>
+    <string name="update_switch_label">Check for updates automatically</string>
+    <string name="update_switch_hint">When the app starts, at most once a day, on Wi-Fi without data limits. Off by default.</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_status_never">Installed %1$s · never checked</string>
+    <string name="update_status_last_check">Installed %1$s · last checked %2$s</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">You have the latest version (%1$s).</string>
+    <string name="update_failed">Could not check for updates: %1$s</string>
+    <string name="update_offline">There is no Internet connection to check for updates.</string>
+    <string name="update_available_status">Version %1$s is available</string>
+    <string name="update_check_failed_title">Could not check for updates</string>
+    <string name="update_offer_title">Version %1$s available</string>
+    <string name="update_offer_message">Download size: %1$s.%2$s
+
+Your projects are kept when updating. If you can, back up your projects first (Back up project, in a project\'s menu). Android will ask you to confirm the installation, and nimWifi will close and have to be opened again.</string>
+    <string name="update_btn_update">Update</string>
+    <string name="update_btn_not_now">Not now</string>
+    <string name="update_no_apk_title">No APK for this build</string>
+    <string name="update_no_apk_message">Version %1$s is out, but its release has no APK for this build (%2$s). You can look at the release page.</string>
+    <string name="update_kind_debug">debug</string>
+    <string name="update_kind_release">release</string>
+    <string name="update_open_page">Open release page</string>
+    <string name="update_permission_title">Allow installing updates</string>
+    <string name="update_permission_message">To install an update Android needs you to allow nimWifi to install apps. Open the settings, turn on "Allow from this source", come back and check again.</string>
+    <string name="update_open_settings">Open settings</string>
+    <string name="update_downloading_title">Downloading the update</string>
+    <string name="update_downloading_progress">%1$d %% of %2$s</string>
+    <string name="update_cancelled">Download cancelled</string>
+    <string name="update_failed_title">The update was not installed</string>
+    <string name="update_installing">Handing the update to Android. It may ask you to confirm; nimWifi then closes.</string>
+    <string name="update_install_error_title">The last update was not installed</string>
+    <string name="update_opt_in_title">Check for updates automatically?</string>
+    <string name="update_opt_in_message">When nimWifi starts, at most once a day and on Wi-Fi without data limits, it will ask GitHub (github.com/mpedreira/nimwifi) whether there is a newer release. GitHub sees the phone\'s IP address and that request; nimWifi sends nothing about you, your projects or this app. If there is a newer version, it asks you before downloading anything, checks the file against its published SHA-256 and the app\'s signing certificate, and Android asks you to confirm the installation. You can turn this off at any time. An imported configuration cannot turn it on.</string>
+    <string name="update_opt_in_turn_on">Turn on</string>
 </resources>

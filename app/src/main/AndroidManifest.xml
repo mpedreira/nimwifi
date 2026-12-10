@@ -14,6 +14,8 @@
 
     <!-- Optional per-point throughput tests (iPerf3 / HTTP speed test) over the Wi-Fi network -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Installing an update the user chose to download (see UpdateFlow); the user also has to allow it in Android's settings. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Continuous tracks and active tests keep running with the screen off -->
@@ -40,6 +42,9 @@
             android:exported="false" />
         <activity
             android:name=".SelectFileActivity"
+            android:exported="false" />
+        <receiver
+            android:name=".UpdateStatusReceiver"
             android:exported="false" />
         <activity
             android:name=".ConfigurationActivity"

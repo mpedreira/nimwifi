@@ -34,6 +34,17 @@ Each artifact has `nimWifi-<version>-debug.apk`, `SHA256SUMS`, `output-metadata.
 
 **It never publishes a GitHub release.** Publishing (and attaching that exact APK, with its `build-info.json`) stays a manual decision. `build-apk.yml` (pull requests) keeps building a development APK only.
 
+## What the in-app updater needs from a release
+
+The app can check for and install newer releases itself (start screen → *Updates*; opt-in, off by default; see [privacy policy](privacy-policy.md)). It reads `releases/latest` (so a draft or a pre-release is never offered) and takes from it:
+
+- the APK of **its own build**: `nimWifi-X.Y.Z.apk` for the release app (`com.mpedreira.nimwifi`), `nimWifi-X.Y.Z-debug.apk` for the debug app — the **names are a contract**;
+- a `SHA256SUMS` asset (`sha256sum` format) with the hash of each APK. **Without it, or without the APK's line in it, nothing is offered.**
+
+The tag gives the version (`vX.Y.Z`, `-rc.N`, the `versionCode` rule above). A release that carries only one build's APK (e.g. only the debug one) is no update for the other build: its users are told that and pointed to the release page. Before installing, the app checks the file's SHA-256, package, `versionCode` and signing certificate (the same as the installed app); Android asks the user to confirm. A build for a store that does not allow self-updating passes `-PselfUpdate=false` (`BuildConfig.SELF_UPDATE`), which hides the Updates section and never contacts GitHub; the `REQUEST_INSTALL_PACKAGES` permission stays declared in the manifest.
+
+**Testing it needs two releases:** install one, publish a newer one, and the installed app should offer it.
+
 ## Signing identity and package
 
 Android only updates an installed app with an APK of the **same package** signed by the **same certificate**, and a higher `versionCode`.

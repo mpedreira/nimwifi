@@ -3,4 +3,7 @@
 <full-backup-content>
     <exclude domain="file" path="private-config/" />
     <exclude domain="sharedpref" path="throughput_settings.xml" />
+    <!-- Choices the user made on this device (updates, GPS) are not carried to another phone. -->
+    <exclude domain="sharedpref" path="app_update.xml" />
+    <exclude domain="sharedpref" path="survey_guide_settings.xml" />
 </full-backup-content>
