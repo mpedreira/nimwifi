@@ -376,6 +376,65 @@ class MainViewModel @JvmOverloads constructor(
     /** What the Stop-and-Go scan in progress measures; null when none is running. */
     fun scanningMeasure(): PointMeasure? = (_screenState.value.interaction as? SurveyInteraction.StopAndGoScanning)?.measure
 
+    /**
+     * Where the phone's position is read from (set by the screen; null reads nothing). Called for each
+     * scan and at the start and end of each route, in the background: nothing waits for it.
+     */
+    var gpsSource: (suspend () -> GpsFix)? = null
+
+    /** The start position of the route being tracked, kept until the route is saved. */
+    private var activeGpsStart: GpsFix? = null
+
+    private fun readGps(onFix: (GpsFix) -> Unit) {
+        val read = gpsSource ?: return
+        (runScope ?: viewModelScope).launch {
+            val fix = try {
+                read()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                GpsFix(GpsStatus.UNAVAILABLE, clock.now())
+            }
+            onFix(fix)
+        }
+    }
+
+    /** Attaches a reading to the scan it was taken for; nothing happens if that scan is gone (Undo, another floor). */
+    fun attachGps(scanId: String, fix: GpsFix) {
+        _screenState.update { s ->
+            if (s.scanPoints.none { it.scanId == scanId && !it.importedFromEsx }) s
+            else s.copy(scanPoints = s.scanPoints.map { if (it.scanId == scanId && !it.importedFromEsx) it.copy(gps = fix) else it })
+        }
+    }
+
+    /** Attaches a route's start or end reading; the start of a route still being tracked waits for it to be saved. */
+    fun attachRouteGps(sessionId: String, start: Boolean, fix: GpsFix) {
+        if (start && activeSessionId == sessionId && _screenState.value.interaction is SurveyInteraction.ContinuousTracking) {
+            activeGpsStart = fix
+            return
+        }
+        _screenState.update { s ->
+            if (s.continuousScanSessions.none { it.id == sessionId && !it.importedFromEsx }) s
+            else s.copy(continuousScanSessions = s.continuousScanSessions.map {
+                if (it.id != sessionId || it.importedFromEsx) it else if (start) it.copy(gpsStart = fix) else it.copy(gpsEnd = fix)
+            })
+        }
+    }
+
+    /** Why [pointId] cannot be moved now, or null when it can (see [PointMover]). */
+    fun movePointBlock(pointId: String): PointMover.Block? = PointMover.block(_screenState.value, pointId)
+
+    /** Moves a point (Undo puts it back). [minSeparation]: plan pixels to the nearest other point. */
+    fun movePoint(pointId: String, x: Float, y: Float, minSeparation: Float): PointMover.Outcome {
+        val outcome = PointMover.move(_screenState.value, pointId, x, y, minSeparation)
+        if (outcome is PointMover.Outcome.Moved) _screenState.value = outcome.state
+        return outcome
+    }
+
+    /** Label of the other point that would be too close to ([x], [y]) while dragging [pointId]. */
+    fun tooCloseTo(pointId: String, x: Float, y: Float, within: Float): String? =
+        PointMover.nearestOther(_screenState.value, pointId, x, y, within)
+
     /** Adds the points of one template import (Undo removes them as a batch). */
     fun addPlannedPoints(points: List<PlannedPoint>): Boolean {
         val state = _screenState.value
@@ -465,6 +524,7 @@ class MainViewModel @JvmOverloads constructor(
                 interaction = SurveyInteraction.Idle
             )
         }
+        point.scanId?.let { scanId -> readGps { fix -> attachGps(scanId, fix) } }
         return point
     }
 
@@ -533,15 +593,17 @@ class MainViewModel @JvmOverloads constructor(
                 rfGaps = RfGaps.compute(activeScanWindows, elapsed)
             )
         }
+        val saved = session.copy(gpsStart = activeGpsStart)
         _screenState.update {
             it.copy(
-                continuousScanSessions = it.continuousScanSessions + session,
+                continuousScanSessions = it.continuousScanSessions + saved,
                 actionHistory = it.actionHistory + LastAction.SCAN_SESSION,
                 interaction = SurveyInteraction.Idle
             )
         }
         clearActiveSession()
-        return session
+        readGps { fix -> attachRouteGps(saved.id, start = false, fix) }
+        return saved
     }
 
     fun activeContinuousElapsedMillis(now: Long = monotonic.now()): Long =
@@ -616,6 +678,11 @@ class MainViewModel @JvmOverloads constructor(
             )
             LastAction.ACTIVE_RUN -> state.copy(
                 activeRuns = state.activeRuns.dropLast(1),
+                actionHistory = state.actionHistory.dropLast(1),
+                lastUndoneAction = action
+            )
+            LastAction.MOVE_POINT -> (state.pointMoves.lastOrNull()?.let { PointMover.restore(state, it) } ?: state).copy(
+                pointMoves = state.pointMoves.dropLast(1),
                 actionHistory = state.actionHistory.dropLast(1),
                 lastUndoneAction = action
             )
@@ -875,6 +942,8 @@ class MainViewModel @JvmOverloads constructor(
         }
         publishTrackingState()
         routeChanged()
+        activeGpsStart = null
+        activeSessionId?.let { id -> if (resumed == null) readGps { fix -> attachRouteGps(id, start = true, fix) } }
     }
 
     private fun publishTrackingState() {

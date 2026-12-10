@@ -11,6 +11,8 @@ New projects are generated as a supported Ekahau subset. Imported projects use a
 ## Current code map
 
 - `ProjectHubActivity.kt`: launcher screen for new projects, ESX import, recent local projects, unreadable-workspace status, and confirmed whole-project deletion.
+- `PointMover.kt`: Android-free moving of a point (long press and drag on the plan, `LongPressDragTracker`): all local scans, planned position and run positions of a `pointId` move together; imported (ESX) points never move; refused when busy, outside Stop-and-Go, or too close to another point; Undo via `PointMove`.
+- `GpsFix.kt` and `LocationReader.kt`: the phone's position per scan and per route start/end (`ScanPoint.gps`, `ContinuousScanSession.gpsStart/gpsEnd`), read in the background from Android's own location providers (no Play Services); written only to the results JSON (`scanPoints`, `site`), never to the ESX; a failed reading keeps its status and never a made-up position.
 - `SelectFileActivity.kt` and `FileChoice.kt`: the page before every system file picker for a floor-plan image (new project, add floor) or an ESX / project copy: what to look for, then the picker, then the chosen file to confirm. Returns the file as the result's data. Texts live in `values*/strings.xml` (`select_file_*`, `select_*_tips`); `FileChoiceTest` checks they exist in both languages.
 - `CreateProjectActivity.kt`: labelled new-project form for project name, first-floor name, and the selected floor-plan preview.
 - `SurveyActivity.kt`: survey rendering and Android UI adapter. It owns PhotoView coordinate adaptation, dialogs, Wi-Fi result mapping, scan coroutine presentation, and project I/O coroutines, but not permission/settings or Activity Result registration.

@@ -75,6 +75,8 @@ data class SurveyScreenState(
     val continuousScanSessions: List<ContinuousScanSession> = emptyList(),
     val notes: List<AppNote> = emptyList(),
     val actionHistory: List<LastAction> = emptyList(),
+    /** The moves of points still to undo, in the order of their [LastAction.MOVE_POINT] entries. */
+    val pointMoves: List<PointMove> = emptyList(),
     /** Survey-guide cells the user skipped (persisted with the floor). */
     val skippedSuggestions: List<SurveyCoordinate> = emptyList(),
     /** Next point the user moved by hand; replaces the computed suggestion until used or skipped. */

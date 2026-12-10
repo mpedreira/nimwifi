@@ -308,6 +308,32 @@ class PointsOverlayView @JvmOverloads constructor(
 
     private var completedSource: List<ContinuousScanSession>? = null
 
+    /** A point being dragged: where it was and where it would land (plan pixels); [blocked]: too close to another. */
+    private class Drag(val fromX: Float, val fromY: Float, val x: Float, val y: Float, val blocked: Boolean)
+
+    private var drag: Drag? = null
+    private val dragLinePaint = Paint().apply {
+        color = Color.rgb(97, 97, 97); style = Paint.Style.STROKE; strokeWidth = 2f * resources.displayMetrics.density; isAntiAlias = true
+    }
+    private val dragGhostPaint = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL; isAntiAlias = true }
+    private val dragBlockedPaint = Paint().apply { color = Color.rgb(198, 40, 40); style = Paint.Style.FILL; isAntiAlias = true }
+    private val dragRingPaint = Paint().apply {
+        color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3f * resources.displayMetrics.density; isAntiAlias = true
+    }
+
+    /** Shows the point being dragged ([x], [y]: where it would land); null ends it. */
+    fun setDrag(fromX: Float, fromY: Float, x: Float, y: Float, blocked: Boolean) {
+        drag = Drag(fromX, fromY, x, y, blocked)
+        invalidate()
+    }
+
+    fun clearDrag() {
+        if (drag != null) {
+            drag = null
+            invalidate()
+        }
+    }
+
     // ================== DRAWING ==================
 
     override fun onDraw(canvas: Canvas) {
@@ -395,6 +421,21 @@ class PointsOverlayView @JvmOverloads constructor(
                     canvas.drawPoint(bx, by + br * 0.5f, badgeMarkPaint)
                 }
             }
+        }
+
+        // 3c. The point being dragged: a dashed ring where it was, a line, and the point where it would land.
+        drag?.let { d ->
+            val from = transformPoint(d.fromX, d.fromY, currentMatrix).copyOf()
+            val to = transformPoint(d.x, d.y, currentMatrix)
+            dragLinePaint.pathEffect = DashPathEffect(floatArrayOf(8f * density, 6f * density), 0f)
+            canvas.drawLine(from[0], from[1], to[0], to[1], dragLinePaint)
+            canvas.drawCircle(from[0], from[1], radius * 1.2f, dragLinePaint)
+            val ghost = radius * 1.4f
+            canvas.drawCircle(to[0], to[1], ghost, dragRingPaint)
+            canvas.drawCircle(to[0], to[1], ghost, if (d.blocked) dragBlockedPaint else dragGhostPaint)
+            val arm = ghost * 1.9f
+            canvas.drawLine(to[0] - arm, to[1], to[0] + arm, to[1], dragLinePaint)
+            canvas.drawLine(to[0], to[1] - arm, to[0], to[1] + arm, dragLinePaint)
         }
 
         // 4. Рисуем маркеры заметок (Синие)

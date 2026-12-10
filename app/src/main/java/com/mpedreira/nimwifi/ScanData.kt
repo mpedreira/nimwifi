@@ -1,6 +1,6 @@
 package com.mpedreira.nimwifi
 
-enum class LastAction { SCAN, NOTE, SCAN_SESSION, SUGGESTION_SKIP, ACTIVE_RUN, PLANNED_POINTS }
+enum class LastAction { SCAN, NOTE, SCAN_SESSION, SUGGESTION_SKIP, ACTIVE_RUN, PLANNED_POINTS, MOVE_POINT }
 
 /** A survey-guide grid cell the user marked "do not measure" (any point inside it, floor pixels). */
 @JsonModel
@@ -19,7 +19,9 @@ data class ScanPoint(
     /** Physical point: the same for every scan and active run at these exact coordinates. */
     val pointId: String? = null,
     /** This passive scan. */
-    val scanId: String? = null
+    val scanId: String? = null,
+    /** Where the phone was during this scan (results JSON only); null until read or not recorded. */
+    val gps: GpsFix? = null
 )
 
 /**
@@ -101,7 +103,10 @@ data class ContinuousScanSession(
     /** Every RF scan attempt (successful, failed, cancelled), relative to [startTime]. */
     val scanWindows: List<ScanWindow>? = null,
     /** Spans without a successful RF scan (pauses, throttling, failures), relative to [startTime]. */
-    val rfGaps: List<RouteInterruption>? = null
+    val rfGaps: List<RouteInterruption>? = null,
+    /** Where the phone was when the route started and ended (results JSON only); null when not recorded. */
+    val gpsStart: GpsFix? = null,
+    val gpsEnd: GpsFix? = null
 ) {
     /** Every roaming log of the route: one, or one per probe of a resumed route (rc.2 · 4). */
     val roamingLogs: List<RoamingLog> get() = roamingStretches ?: listOfNotNull(roaming)

@@ -32,6 +32,8 @@ Nothing from nimWifi is written inside the `.esx`, and Ekahau's native `throughp
   "version": 1,
   "generatedAt": "2026-11-26T10:41:03.512Z",
   "esxFile": "Project.esx",
+  "site":            { … },            // where the site is (GPS readings of the project)
+  "scanPoints":      [ { …row… }, … ], // every local passive scan, with the phone's GPS position
   "activeRuns":      [ { …row… }, … ],
   "measurements":    [ { …row… }, … ],
   "networkTests":    [ { …row… }, … ],
@@ -292,13 +294,35 @@ A phase that was not reached is `null`. Redirects are not followed: a 3xx is the
 
 ## 3c-bis. Continuous routes (`continuousSessions`)
 
-One row per local Continuous route (with or without roaming probe): `surveyId`, `floorPlanId`, `floorName`, `startedAt`, `endedAt`, `timeBase`, `waypoints`, `scans`, `segments`, `recoveredAfterInterruption`, `interruptions` (`from`/`to` UTC and `fromMs`/`toMs` relative to `startedAt`), `roamingProbe`.
+One row per local Continuous route (with or without roaming probe): `surveyId`, `floorPlanId`, `floorName`, `startedAt`, `endedAt`, `timeBase`, `waypoints`, `scans`, `segments`, `recoveredAfterInterruption`, `gpsStart`, `gpsEnd` (section 3f), `interruptions` (`from`/`to` UTC and `fromMs`/`toMs` relative to `startedAt`), `roamingProbe`.
 
 RF capture fields: `rfScanAttempts`, `rfScansSucceeded`, `rfScansFailed`, `rfScansCancelled` and `rfGaps` (`from`, `to`, `durationMs`): spans without a successful scan (longer than 3 × the median interval with ≥ 4 intervals, and at least 5 s), including interruptions. A gap means *not observed*, never *no signal*.
 
 The capture (scanner, roaming probe, foreground service with wake and Wi-Fi locks) belongs to the survey session, not to the screen: rotating, locking the screen or switching apps neither stops nor duplicates it, and the notification returns to the open project. If the service cannot start (permission, background start) the survey shows it.
 
 An open route is checkpointed in `drafts/<sessionId>.json` next to the floor survey: once when it starts and then at most every **5 s** while it changes (4.0.0-rc.2; before, a 1.5 s debounce could be postponed for ever by a probe sending samples every 200 ms). New samples only change what the next checkpoint writes, never when it runs, so a killed app loses at most the last 5 s of the route (plus the duration of one write). Drafts are written off the main thread; a route saved or discarded is never brought back by a late draft write. If the app is killed or the phone restarts, reopening the project offers it as an **interrupted route**: *Save* (as it is), *Continue* (a new stretch from its last turn, with its own monotonic clock anchored in UTC) or *Discard*. Stretches are joined in order, never overlapping even if the clock restarted; the gap between them is an `interruptions` entry: nothing was observed in it. Saving is idempotent (a retry never adds the route twice) and the draft is removed only once the survey holding the route is on disk.
+
+## 3f. Where the phone was: GPS (`scanPoints`, `site`, `gpsStart`/`gpsEnd`)
+
+When a Stop-and-Go point is scanned, and when a Continuous route starts and ends, nimWifi reads the phone's position from Android's location providers (GPS and the network provider's Wi-Fi/cell positioning, whichever is more accurate; no Google Play Services) with the location permission it already needs for Wi-Fi scans. The reading is made **in the background** (up to about 12 s) and attached to that scan or route when it arrives; nothing waits for it. It is the phone's **physical position**, independent of where the point is on the plan — so it can be compared with the plan position — and it is **only in this file, never in the ESX**.
+
+`scanPoints`: one row per **local** passive scan (imported ones are not ours): `surveyId` (this ESX's survey of the scan, as in section 4), `floorPlanId`, `floorName`, `pointId`, `scanId`, `scannedAt`, `x`, `y` (plan pixels) and `gps`.
+
+`gps` (also `gpsStart` and `gpsEnd` of a route): `null` when no reading was recorded (projects made before 4.3.0, or the app closed before it arrived); otherwise an object that **always says how the reading ended**:
+
+| Field | Description |
+|---|---|
+| `status` | `fix` (has a position), `no_fix` (no provider answered in time: typical indoors), `location_off` (location is off in Android), `no_permission`, `unavailable` (no provider, or reading failed) |
+| `readAt` | When the reading was made (ISO-8601 UTC) |
+| `latitude`, `longitude` | Degrees (WGS84); `null` unless `status` is `fix` — never filled in |
+| `accuracyMeters` | Horizontal accuracy radius reported by the provider; `null` if unknown |
+| `altitudeMeters` | When the provider reports it |
+| `provider` | `gps`, `network` or `fused` |
+| `fixAt` | When the system computed the position |
+
+`site`: where the warehouse is, from every reading of the project (points and route ends): `fixes` (readings with a position), `attempts` (every reading tried), and the **most accurate fix** as `latitude`, `longitude`, `accuracyMeters`, `provider`, `fixAt`; `maxDistanceFromBestMeters` is how far the farthest other fix is from it (a large value warns that the readings disagree). Without fixes the object is still there with `fixes: 0` and `null` coordinates. A `network` fix indoors can be tens to hundreds of metres off: use `accuracyMeters`.
+
+To check a point's plan position against the GPS you need the plan georeferenced (at least two known points); the readings here are the raw material for that, not a conversion.
 
 ## 3d. Continuous-mode roaming (`roamingSessions`, `roamingEvents`)
 
@@ -369,7 +393,7 @@ An outage is never inferred from scheduler delays, pauses, gaps without samples 
 ## 4. Joining with the `.esx`
 
 - **Within the same ZIP**: by `surveyId` → `survey-<surveyId>.json`. The point's full Wi-Fi scan (every AP) is in that survey (`wifiTracks[0]`) and its binary `track-<binaryFileId>.bin`.
-- **Across exports** (history, comparisons): by `floorPlanId` + `x` + `y` (suggested tolerance 0.5 px). Stop-and-Go points get a **new `surveyId` on every export**; `floorPlanId`, coordinates and Continuous track IDs do not change.
+- **Across exports** (history, comparisons): by `pointId` (stable, also when a point is moved to correct its place), or by `floorPlanId` + `x` + `y` (suggested tolerance 0.5 px) **if no point was moved in between**. Stop-and-Go points get a **new `surveyId` on every export**; `pointId`, `floorPlanId` and Continuous track IDs do not change.
 - **To metres**: `metres = pixels × metersPerUnit` (from `floorPlans.json`). Plan size: `width`/`height`; image: `image-<imageId>`.
 - Points **imported from another `.esx`** have no rows. **Continuous** tracks only appear in `roamingSessions`/`roamingEvents`.
 

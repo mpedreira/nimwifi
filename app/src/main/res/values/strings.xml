@@ -85,7 +85,7 @@
     <string name="action_create">Create</string>
     <string name="scan_mode_stop_and_go">Stop-and-Go</string>
     <string name="scan_mode_continuous">Continuous</string>
-    <string name="scan_hint_stop_and_go">Stop-and-Go: tap the map to scan at that point</string>
+    <string name="scan_hint_stop_and_go">Stop-and-Go: tap the map to scan there; long-press a point and drag it to move it</string>
     <string name="scan_hint_continuous">Continuous: tap the map to start a route; tap again at turns</string>
     <string name="floor_switch_busy">Finish or cancel the current scan before switching floors</string>
     <string name="floor_add_failed">Failed to add floor: %1$s</string>
@@ -214,9 +214,9 @@
     <string name="invalid_calibration_points">The calibration points are invalid</string>
     <string name="scale_calibrated">Scale calibrated</string>
     <string name="privacy_policy_title">Privacy policy</string>
-    <string name="privacy_policy_body">Revision date: 27 November 2026.\n\nnimWifi is a personal, open-source project by mpedreira, based on WiProber by htechno (MIT License). It has no accounts, advertising, analytics or developer server: nothing is collected by the author.\n\nSurveys: the app processes Wi-Fi network names and identifiers (SSID, BSSID), signal level, frequencies and security capabilities provided by Android. Projects (points and routes you mark, floor plans, notes, photos, imported ESX files and test results) stay in private storage until you delete them or clear the app\'s data. Projects may be included in Android\'s backup, depending on your device settings.\n\nAndroid requires the location permission to return Wi-Fi scan results. nimWifi never reads GPS coordinates.\n\nImported configuration and credentials stay in private storage, excluded from backups; credentials are never shown or exported, and those in a .har recording are removed on import.\n\nNetwork: nothing is sent unless you enable a test or import a configuration. Then the app connects over Wi-Fi only to the servers you configured and, for the default Internet speed test, to speed.cloudflare.com. Those servers receive the phone\'s IP address and the test traffic.\n\nExports are written only where you choose.\n\nQuestions: github.com/mpedreira/nimwifi/issues.</string>
+    <string name="privacy_policy_body">Revision date: 10 December 2026.\n\nnimWifi is a personal, open-source project by mpedreira, based on WiProber by htechno (MIT License). It has no accounts, advertising, analytics or developer server: nothing is collected by the author.\n\nSurveys: the app processes Wi-Fi network names and identifiers (SSID, BSSID), signal level, frequencies and security capabilities provided by Android. Projects (points and routes you mark, floor plans, notes, photos, imported ESX files and test results) stay in private storage until you delete them or clear the app\'s data. Projects may be included in Android\'s backup, depending on your device settings.\n\nAndroid requires the location permission to return Wi-Fi scan results. nimWifi also uses it to read the phone\'s position (GPS, or the network provider\'s Wi-Fi and cell positioning) when you scan a point or start or end a route. The reading is stored with that point or route in the project and in the results JSON of an export (never in the ESX), so the site can be placed in the world and the position on the plan checked. nimWifi sends it nowhere; Android\'s location service may contact its own provider to work out a network position. Without a fix only the reason is stored.\n\nImported configuration and credentials stay in private storage, excluded from backups; credentials are never shown or exported, and those in a .har recording are removed on import.\n\nNetwork: nothing is sent unless you enable a test or import a configuration. Then the app connects over Wi-Fi only to the servers you configured and, for the default Internet speed test, to speed.cloudflare.com. Those servers receive the phone\'s IP address and the test traffic.\n\nExports are written only where you choose.\n\nQuestions: github.com/mpedreira/nimwifi/issues.</string>
     <string name="precise_location_required_title">Precise location is required for Wi-Fi scanning</string>
-    <string name="precise_location_required_message">Android does not allow Wi-Fi scanning with approximate location alone. Open app settings, select Permissions → Location, allow location access while using the app, and enable Use precise location. Return to nimWifi to continue the scan you requested. nimWifi does not request GPS coordinates.</string>
+    <string name="precise_location_required_message">Android does not allow Wi-Fi scanning with approximate location alone. Open app settings, select Permissions → Location, allow location access while using the app, and enable Use precise location. Return to nimWifi to continue the scan you requested. nimWifi also records the phone\'s position with each scan, in the exported results.</string>
     <string name="open_app_settings">Open app settings</string>
     <string name="app_settings_unavailable">Could not open app settings. Open Android Settings → Apps → nimWifi → Permissions → Location and enable precise location.</string>
     <string name="checking_export">Checking all floors before export…</string>
@@ -515,4 +515,11 @@ SHA-256: %1$s</string>
         <item>An export ZIP (results plus ESX) also opens, but it only brings what the ESX holds; the app tells you what is left out.</item>
         <item>Look in Downloads, Drive or wherever you saved or received the file.</item>
     </string-array>
+    <!-- Move a point: long press and drag -->
+    <string name="point_moved">%1$s moved. Undo puts it back.</string>
+    <string name="point_move_too_close">Too close to %1$s: pick a place where the two points can be told apart.</string>
+    <string name="point_move_imported">A point from an imported ESX cannot be moved: the original file is never changed.</string>
+    <string name="point_move_busy">Finish what is running first (a scan or the tests of a point), then move the point.</string>
+    <string name="point_move_mode">Points are moved in Stop-and-Go mode.</string>
+    <string name="last_move_undone">Point moved back</string>
 </resources>

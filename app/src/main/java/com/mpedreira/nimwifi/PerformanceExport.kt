@@ -81,11 +81,36 @@ object PerformanceExport {
                 }
             }
         }
+        // Every local passive scan with where it is on the plan and where the phone was (GPS), and the site.
+        val scanRows = JsonArray()
+        val readings = mutableListOf<GpsFix>()
+        snapshot?.floors.orEmpty().forEach { floor ->
+            floor.survey.scanPoints.filter { !it.importedFromEsx }.forEach { p ->
+                scanRows.add(JsonObject().apply {
+                    addProperty("surveyId", p.scanId?.let(surveyByScan::get))
+                    addProperty("floorPlanId", floor.esxFloorPlanId)
+                    addProperty("floorName", floor.name)
+                    addProperty("pointId", p.pointId)
+                    addProperty("scanId", p.scanId)
+                    addProperty("scannedAt", isoUtc(p.timestamp))
+                    addProperty("x", p.x.toDouble())
+                    addProperty("y", p.y.toDouble())
+                    add("gps", gpsJson(p.gps))
+                })
+                p.gps?.let(readings::add)
+            }
+            floor.survey.continuousScanSessions.filter { !it.importedFromEsx }.forEach { s ->
+                s.gpsStart?.let(readings::add)
+                s.gpsEnd?.let(readings::add)
+            }
+        }
         return JsonObject().apply {
             addProperty("format", FORMAT)
             addProperty("version", VERSION)
             addProperty("generatedAt", isoUtc(generatedAt))
             addProperty("esxFile", esxFileName)
+            add("site", siteJson(GpsFixes.site(readings)))
+            add("scanPoints", scanRows)
             add("activeRuns", runRows)
             add("measurements", rows)
             add("networkTests", networkRows)
@@ -223,6 +248,31 @@ object PerformanceExport {
         })
     }
 
+    /** One reading of the phone's position; null when none was recorded (older projects, the app was closed first). */
+    private fun gpsJson(fix: GpsFix?): com.google.gson.JsonElement = if (fix == null) com.google.gson.JsonNull.INSTANCE else JsonObject().apply {
+        addProperty("status", fix.status)
+        addProperty("readAt", isoUtc(fix.readAt))
+        addProperty("latitude", fix.latitude)
+        addProperty("longitude", fix.longitude)
+        addProperty("accuracyMeters", fix.accuracyMeters)
+        addProperty("altitudeMeters", fix.altitudeMeters)
+        addProperty("provider", fix.provider)
+        addProperty("fixAt", fix.fixAt?.let(::isoUtc))
+    }
+
+    /** Where the site is: the most accurate fix of the project and how many readings there are. */
+    private fun siteJson(site: SiteLocation) = JsonObject().apply {
+        addProperty("fixes", site.fixes)
+        addProperty("attempts", site.attempts)
+        val best = site.best
+        addProperty("latitude", best?.latitude)
+        addProperty("longitude", best?.longitude)
+        addProperty("accuracyMeters", best?.accuracyMeters)
+        addProperty("provider", best?.provider)
+        addProperty("fixAt", best?.fixAt?.let(::isoUtc))
+        addProperty("maxDistanceFromBestMeters", site.maxDistanceFromBestMeters)
+    }
+
     fun toBytes(json: JsonObject): ByteArray =
         GsonBuilder().serializeNulls().setPrettyPrinting().create().toJson(json)
             .toByteArray(StandardCharsets.UTF_8)
@@ -263,6 +313,8 @@ object PerformanceExport {
         addProperty("scans", session.scanResults.size)
         addProperty("segments", session.segments ?: 1)
         addProperty("recoveredAfterInterruption", session.recoveredAfterInterruption == true)
+        add("gpsStart", gpsJson(session.gpsStart))
+        add("gpsEnd", gpsJson(session.gpsEnd))
         add("interruptions", JsonArray().apply {
             session.interruptions.orEmpty().forEach { gap ->
                 add(JsonObject().apply {

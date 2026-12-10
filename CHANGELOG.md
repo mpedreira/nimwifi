@@ -2,6 +2,16 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0.
 
+## Unreleased
+
+### Added
+- **Move a point**: long-press a measured point and drag it to the right place. The point is drawn above the finger so the spot stays visible, turns red if it is too close to another point (and is then refused), and **Undo** puts it back. All its scans, planned position and saved run positions move together and keep their `pointId`. Points imported from an ESX are never moved (the original file is not changed); not while a scan or tests run, nor outside Stop-and-Go.
+- **GPS position in the results**: each Stop-and-Go scan and the start and end of each route record the phone's position (GPS or network provider, the more accurate; Android's own location service, no Google Play Services) in the background, up to ~12 s, without delaying anything. It is written to `wiprober-performance.json` only — `scanPoints` (plan position and `gps` per scan), `gpsStart`/`gpsEnd` on routes and a `site` summary with the most accurate fix — never to the ESX. Without a fix the reading says why (`no_fix`, `location_off`, `no_permission`, `unavailable`); a position is never invented.
+
+### Changed
+- **Privacy policy** (in the app, `docs/privacy-policy.md` and the store texts): they said nimWifi never reads GPS; now they say it reads the position at each scan and route, where it is stored (project and results JSON, not the ESX) and that nimWifi sends it nowhere.
+- To compare points across exports use `pointId`: a moved point changes its `x`/`y`.
+
 ## 4.2.4
 
 ### Changed

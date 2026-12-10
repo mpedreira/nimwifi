@@ -6,6 +6,10 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.ViewConfiguration
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.text.InputType
@@ -87,6 +91,9 @@ class SurveyActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         wifiScanner = WifiScanner(applicationContext, lifecycle)
+        // Position readings for each scan and route (the reader holds only the application context).
+        val locationReader = LocationReader(applicationContext)
+        viewModel.gpsSource = { locationReader.read() }
         setupAndroidCoordinator()
         val projectId = intent.getStringExtra(EXTRA_PROJECT_ID)
         if (projectId.isNullOrBlank()) {
@@ -355,6 +362,7 @@ class SurveyActivity : AppCompatActivity() {
                             LastAction.SUGGESTION_SKIP -> R.string.last_skip_undone
                             LastAction.ACTIVE_RUN -> R.string.last_run_undone
                             LastAction.PLANNED_POINTS -> R.string.last_template_undone
+                            LastAction.MOVE_POINT -> R.string.last_move_undone
                         }
                         Toast.makeText(this@SurveyActivity, message, Toast.LENGTH_SHORT).show()
                         viewModel.consumeLastUndoneAction()
@@ -550,6 +558,8 @@ class SurveyActivity : AppCompatActivity() {
             if (!guideActive(state) || state.interaction !is SurveyInteraction.Idle) return@setOnLongClickListener false
             val coords = getOriginalImageCoordinates(binding.mapImageView, lastMapDownX, lastMapDownY)
                 ?: return@setOnLongClickListener false
+            // A long press on a point drags the point (see handleMapDrag), not the suggestion.
+            if (existingPointAt(state, lastMapDownX, lastMapDownY, coords) != null) return@setOnLongClickListener false
             if (viewModel.moveSuggestion(SurveyCoordinate(coords[0], coords[1]))) {
                 binding.mapImageView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 Toast.makeText(this, R.string.guide_moved, Toast.LENGTH_SHORT).show()
@@ -600,6 +610,196 @@ class SurveyActivity : AppCompatActivity() {
                 renderMap(viewModel.screenState.value)
             }
         }
+    }
+
+    // ---- Move a point: long press on it, drag, drop (RC4+: a point put in the wrong place) ----
+
+    private val dragTracker by lazy { LongPressDragTracker(ViewConfiguration.get(this).scaledTouchSlop.toFloat()) }
+    private val dragHandler = Handler(Looper.getMainLooper())
+    private val longPressRunnable = Runnable { startPointDrag() }
+    private var dragPointId: String? = null
+    private var dragFrom: SurveyCoordinate? = null
+    private var dragTarget: FloatArray? = null
+    private var dragBlocked = false
+    private var dragRadius = 0f
+    private var dragDownTime = 0L
+    private var dragLastX = 0f
+    private var dragLastY = 0f
+    /** After a drag is cancelled by a second finger, the rest of that gesture is ignored. */
+    private var dragSwallow = false
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (isProjectReady && handleMapDrag(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun movePointsAllowed(): Boolean {
+        val state = viewModel.screenState.value
+        return state.hasMap && state.scanMode == SurveyScanMode.STOP_AND_GO &&
+            state.interaction is SurveyInteraction.Idle && binding.projectOperationOverlay.visibility != View.VISIBLE
+    }
+
+    private fun mapOrigin(): IntArray = IntArray(2).also { binding.mapImageView.getLocationOnScreen(it) }
+
+    private fun insideMap(ev: MotionEvent): Boolean {
+        val origin = mapOrigin()
+        return ev.rawX >= origin[0] && ev.rawX <= origin[0] + binding.mapImageView.width &&
+            ev.rawY >= origin[1] && ev.rawY <= origin[1] + binding.mapImageView.height
+    }
+
+    /** True when the event belongs to a point being dragged (the plan must not also pan or tap). */
+    private fun handleMapDrag(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragSwallow = false
+                cancelPendingDrag()
+                if (movePointsAllowed() && insideMap(ev)) {
+                    dragTracker.down(ev.rawX, ev.rawY)
+                    dragDownTime = ev.downTime
+                    dragLastX = ev.x
+                    dragLastY = ev.y
+                    dragHandler.postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
+                }
+                return false
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // A second finger is a zoom, not a move.
+                val dragging = dragTracker.phase == LongPressDragTracker.Phase.DRAGGING
+                cancelPendingDrag()
+                if (dragging) {
+                    endPointDrag(commit = false)
+                    dragSwallow = true
+                    return true
+                }
+                return dragSwallow
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (dragSwallow) return true
+                dragLastX = ev.x
+                dragLastY = ev.y
+                return when (dragTracker.move(ev.rawX, ev.rawY)) {
+                    LongPressDragTracker.Phase.DRAGGING -> {
+                        updatePointDrag(ev.rawX, ev.rawY)
+                        true
+                    }
+                    LongPressDragTracker.Phase.IDLE -> {
+                        dragHandler.removeCallbacks(longPressRunnable)
+                        false
+                    }
+                    LongPressDragTracker.Phase.PENDING -> false
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                dragHandler.removeCallbacks(longPressRunnable)
+                if (dragSwallow) {
+                    dragSwallow = false
+                    return true
+                }
+                if (dragTracker.phase == LongPressDragTracker.Phase.DRAGGING) {
+                    updatePointDrag(ev.rawX, ev.rawY)
+                    endPointDrag(commit = true)
+                    return true
+                }
+                dragTracker.cancel()
+                return false
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                if (dragTracker.phase == LongPressDragTracker.Phase.DRAGGING) endPointDrag(commit = false)
+                cancelPendingDrag()
+                dragSwallow = false
+                return false
+            }
+        }
+        return dragSwallow
+    }
+
+    private fun cancelPendingDrag() {
+        dragHandler.removeCallbacks(longPressRunnable)
+        if (dragTracker.phase != LongPressDragTracker.Phase.DRAGGING) dragTracker.cancel()
+    }
+
+    /** The finger stayed on the plan for the long press time: is there a point under it that can move? */
+    private fun startPointDrag() {
+        if (dragTracker.phase != LongPressDragTracker.Phase.PENDING || !movePointsAllowed()) {
+            dragTracker.cancel()
+            return
+        }
+        val origin = mapOrigin()
+        val viewX = dragTracker.downX - origin[0]
+        val viewY = dragTracker.downY - origin[1]
+        val original = getOriginalImageCoordinates(binding.mapImageView, viewX, viewY)
+        val state = viewModel.screenState.value
+        val pointId = original?.let { existingPointAt(state, viewX, viewY, it) }
+        if (pointId == null) {
+            dragTracker.cancel() // not on a point: the plan's own long press goes on
+            return
+        }
+        viewModel.movePointBlock(pointId)?.let { block ->
+            dragTracker.cancel()
+            Toast.makeText(this, moveBlockedMessage(block), Toast.LENGTH_LONG).show()
+            return
+        }
+        val from = state.pointPosition(pointId) ?: return
+        dragTracker.longPressElapsed()
+        dragPointId = pointId
+        dragFrom = from
+        dragTarget = floatArrayOf(from.x, from.y)
+        dragBlocked = false
+        binding.mapImageView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        // The plan was already touched down: tell it the gesture is over so it does not pan with the drag.
+        val cancel = MotionEvent.obtain(dragDownTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, dragLastX, dragLastY, 0)
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+        updatePointDrag(dragTracker.downX, dragTracker.downY)
+    }
+
+    /** The point being dragged follows the finger, drawn above it so the finger does not hide the place. */
+    private fun updatePointDrag(rawX: Float, rawY: Float) {
+        val id = dragPointId ?: return
+        val from = dragFrom ?: return
+        val origin = mapOrigin()
+        val viewX = rawX - origin[0]
+        val viewY = rawY - origin[1] - DRAG_OFFSET_DP * resources.displayMetrics.density
+        val coords = getOriginalImageCoordinates(binding.mapImageView, viewX, viewY) ?: return // outside the plan: keep the last place
+        dragRadius = touchRadiusInPlan(viewX, viewY, coords)
+        dragTarget = coords
+        dragBlocked = viewModel.tooCloseTo(id, coords[0], coords[1], dragRadius) != null
+        binding.pointsOverlay.setDrag(from.x, from.y, coords[0], coords[1], dragBlocked)
+    }
+
+    /** Drops the point where it is drawn, or leaves it where it was when [commit] is false. */
+    private fun endPointDrag(commit: Boolean) {
+        val id = dragPointId
+        val target = dragTarget
+        dragPointId = null
+        dragFrom = null
+        dragTarget = null
+        binding.pointsOverlay.clearDrag()
+        dragTracker.cancel()
+        if (!commit || id == null || target == null) return
+        when (val outcome = viewModel.movePoint(id, target[0], target[1], dragRadius)) {
+            is PointMover.Outcome.Moved -> {
+                binding.mapImageView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                Toast.makeText(this, getString(R.string.point_moved, outcome.label), Toast.LENGTH_LONG).show()
+            }
+            is PointMover.Outcome.TooClose ->
+                Toast.makeText(this, getString(R.string.point_move_too_close, outcome.otherLabel), Toast.LENGTH_LONG).show()
+            is PointMover.Outcome.Blocked -> Toast.makeText(this, moveBlockedMessage(outcome.reason), Toast.LENGTH_LONG).show()
+            PointMover.Outcome.Unchanged -> Unit
+        }
+    }
+
+    private fun moveBlockedMessage(block: PointMover.Block): Int = when (block) {
+        PointMover.Block.IMPORTED -> R.string.point_move_imported
+        PointMover.Block.BUSY -> R.string.point_move_busy
+        PointMover.Block.NOT_STOP_AND_GO -> R.string.point_move_mode
+        PointMover.Block.UNKNOWN_POINT -> R.string.point_move_busy
+    }
+
+    /** Touch radius (screen dp) as plan pixels at this place. */
+    private fun touchRadiusInPlan(viewX: Float, viewY: Float, original: FloatArray): Float {
+        val edge = getOriginalImageCoordinates(binding.mapImageView, viewX + POINT_TOUCH_RADIUS_DP * resources.displayMetrics.density, viewY)
+        return edge?.let { kotlin.math.abs(it[0] - original[0]) } ?: 0f
     }
 
     /** The existing point under a tap (touch radius in screen pixels converted to plan pixels). */
@@ -1761,6 +1961,8 @@ class SurveyActivity : AppCompatActivity() {
 
     companion object {
         private const val POINT_TOUCH_RADIUS_DP = 20f
+        /** The dragged point is drawn this far above the finger. */
+        private const val DRAG_OFFSET_DP = 56f
         private const val PROJECT_URL = "https://github.com/mpedreira/nimwifi"
         /** Attribution: nimWifi is based on WiProber (MIT). */
         private const val ORIGINAL_PROJECT_URL = "https://github.com/htechno/WiProber"
