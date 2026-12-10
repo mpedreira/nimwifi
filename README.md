@@ -4,7 +4,7 @@
 
 nimWifi is a **personal project** of [mpedreira](https://github.com/mpedreira), based on [WiProber](https://github.com/htechno/WiProber) by htechno (MIT License). The name is just a name: it started as WiProber's active-survey fork and was renamed for fun. It is shared as-is, without support.
 
-Version **4.0.0** requires **Android 11 (API 30) or newer**. On top of WiProber (project hub, multi-floor surveys, ESX import that preserves the original archive) it adds **active surveys**: per-point throughput tests (iPerf3 and Internet), network service tests (DNS, ping, TCP, HTTP), replayed HTTP scripts, a Continuous-mode roaming probe, a survey guide, per-SSID maps and a readable report. Results are exported next to the unchanged `.esx` in a ZIP ([docs/wiprober-performance.md](docs/wiprober-performance.md)); [wifianalisys](https://github.com/mpedreira/wifianalisys) turns that ZIP into a full report. APKs are on the [Releases](https://github.com/mpedreira/nimwifi/releases) page; versions, identity and signing are in [docs/release-process.md](docs/release-process.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+nimWifi requires **Android 11 (API 30) or newer**. On top of WiProber (project hub, multi-floor surveys, ESX import that preserves the original archive) it adds **active surveys**: per-point throughput tests (iPerf3 and Internet), network service tests (DNS, ping, TCP, HTTP), replayed HTTP scripts, a Continuous-mode roaming probe, a survey guide, per-SSID maps and a readable report. Results are exported next to the unchanged `.esx` in a ZIP ([docs/wiprober-performance.md](docs/wiprober-performance.md)); [wifianalisys](https://github.com/mpedreira/wifianalisys) turns that ZIP into a full report. APKs are on the [Releases](https://github.com/mpedreira/nimwifi/releases) page; versions, identity and signing are in [docs/release-process.md](docs/release-process.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 > **About the `wiprober-*` names.** The file formats keep their original names (`wiprober-config.json`, `wiprober-performance.json`, `wiprober-report.html`, `wiprober-points`) so files made with earlier builds and the tools that read them keep working. They are nimWifi formats.
 
@@ -83,7 +83,12 @@ This is a personal, non-commercial, open-source project. Please be aware of the 
 
 ### Installing a prebuilt APK (fork)
 
-Each fork release on the [Releases](https://github.com/mpedreira/nimwifi/releases) page attaches a debug-signed APK (`com.mpedreira.nimwifi.debug`) with its SHA-256 in the notes. Open the release on the phone, download the APK and install it. It installs next to the F-Droid build; export your projects before uninstalling any build.
+Each fork release on the [Releases](https://github.com/mpedreira/nimwifi/releases) page attaches the APKs of its two builds and a `SHA256SUMS` file with their hashes (`sha256sum -c SHA256SUMS`):
+
+- `nimWifi-X.Y.Z.apk` — the **release** build (`com.mpedreira.nimwifi`), optimised and signed with the project's release key. Use this one in the field (from 4.1.1; earlier releases and 4.2.2 attach only the debug build).
+- `nimWifi-X.Y.Z-debug.apk` — the **debug** build (`com.mpedreira.nimwifi.debug`), signed with the debug key of the machine that built it, for testing.
+
+They are different apps for Android: both can be installed at the same time, each updates only its own kind, and a project moves between them with *Back up project* → restore. Open the release on the phone, download the APK and install it; it installs next to the F-Droid build. The app can also look for newer releases itself (see *Updates* below). Export your projects before uninstalling any build. Versions, codes and dates are in [docs/release-process.md](docs/release-process.md); what changed is in the [CHANGELOG](CHANGELOG.md).
 
 ### Building an APK on GitHub
 

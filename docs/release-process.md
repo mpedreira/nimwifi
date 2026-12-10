@@ -17,7 +17,7 @@ From **4.0.0** versions follow semantic versioning and releases are built from t
 | `4.0.0` | 4000099 |
 | `4.0.1-rc.1` | 4000101 |
 
-Every RC sorts below its stable release, and the stable release below the next version's RCs, so testers on an RC get the stable build as an update. (The previous rule gave `4.0.0` the code 4000000, *below* `4.0.0-rc.1`: Android would have refused that update.) No 4.x build had been published with the old rule. Y and Z stay below 100 and X at most 2099 (Android's limit is 2 100 000 000). The build checks the sequence `3.0.0-throughput.5 < 4.0.0-rc.1 < 4.0.0-rc.2 < 4.0.0 < 4.0.1-rc.1 < 4.0.1 < 4.1.0-rc.1` every time it is configured and refuses an out-of-range version. `./gradlew :app:printVersionInfo -PappVersionName=…` prints what a tag produces. `-PappVersionName`/`-PappVersionCode` override the rule; local builds without them are `4.0.0-dev` with `versionCode 1`. Changes per version are in [CHANGELOG.md](../CHANGELOG.md).
+(The table above has the real versions.) Every RC sorts below its stable release, and the stable release below the next version's RCs, so testers on an RC get the stable build as an update. (The previous rule gave `4.0.0` the code 4000000, *below* `4.0.0-rc.1`: Android would have refused that update.) No 4.x build had been published with the old rule. Y and Z stay below 100 and X at most 2099 (Android's limit is 2 100 000 000). The build checks the sequence `3.0.0-throughput.5 < 4.0.0-rc.1 < 4.0.0-rc.2 < 4.0.0 < 4.0.1-rc.1 < 4.0.1 < 4.1.0-rc.1` every time it is configured and refuses an out-of-range version. `./gradlew :app:printVersionInfo -PappVersionName=…` prints what a tag produces. `-PappVersionName`/`-PappVersionCode` override the rule; local builds without them are `4.0.0-dev` with `versionCode 1`. Changes per version are in [CHANGELOG.md](../CHANGELOG.md).
 
 ## Identifying an APK
 
@@ -33,6 +33,33 @@ Every RC sorts below its stable release, and the stable release below the next v
 Each artifact has `nimWifi-<version>-debug.apk`, `SHA256SUMS`, `output-metadata.json` and `build-info.json` (`tag`, `sourceSha`, `package`, `versionName`, `versionCode`, `apkSha256`, `signerCertificateSha256`, `channel`, `fieldKey`, `instrumentation`, `workflowRun`). The run summary says that the instrumentation tests were **built, not executed**: CI has no device, and compiling them is not running them.
 
 **It never publishes a GitHub release.** Publishing (and attaching that exact APK, with its `build-info.json`) stays a manual decision. `build-apk.yml` (pull requests) keeps building a development APK only.
+
+## Published versions
+
+| Version | `versionCode` | Date | APKs attached | Notes |
+|---|---|---|---|---|
+| `3.0.0-throughput.5` | 3000005 | 2026-11-26 | debug | First nimWifi build (package `com.mpedreira.nimwifi.debug`); results format 2 |
+| `4.0.0-rc.1` … `rc.5` | 4000001 … 4000005 | 2026-11-27 | debug | Release candidates |
+| `4.1.0` | 4010099 | 2026-11-28 | debug | First stable 4.x |
+| `4.1.1` | 4010199 | 2026-11-28 | release + debug | First release (`com.mpedreira.nimwifi`) build |
+| `4.2.0`, `4.2.1` | 4020099, 4020199 | 2026-11-28 | release + debug | New icon |
+| `4.2.2` | 4020299 | 2026-11-30 | debug | Monochrome style (debug only, as asked) |
+| `4.2.3` | 4020399 | 2026-11-30 | release + debug | File-selection page, iPerf3 retry |
+| `4.2.4` | 4020499 | 2026-12-01 | release + debug | Lighter look, tabs, pure black dark mode |
+| `4.3.0` | 4030099 | 2026-12-10 | release + debug | Move a point, optional GPS |
+| `4.4.0` | 4040099 | — | none | **Tagged but never built or released**: its commit lacked a Gradle change |
+| `4.4.1` | 4040199 | 2026-12-10 | release + debug | The updater |
+
+What each version changed is in [CHANGELOG.md](../CHANGELOG.md); what changed in the results file is in the history table of [wiprober-performance.md](wiprober-performance.md).
+
+## How a release is made
+
+1. Work on a branch; the last commit sets the `CHANGELOG.md` section of the version (`## X.Y.Z`). **`git status` must be clean** before tagging: a tag is built from its commit alone, and an uncommitted file hides a build that fails on CI (this is what happened to `v4.4.0`). Check the commit builds from a clean checkout (`git worktree add`), with tests and lint.
+2. Merge fast-forward into `main`, tag `vX.Y.Z` (annotated) and push `main` and the tag. A tag already pushed is **never moved**: a bad one is left unreleased and fixed with the next version.
+3. The *Field build* workflow runs on the tag: tests with a real `iperf3`, lint, builds, `scripts/verify-apk.sh`, and — with the `RELEASE_*` secrets — the **release** APK signed with the release key and pinned to `RELEASE_CERT_SHA256`; it uploads the artifact `nimwifi-X.Y.Z-release`. It never publishes.
+4. The **debug** APK is built locally from a clean checkout of the tag (it has to be signed with the debug key the earlier debug builds used, `3f527115…6304`), and checked with `scripts/verify-apk.sh`.
+5. Download the release artifact and check it again with `scripts/verify-apk.sh` (package `com.mpedreira.nimwifi`, the version, `versionCode`, the pinned certificate, not debuggable).
+6. Publish the GitHub release with both APKs, `SHA256SUMS` (hashes of both, `sha256sum` format), a `build-info-*.json` for each and notes that say what was built and verified, and what was **not** tried on a device. See the updater contract below: the asset names are fixed.
 
 ## What the in-app updater needs from a release
 

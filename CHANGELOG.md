@@ -1,12 +1,12 @@
 # Changelog
 
-nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0.
+nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
-## 4.4.1
+## 4.4.1 — 2026-12-10
 
 The first build with the updater. `v4.4.0` was tagged with the Gradle change for the `SELF_UPDATE` switch left out of its commit, so it does not build; it was never released. Everything listed under 4.4.0 is in 4.4.1.
 
-## 4.4.0
+## 4.4.0 — not released
 
 Tagged but never built or released (see 4.4.1).
 
@@ -18,7 +18,7 @@ Tagged but never built or released (see 4.4.1).
 - Releases now have a contract the updater relies on: `nimWifi-X.Y.Z[-debug].apk` and a `SHA256SUMS` asset (docs/release-process.md).
 - Backups no longer carry the guide/GPS and update choices to another phone (`survey_guide_settings` and `app_update` are excluded).
 
-## 4.3.0
+## 4.3.0 — 2026-12-10
 
 ### Added
 - **Move a point**: long-press a measured point and drag it to the right place. The point is drawn above the finger so the spot stays visible, turns red if it is too close to another point (and is then refused), and **Undo** puts it back. All its scans, planned position and saved run positions move together and keep their `pointId`. Points imported from an ESX are never moved (the original file is not changed); not while a scan or tests run, nor outside Stop-and-Go.
@@ -28,14 +28,14 @@ Tagged but never built or released (see 4.4.1).
 - **Privacy policy** (in the app, `docs/privacy-policy.md` and the store texts): they said nimWifi never reads GPS; now they say it does not read your coordinates unless you give it the location permission and turn the option on, where they are stored (project and the results JSON you export, not the ESX) and that they never leave your device on their own: nimWifi sends them nowhere.
 - To compare points across exports use `pointId`: a moved point changes its `x`/`y`.
 
-## 4.2.4
+## 4.2.4 — 2026-12-01
 
 ### Changed
 - **Lighter, airier look**: light weights for headlines and text, a large light heading on the start, new-project and file-selection screens, wider screen margins, and project rows separated by a thin line instead of boxed cards (larger thumbnail).
 - **Survey screen**: the mode and action selectors are text tabs — grey, with a black 2 dp line under the chosen one — instead of black blocks, and the dock is a full-width bar with a thin line above it instead of a floating card.
 - **Follows the system theme**: light is white; dark is pure black (it was very dark grey), with dialogs and menus one step above it so their edge shows.
 
-## 4.2.3
+## 4.2.3 — 2026-11-30
 
 ### Added
 - **A page before the file picker** that says what to look for: for the floor plan of a new project and for *Add floor* (a PNG or JPG of the whole floor seen from above; WebP and HEIC also work; one image per floor; the scale is set later in the survey) and for *Open ESX or project copy* (an `.esx`, a project copy ZIP or an export ZIP, and what each brings). After the picker, the chosen file is shown with a preview and only **Continue** takes it, so a wrong pick can be changed first. In English and Spanish.
@@ -43,35 +43,35 @@ Tagged but never built or released (see 4.4.1).
 ### Fixed
 - The iPerf3 control connection is retried (4 attempts, 100 ms) when refused: an iPerf3 server closes its port for a few milliseconds while it handles a connection (such as each latency sample), and a connect in that gap failed the download with `connection_refused` although the server was up.
 
-## 4.2.2
+## 4.2.2 — 2026-11-30
 
 Same app as 4.2.1 with the monochrome style; published as the debug APK (`com.mpedreira.nimwifi.debug`).
 
 ### Changed
 - **Monochrome style**: black on white (white on near-black in dark mode), flat surfaces with thin lines instead of shadows, square corners, filled-black and 1 dp-outlined buttons, square text fields (grey on hover, blue when focused), flat cards, square dialogs, and the system sans-serif at medium and regular weights. Colour is kept for state (focus, error) and for the map. Selected toggles are inverted (black fill, white text). Applies to every screen through the theme (`values/themes.xml`, `values/colors.xml`, `values-night/colors.xml`); no behaviour changes.
 
-## 4.2.1
+## 4.2.1 — 2026-11-28
 
 Same app as 4.2.0 with the serif «N» icon; published as the release APK (`com.mpedreira.nimwifi`) and the debug APK (`com.mpedreira.nimwifi.debug`).
 
 ### Changed
 - **App icon, serif «N»**: replaces the 4.2.0 icon with a serif «N» crossed by the signal-coverage blob (green levels, red hot spot), on white, same adaptive geometry.
 
-## 4.2.0
+## 4.2.0 — 2026-11-28
 
 Same app as 4.1.1 with a new icon; published as the release APK (`com.mpedreira.nimwifi`) and the debug APK (`com.mpedreira.nimwifi.debug`).
 
 ### Changed
 - **New app icon**: a black «N» with a signal-coverage blob (green levels, red hot spot), on a white background. Adaptive icon with the «N» inside the launcher's safe zone (not clipped by circular masks), classic and round icons, and the Play Store image.
 
-## 4.1.1
+## 4.1.1 — 2026-11-28
 
 Same app as 4.1.0, now also as a **release** build: `nimWifi-4.1.1.apk`, package `com.mpedreira.nimwifi`, its own key. It installs side by side with the debug app (`com.mpedreira.nimwifi.debug`, still published); move projects with *Back up project*.
 
 ### Added
 - **Signed release APK** (package `com.mpedreira.nimwifi`, no `-debug`): the field workflow builds, verifies and uploads it when the `RELEASE_*` secrets are set (own key, optional certificate pin, never the debug key). See `docs/release-process.md`.
 
-## 4.1.0
+## 4.1.0 — 2026-11-28
 
 First stable release of the 4.x line: everything in `4.0.0-rc.1`–`rc.5` below, plus the following (developed as the "RC4" work set, which is not the `v4.0.0-rc.4` build).
 
@@ -89,7 +89,7 @@ First stable release of the 4.x line: everything in `4.0.0-rc.1`–`rc.5` below,
 - The profile and its credentials are read off the main thread, once per run; map markers, statuses, coverage and the next point are recomputed only when their own inputs change; the coverage layer and the template thumbnail are drawn in the background (stale results are dropped).
 - The report embeds each floor plan once and is written block by block into the export ZIP. `requirements` and `verdicts` are now always in `wiprober-performance.json` (additive: `secondaryThresholdDbm`, `scope`, `inconclusiveReason`, `pending`).
 
-## 4.0.0-rc.5
+## 4.0.0-rc.5 — 2026-11-27
 
 ### Added
 - **Bands in the report**: 2.4, 5 and 6 GHz are told apart inside each SSID (per-band summary, *Por banda* column, band and channel next to every AP, band changes marked). Optional `requirements.bands` asks for a minimum signal in one band.
@@ -99,13 +99,13 @@ First stable release of the 4.x line: everything in `4.0.0-rc.1`–`rc.5` below,
 ### Changed
 - Scanning keeps a small summary of what each beacon says about its AP (vendor elements, WPS, advertised name), read from all its elements; the ESX keeps the same 512-byte elements as before.
 
-## 4.0.0-rc.4
+## 4.0.0-rc.4 — 2026-11-27
 
 ### Added
 - **Report verdict**: optional `requirements` in `wiprober-config.json` (private iPerf3 minimum download/upload, latency median and p95, sample/ping loss, roaming outage window and losses per floor; no defaults). The report and the export say, per floor and SSID, whether it meets them (meets / does not meet / missing data, with explicit denominators) and which points fail with requirement, value, threshold and `runId`. Without requirements nothing changes.
 - **AP names**: an optional BSSID → AP table (`apNames`, or `ap-names.csv` in the configuration ZIP) shows AP names next to BSSIDs in the report and adds them to the export. Display only: nothing is inferred or merged.
 
-## 4.0.0-rc.3
+## 4.0.0-rc.3 — 2026-11-27
 
 Fixes over `v4.0.0-rc.2` (not tagged yet).
 
@@ -115,7 +115,7 @@ Fixes over `v4.0.0-rc.2` (not tagged yet).
 - **Drafts from rc.1 resumed with another probe** keep the original target and interval of their old probes (method `unknown`); stretches without probes stay without one.
 - **Report floor totals** count every event of the floor in scope once, by its identity, also events of SSIDs without a section; two independent identical events count as two.
 
-## 4.0.0-rc.2
+## 4.0.0-rc.2 — 2026-11-27
 
 Fixes over `v4.0.0-rc.1`.
 
@@ -151,6 +151,6 @@ Fixes over `v4.0.0-rc.1`.
 - ICMP ping now binds to the Wi-Fi source address (binding to the interface name needs a privilege apps do not have).
 - A slow or failing DNS no longer slows the roaming probe; the attempt is recorded as `resolution_failed`.
 
-## 3.0.0-throughput.5
+## 3.0.0-throughput.5 — 2026-11-26
 
 First nimWifi build: rename from WiProber, audit blocks 1–6 (measurement network, saved and cancellable runs, roaming time base, HAR and credential hardening, point reuse and per-SSID report, build identity), crash fix for the first active test, survey-guide grid.
