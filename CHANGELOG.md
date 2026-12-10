@@ -2,7 +2,7 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0.
 
-## Unreleased
+## 4.3.0
 
 ### Added
 - **Move a point**: long-press a measured point and drag it to the right place. The point is drawn above the finger so the spot stays visible, turns red if it is too close to another point (and is then refused), and **Undo** puts it back. All its scans, planned position and saved run positions move together and keep their `pointId`. Points imported from an ESX are never moved (the original file is not changed); not while a scan or tests run, nor outside Stop-and-Go.
