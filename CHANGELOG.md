@@ -2,7 +2,13 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0.
 
+## 4.4.1
+
+The first build with the updater. `v4.4.0` was tagged with the Gradle change for the `SELF_UPDATE` switch left out of its commit, so it does not build; it was never released. Everything listed under 4.4.0 is in 4.4.1.
+
 ## 4.4.0
+
+Tagged but never built or released (see 4.4.1).
 
 ### Added
 - **Updater** (start screen → *Updates*): *Check for updates automatically* — **off by default**, with an explanation and a confirmation when turned on — checks GitHub for a newer release when the app starts (at most once a day, on a network without data limits, never during a project operation); *Check now* works any time. It offers the APK of your own build (release or debug), asks before downloading, checks the file against the SHA-256 published with the release (nothing is offered without it) and the installed app's package, version and signing certificate, and hands it to Android, which asks you to confirm. The choice is local to the device, excluded from backups, and an imported configuration cannot turn it on. The request carries only a generic name. Builds for stores that do not allow it use `-PselfUpdate=false`.

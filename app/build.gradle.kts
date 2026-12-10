@@ -46,6 +46,12 @@ val gitSha: String = providers.gradleProperty("gitSha").orNull
         providers.exec { commandLine("git", "rev-parse", "HEAD"); isIgnoreExitValue = true }
             .standardOutput.asText.get().trim()
     }.getOrNull().orEmpty().ifEmpty { "unknown" }
+/**
+ * Whether this build can update itself from GitHub releases (the Updates section of the start
+ * screen). Builds for stores that do not allow it (F-Droid) pass -PselfUpdate=false.
+ */
+val selfUpdate: Boolean = providers.gradleProperty("selfUpdate").orNull?.toBooleanStrictOrNull() ?: true
+
 val buildChannel: String = providers.gradleProperty("buildChannel").orNull ?: "local"
 
 android {
@@ -60,6 +66,7 @@ android {
         versionName = appVersionName
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "BUILD_CHANNEL", "\"$buildChannel\"")
+        buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
