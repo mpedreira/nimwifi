@@ -49,7 +49,7 @@ A run with two nodes in place starts at step 4 (mark both nodes) and runs the sa
 
 Once a node is placed, this mode answers *did it help, and where did it get worse?* It uses measurements the app already knows how to take, and needs no planner:
 
-- **How the "before" exists.** Measuring again at a point keeps its `pointId` and leaves the earlier scan untouched (see `docs/point-templates.md`), so the app already holds, per point, the readings from before and after. The user can name a snapshot (*Before the new node*), else the previous valid scan of each point is the baseline. Points measured only once are listed as *not comparable*.
+- **How the "before" exists.** Measuring again at a point keeps its `pointId` and leaves the earlier scan untouched (see `docs/point-templates.md`), so the app already holds, per point, the readings from before and after. What delimits "before" and "after" is a **measurement** (see *Dated measurements*): any two of them can be compared, by default the latest against the one before. Points measured in only one of them are listed as *not comparable*.
 - **Per point, per band (5 and 6 GHz):** change in the strongest signal; a **dead band of ±3 dB** counts as *same*, because two scans of the same spot differ by that much on their own; and whether it crossed the coverage threshold (*now covered* / *no longer covered*).
 - **Summary:** points improved / same / worse, coverage % before and after per band, the worst regressions first, and an interpolated change map where each area is shaded only as far as measured points support it (faded beyond ~3 m from any point).
 - **Which node serves each point.** With the nodes and their BSSIDs marked, the summary says which node is now the strongest at each point, so a new node that serves nothing is visible at once.
@@ -59,6 +59,18 @@ Once a node is placed, this mode answers *did it help, and where did it get wors
 **Why it can get worse.** A new node changes which AP the phone prefers and can steal a point from a stronger node that was further away; and the user holds the phone differently. The summary lists these as *worse*, never hides them, and warns that the comparison is only fair with the same phone, the same SSID and bands, and similar time of day.
 
 **Where it fits.** It is independent of the planner and the screens of home mode: the comparison is plain Kotlin over two lists of scan points (`MeshComparison`), testable on the JVM with the same simulated houses (place a node in the simulation, re-measure, and check the verdict). It can be built and shipped before the rest of home mode, behind the same setting.
+
+## Dated measurements: the evolution of a plan over time
+
+A house changes (a node moved, a node added, a wall repainted with something metallic) and the owner wants the **evolution**, not just the last state. Faking new floors for each date would duplicate the plan and break every comparison (a floor is a different place to the app and the reports). Instead, a floor keeps several **dated measurements** on the same plan.
+
+- **A measurement** = a date, an optional name (*With node 3 in the hall*), and the readings taken while it is the active one. It can also carry the **layout** it was taken with: the node positions and their BSSIDs, and a free note. The layout is what makes two measurements comparable and explains a change.
+- **One is active**; new scans and tests go to it. The others are history: visible, comparable, read-only unless the user unlocks one.
+- **New measurement** (floor menu): date (today by default), name, and *copy the points of the last one as pending* (on by default). Measuring the **same spots** is what makes the comparison meaningful; the copied points keep their `pointId`, so they are the same physical points.
+- **Evolution view:** a timeline with coverage % per band for each measurement (and per point: a small trend), and a picker of any two to compare with *validate my mesh*.
+- **Existing projects** load with one implicit measurement holding everything they already have; the new field is additive and old files are unaffected.
+- **Export keeps ESX valid.** An Ekahau project cannot hold the same floor several times, so exporting takes **one measurement** (the active one by default, or the one chosen): the ESX and `wiprober-performance.json` are those of that date, exactly as today. `wifianalisys` already compares two projects, so *export before* and *export after* feeds it. The app's own project file and backup keep all of them. (The report already knows how to take only the runs of a time interval, `fromMs`..`toMs`, which is the same idea.)
+- **Cost:** every measurement keeps its scans, so a project grows with each one; for a house this is small, and the project-size limits already in the app apply.
 
 ## Screens
 
@@ -124,7 +136,8 @@ Each step is shippable behind the setting, off by default.
 
 0. **Editable thresholds** (all modes) — **done**: custom profile with two global numbers in the settings, wired to the map, guide, report and export, with tests. Per-band values and the backhaul minimum come later (see *Thresholds*).
 1. **Model and planner, JVM only** — **done** (`HomePlanner.kt`, `HomePlannerTest.kt`, branch `modo-casa-planificador`): signal fit, residual interpolation, reading-position selection, placement, gates, and the simulated-house tests; no UI. See *What the simulated houses show*.
-1c. **Mesh validation logic** (`MeshComparison`, JVM only): per-point change with the ±3 dB dead band, coverage crossings, summary, which node serves each point, predicted vs measured. Independent of the planner; can go first.
+1c. **Mesh validation logic** (`MeshComparison`, JVM only): per-point change with the ±3 dB dead band, coverage crossings, summary, which node serves each point, predicted vs measured. It takes two plain sets of scans, so it does not depend on how measurements are stored; independent of the planner; can go first.
+1d. **Dated measurements** (data model): the measurement as a project field (additive, old files get one implicit measurement), the active one, *new measurement* with copied pending points, and the export of one measurement. A data-model change, so it is its own step with migration tests; the evolution view comes with the screens.
 2. **Session state and step machine**: `HomeSession`, the step transitions and their guards, as pure state with tests. Still no UI.
 3. **Screens**: step bar replacing the dock, router and node marking, active-ring flow, result overlay (zone and before/after).
 4. **Verification and second run**: marking placed nodes, identifying a node's BSSIDs at its position, recalculation with two nodes.
