@@ -85,6 +85,9 @@ class SurveyActivity : AppCompatActivity() {
     }
     private var trackingStatusJob: Job? = null
     private var stopAndGoScanJob: Job? = null
+    /** What the floor holds (points, routes, notes; pending/measured counts): shown in the mode dialog, no longer in the footer. */
+    private var surveySummary: CharSequence = ""
+
     private val activeTests by lazy { ActiveTestsController(this, viewModel) { binding.surveyStatusText } }
 
     //<editor-fold desc="Lifecycle & Setup">
@@ -297,7 +300,7 @@ class SurveyActivity : AppCompatActivity() {
                         noteCount
                     )
                     // RC4 · 3: with planned points or tests, how many are still pending, measured or failing.
-                    binding.surveySummaryText.text = if (state.plannedPoints.isEmpty() && state.activeRuns.isEmpty()) {
+                    surveySummary = if (state.plannedPoints.isEmpty() && state.activeRuns.isEmpty()) {
                         floorSummary
                     } else {
                         val counts = mapDerivations.statuses(state).values.groupingBy { it }.eachCount()
@@ -317,24 +320,11 @@ class SurveyActivity : AppCompatActivity() {
                         noteCount
                     )
 
-                    val expectedModeButton = if (state.scanMode == SurveyScanMode.CONTINUOUS) {
-                        R.id.continuousModeButton
-                    } else {
-                        R.id.stopAndGoModeButton
-                    }
-                    if (binding.scanModeToggle.checkedButtonId != expectedModeButton) {
-                        binding.scanModeToggle.check(expectedModeButton)
-                    }
-                    binding.measureActionToggle.visibility =
-                        if (state.scanMode == SurveyScanMode.STOP_AND_GO) View.VISIBLE else View.GONE
-                    val expectedMeasureButton = if (state.measureAction == PointMeasure.COVERAGE_AND_PERFORMANCE) {
-                        R.id.measurePerformanceButton
-                    } else {
-                        R.id.measureCoverageButton
-                    }
-                    if (binding.measureActionToggle.checkedButtonId != expectedMeasureButton) {
-                        binding.measureActionToggle.check(expectedMeasureButton)
-                    }
+                    val modeLabel = getString(
+                        if (state.scanMode == SurveyScanMode.CONTINUOUS) R.string.scan_mode_continuous else R.string.scan_mode_stop_and_go
+                    )
+                    binding.modeChipButton.text = getString(R.string.mode_chip_format, modeLabel)
+                    binding.modeChipButton.contentDescription = getString(R.string.cd_mode_chip, modeLabel)
 
                     if (!previous.isTracking && state.isTracking) startTrackingStatusTicker()
                     if (previous.isTracking && !state.isTracking) trackingStatusJob?.cancel()
@@ -387,6 +377,14 @@ class SurveyActivity : AppCompatActivity() {
         binding.surveyToolbar.menu.findItem(R.id.action_record_gps)?.isChecked = surveyGuideStore.recordGps()
         binding.surveyToolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                R.id.action_scale -> {
+                    viewModel.enterCalibrationMode()
+                    true
+                }
+                R.id.action_note -> {
+                    viewModel.beginNotePlacement()
+                    true
+                }
                 R.id.action_export_esx -> {
                     requestProjectExport()
                     true
@@ -477,34 +475,31 @@ class SurveyActivity : AppCompatActivity() {
     }
 
     private fun setupClickListeners() {
-        binding.scaleButton.setOnClickListener { viewModel.enterCalibrationMode() }
-        binding.addNoteButton.setOnClickListener { viewModel.beginNotePlacement() }
         binding.undoButton.setOnClickListener { viewModel.undoLastAction() }
         binding.closeProjectButton.setOnClickListener { finish() }
         binding.retryProjectButton.setOnClickListener {
             currentProjectId?.let(::loadProject)
         }
 
-        binding.scanModeToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            if (checkedId == R.id.continuousModeButton) {
-                if (androidCoordinator.isScanThrottlingEnabled()) {
-                    binding.scanModeToggle.check(R.id.stopAndGoModeButton)
-                    showThrottlingBlockDialog()
-                } else {
-                    viewModel.setScanMode(SurveyScanMode.CONTINUOUS)
-                    Toast.makeText(this, R.string.scan_hint_continuous, Toast.LENGTH_SHORT).show()
-                }
-            } else {
-                viewModel.setScanMode(SurveyScanMode.STOP_AND_GO)
-                Toast.makeText(this, R.string.scan_hint_stop_and_go, Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        binding.measureActionToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            viewModel.setMeasureAction(
-                if (checkedId == R.id.measurePerformanceButton) PointMeasure.COVERAGE_AND_PERFORMANCE else PointMeasure.COVERAGE
+        binding.modeChipButton.setOnClickListener {
+            val state = viewModel.screenState.value
+            SurveyModeDialog.show(
+                this, state.scanMode, state.measureAction, surveySummary,
+                onMode = onMode@{ mode ->
+                    if (mode == SurveyScanMode.CONTINUOUS) {
+                        if (androidCoordinator.isScanThrottlingEnabled()) {
+                            showThrottlingBlockDialog()
+                            return@onMode false
+                        }
+                        viewModel.setScanMode(SurveyScanMode.CONTINUOUS)
+                        Toast.makeText(this, R.string.scan_hint_continuous, Toast.LENGTH_SHORT).show()
+                    } else {
+                        viewModel.setScanMode(SurveyScanMode.STOP_AND_GO)
+                        Toast.makeText(this, R.string.scan_hint_stop_and_go, Toast.LENGTH_SHORT).show()
+                    }
+                    true
+                },
+                onMeasure = viewModel::setMeasureAction
             )
         }
 
@@ -944,9 +939,9 @@ class SurveyActivity : AppCompatActivity() {
 
         binding.surveyToolbar.menu.findItem(R.id.action_export_esx)?.isEnabled = hasMap && idle
         binding.undoButton.isEnabled = hasActions && idle
-        binding.scaleButton.isEnabled = hasMap && idle
-        binding.addNoteButton.isEnabled = hasMap && idle
-        binding.scanModeToggle.isEnabled = hasMap && idle
+        binding.surveyToolbar.menu.findItem(R.id.action_scale)?.isEnabled = hasMap && idle
+        binding.surveyToolbar.menu.findItem(R.id.action_note)?.isEnabled = hasMap && idle
+        binding.modeChipButton.isEnabled = hasMap && idle
         binding.floorDropdown.isEnabled = hasMap && idle
         binding.continuousActionButton.isEnabled = hasMap && continuousActionAvailable
         binding.surveyDock.alpha = if (hasMap) 1f else 0.6f
@@ -1183,7 +1178,7 @@ class SurveyActivity : AppCompatActivity() {
     private fun updateSurveyModeUi(state: SurveyScreenState = viewModel.screenState.value) {
         if (state.interaction is SurveyInteraction.StopAndGoScanning) {
             binding.surveyStatusText.setText(R.string.scan_in_progress)
-            binding.continuousActionButton.visibility = View.GONE
+            binding.continuousActionButton.visibility = View.INVISIBLE
             return
         }
         val elapsed = viewModel.activeContinuousElapsedMillis()
@@ -1212,7 +1207,7 @@ class SurveyActivity : AppCompatActivity() {
         } else {
             ""
         }
-        binding.continuousActionButton.visibility = if (presentation.actionVisible) View.VISIBLE else View.GONE
+        binding.continuousActionButton.visibility = if (presentation.actionVisible) View.VISIBLE else View.INVISIBLE
         presentation.actionTextRes?.let(binding.continuousActionButton::setText)
         presentation.actionIconRes?.let(binding.continuousActionButton::setIconResource)
             ?: run { binding.continuousActionButton.icon = null }

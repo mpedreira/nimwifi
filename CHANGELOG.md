@@ -9,6 +9,7 @@ nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (M
 
 ### Changed
 - The report no longer works out the second-AP threshold from the profile's name: it receives the number in force (with no number it uses the preset, as before).
+- **Simpler footer.** Three rows and eight controls became one short sentence and three controls: the **mode** chip (*Stop-and-Go ▾* / *Continuous ▾*), the **main action** of the mode (*Start route* / *Stop route*; empty in Stop-and-Go, where tapping the plan measures, as before) and **Undo** as an icon. The mode chip opens one dialog with the mode, what a tap measures (coverage, or coverage plus tests) and the floor summary; a choice applies at once. *Scale* and *Note* moved to the toolbar menu. The Stop-and-Go hint is now one short sentence (*Tap the map to measure there*); how to move a point is in the mode dialog.
 
 ## 4.4.1 — 2026-12-10
 

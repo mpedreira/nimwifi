@@ -138,129 +138,58 @@
             android:orientation="vertical"
             android:padding="12dp">
 
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/scanModeToggle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:checkedButton="@id/stopAndGoModeButton"
-                app:selectionRequired="true"
-                app:singleSelection="true">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/stopAndGoModeButton"
-                    style="@style/Widget.NimWifi.Button.Tab"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:text="@string/scan_mode_stop_and_go" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/continuousModeButton"
-                    style="@style/Widget.NimWifi.Button.Tab"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:text="@string/scan_mode_continuous" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
-
-            <!-- RC4 · 3: what a tap on the plan measures (Stop-and-Go), at thumb height. -->
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/measureActionToggle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                app:checkedButton="@id/measureCoverageButton"
-                app:selectionRequired="true"
-                app:singleSelection="true">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/measureCoverageButton"
-                    style="@style/Widget.NimWifi.Button.Tab"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:maxLines="2"
-                    android:text="@string/measure_coverage" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/measurePerformanceButton"
-                    style="@style/Widget.NimWifi.Button.Tab"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:maxLines="2"
-                    android:text="@string/measure_coverage_performance" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
-
+            <!-- One short sentence, then three controls: the mode, the main action of that mode, undo. -->
             <TextView
                 android:id="@+id/surveyStatusText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
                 android:accessibilityLiveRegion="polite"
                 android:gravity="center"
                 android:minHeight="32dp"
                 android:text="@string/scan_hint_stop_and_go"
                 android:textAppearance="?attr/textAppearanceBodyMedium" />
 
-            <TextView
-                android:id="@+id/surveySummaryText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:maxLines="2"
-                android:textAppearance="?attr/textAppearanceLabelMedium"
-                tools:text="2 points · 1 route · 3 notes" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/continuousActionButton"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="4dp"
-                android:text="@string/start_route"
-                android:visibility="gone"
-                app:icon="@drawable/ic_route_start"
-                app:iconGravity="textStart"
-                tools:visibility="visible" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/modeChipButton"
+                    style="@style/Widget.NimWifi.Button.Outlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:minWidth="0dp"
+                    android:singleLine="true" />
+
+                <!-- The main action of the mode (start/stop a route). Hidden, not removed, when the mode has none. -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/continuousActionButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/start_route"
+                    android:visibility="invisible"
+                    app:icon="@drawable/ic_route_start"
+                    app:iconGravity="textStart"
+                    tools:visibility="visible" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/undoButton"
                     style="@style/Widget.NimWifi.Button.Text"
-                    android:layout_width="0dp"
+                    android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:layout_weight="1"
                     android:contentDescription="@string/cd_undo"
-                    android:text="@string/action_undo"
+                    android:minWidth="48dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
                     app:icon="@drawable/ic_undo"
-                    app:iconGravity="textStart" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/addNoteButton"
-                    style="@style/Widget.NimWifi.Button.Text"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:contentDescription="@string/cd_add_note"
-                    android:text="@string/action_note"
-                    app:icon="@drawable/ic_add_note"
-                    app:iconGravity="textStart" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/scaleButton"
-                    style="@style/Widget.NimWifi.Button.Text"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:contentDescription="@string/cd_scale"
-                    android:text="@string/action_scale"
-                    app:icon="@drawable/ic_scale"
-                    app:iconGravity="textStart" />
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp" />
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
