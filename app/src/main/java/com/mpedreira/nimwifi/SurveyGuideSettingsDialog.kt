@@ -47,6 +47,11 @@ class SurveyGuideSettingsStore(context: Context) {
 
     fun setModeChosen(projectId: String, floorId: String) = prefs.edit { putBoolean("mode_chosen/$projectId/$floorId", true) }
 
+    /** Whether the scale was already offered for this floor (once; skipping it is allowed). */
+    fun scaleAsked(projectId: String, floorId: String): Boolean = prefs.getBoolean("scale_asked/$projectId/$floorId", false)
+
+    fun setScaleAsked(projectId: String, floorId: String) = prefs.edit { putBoolean("scale_asked/$projectId/$floorId", true) }
+
     /** The confirmation before measuring starts; on by default, and the user can turn it off. */
     fun askBeforeStarting(): Boolean = prefs.getBoolean(ASK_BEFORE_START, true)
 

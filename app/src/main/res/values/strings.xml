@@ -121,6 +121,17 @@
     <string name="home_result_estimate">An estimate, not a simulation: it learns from your readings. The first recommendation is the least precise; with two nodes in place it improves. After placing the node, measure again to check.</string>
     <string name="home_result_close">Close</string>
     <string name="home_result_more">Measure more</string>
+    <string name="scale_dialog_title">Set the scale</string>
+    <string name="scale_dialog_message">So the app knows how far apart things are, mark two points of a distance you know on the plan: the longer, the better (a whole wall, the width of the flat). A door is too short: a small error becomes a big one across the house.</string>
+    <string name="scale_dialog_now">Set it now</string>
+    <string name="scale_dialog_later">Later</string>
+    <string name="scale_reference_short">⚠ That distance is short for this plan: the scale could be off by up to ±%1$d%%. A longer one (a whole wall) is more exact.</string>
+    <string name="scale_mark_again">Mark again</string>
+    <string name="scale_result_title">Scale set</string>
+    <string name="scale_result">With this scale the plan measures %1$.1f × %2$.1f m. Does that match your home?</string>
+    <string name="scale_result_odd">⚠ That is unusual for a home: did you type the distance right?</string>
+    <string name="scale_result_ok">Yes, it matches</string>
+    <string name="scale_result_fix">Correct it</string>
     <string name="action_house_limits">House limits…</string>
     <string name="limits_title">House limits</string>
     <string name="limits_draw_outline">Draw the outline of the house</string>

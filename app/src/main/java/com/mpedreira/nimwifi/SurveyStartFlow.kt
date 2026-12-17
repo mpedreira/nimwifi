@@ -14,10 +14,52 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 internal class SurveyStartFlow(
     private val activity: AppCompatActivity,
     private val store: SurveyGuideSettingsStore,
+    /** Whether the floor has a scale right now (it may have just been set). */
+    private val hasScaleNow: () -> Boolean,
+    /** Starts the scale calibration on the plan. */
+    private val calibrate: () -> Unit,
+    /** Applies the mode chosen; false when it cannot be used now. */
     private val choose: (SurveyModeChoice) -> Boolean
 ) {
+    private var projectId = ""
+    private var floorId = ""
+    private var waitingForScale = false
+
+    /** The first time a floor is opened: the scale (it can be skipped), then how to measure. */
     fun maybeAsk(projectId: String, floorId: String, hasScale: Boolean, alreadyInHome: Boolean) {
+        this.projectId = projectId
+        this.floorId = floorId
         if (alreadyInHome || store.modeChosen(projectId, floorId)) return
+        if (!hasScale && !store.scaleAsked(projectId, floorId)) return askScale()
+        askMode(hasScale)
+    }
+
+    /** The calibration on the plan is over (set, corrected away from, or cancelled): on to the mode. */
+    fun calibrationEnded() {
+        if (!waitingForScale) return
+        waitingForScale = false
+        askMode(hasScaleNow())
+    }
+
+    private fun askScale() {
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.scale_dialog_title)
+            .setMessage(R.string.scale_dialog_message)
+            .setPositiveButton(R.string.scale_dialog_now) { _, _ ->
+                store.setScaleAsked(projectId, floorId)
+                waitingForScale = true
+                calibrate()
+            }
+            .setNegativeButton(R.string.scale_dialog_later) { _, _ ->
+                store.setScaleAsked(projectId, floorId)
+                askMode(false)
+            }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun askMode(hasScale: Boolean) {
+        if (store.modeChosen(projectId, floorId)) return
         val options = listOf(
             SurveyModeChoice.HOME to R.string.start_mode_home,
             SurveyModeChoice.POINTS to R.string.start_mode_points,

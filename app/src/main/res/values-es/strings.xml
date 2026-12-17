@@ -118,6 +118,17 @@
     <string name="home_result_estimate">Es una estimación, no una simulación: aprende de tus lecturas. La primera recomendación es la menos precisa; con dos nodos puestos mejora. Tras colocar el nodo, mide otra vez para comprobarlo.</string>
     <string name="home_result_close">Cerrar</string>
     <string name="home_result_more">Medir más</string>
+    <string name="scale_dialog_title">Poner la escala</string>
+    <string name="scale_dialog_message">Para saber a qué distancia están las cosas, marca en el plano dos puntos de una distancia que conozcas: cuanto más larga, mejor (una pared entera, el ancho del piso). Una puerta es muy corta: un error pequeño se vuelve grande en toda la casa.</string>
+    <string name="scale_dialog_now">Ponerla ahora</string>
+    <string name="scale_dialog_later">Más tarde</string>
+    <string name="scale_reference_short">⚠ Esa distancia es corta para este plano: la escala podría fallar hasta un ±%1$d%%. Una más larga (una pared entera) es más exacta.</string>
+    <string name="scale_mark_again">Marcar otra vez</string>
+    <string name="scale_result_title">Escala puesta</string>
+    <string name="scale_result">Con esta escala el plano mide %1$.1f × %2$.1f m. ¿Cuadra con tu casa?</string>
+    <string name="scale_result_odd">⚠ Es raro para una casa: ¿has escrito bien la distancia?</string>
+    <string name="scale_result_ok">Sí, cuadra</string>
+    <string name="scale_result_fix">Corregirla</string>
     <string name="action_house_limits">Límites de la casa…</string>
     <string name="limits_title">Límites de la casa</string>
     <string name="limits_draw_outline">Dibujar el contorno de la casa</string>

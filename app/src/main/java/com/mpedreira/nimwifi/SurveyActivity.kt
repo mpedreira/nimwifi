@@ -90,7 +90,11 @@ class SurveyActivity : AppCompatActivity() {
 
     /** The first time a floor is opened: how to measure, and the confirmation before starting. */
     private val startFlow: SurveyStartFlow by lazy {
-        SurveyStartFlow(this, surveyGuideStore) { choice ->
+        SurveyStartFlow(
+            this, surveyGuideStore,
+            hasScaleNow = { (viewModel.screenState.value.metersPerUnit ?: 0.0) > 0.0 },
+            calibrate = { viewModel.enterCalibrationMode() }
+        ) { choice ->
             when (choice) {
                 SurveyModeChoice.HOME -> { homeMode.enter(); updateModeChip(); true }
                 SurveyModeChoice.POINTS -> { if (homeMode.active) homeMode.leave(); viewModel.setScanMode(SurveyScanMode.STOP_AND_GO); updateModeChip(); true }
@@ -1640,36 +1644,71 @@ class SurveyActivity : AppCompatActivity() {
     private fun showDistanceInputDialog() {
         val calibration = viewModel.screenState.value.interaction as? SurveyInteraction.Calibration ?: return
         if (calibration.points.size < 2) return
+        val map = viewModel.screenState.value.mapInfo
+        val first = calibration.points[0]
+        val second = calibration.points[1]
+        // A short reference turns a finger's error into a big one across the whole house: say so, and offer to mark again.
+        val short = map != null && ScaleCheck.referenceTooShort(map, first, second)
+        val message = getString(R.string.enter_distance_message) + if (short && map != null) {
+            "\n\n" + getString(R.string.scale_reference_short, Math.round(ScaleCheck.worstCaseError(map, first, second) * 100).toInt().coerceAtLeast(1))
+        } else ""
         val editText = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             hint = getString(R.string.distance_meters_hint)
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.enter_distance_title)
-            .setMessage(R.string.enter_distance_message)
+            .setMessage(message)
             .setView(editText)
+            .setCancelable(false)
             .setPositiveButton(R.string.action_ok) { _, _ ->
-                val distanceString = editText.text.toString()
-                val distanceMeters = distanceString.toDoubleOrNull()
+                // Accepts "7.5" and "7,5": a Spanish keyboard types the comma.
+                val distanceMeters = editText.text.toString().trim().replace(',', '.').toDoubleOrNull()
                 if (distanceMeters == null || distanceMeters <= 0) {
                     Toast.makeText(this, R.string.invalid_distance_value, Toast.LENGTH_SHORT).show()
                     viewModel.clearCalibration()
                     binding.pointsOverlay.clearCalibrationLine()
+                    startFlow.calibrationEnded()
                     return@setPositiveButton
                 }
                 if (!viewModel.applyCalibration(distanceMeters)) {
                     Toast.makeText(this, R.string.invalid_calibration_points, Toast.LENGTH_SHORT).show()
                     viewModel.clearCalibration()
+                    startFlow.calibrationEnded()
                     return@setPositiveButton
                 }
                 Log.d("Calibration", "Scale: ${viewModel.screenState.value.metersPerUnit} m/px")
-                Toast.makeText(this, R.string.scale_calibrated, Toast.LENGTH_LONG).show()
+                showScaleResult()
+            }
+            .setNeutralButton(R.string.scale_mark_again) { _, _ ->
+                viewModel.clearCalibration()
+                binding.pointsOverlay.clearCalibrationLine()
+                viewModel.enterCalibrationMode()
             }
             .setNegativeButton(R.string.action_cancel) { dialog, _ ->
                 viewModel.clearCalibration()
                 binding.pointsOverlay.clearCalibrationLine()
                 dialog.cancel()
+                startFlow.calibrationEnded()
             }
+            .show()
+    }
+
+    /** After a scale is set: how big the plan is with it, so the user can see whether it matches their home. */
+    private fun showScaleResult() {
+        val state = viewModel.screenState.value
+        val map = state.mapInfo
+        val scale = state.metersPerUnit
+        if (map == null || scale == null) return startFlow.calibrationEnded()
+        val size = ScaleCheck.size(map, scale)
+        val message = getString(R.string.scale_result, size.widthM, size.heightM) +
+            if (ScaleCheck.plausible(size)) "" else "\n\n" + getString(R.string.scale_result_odd)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.scale_result_title)
+            .setMessage(message)
+            .setCancelable(false)
+            .setPositiveButton(R.string.scale_result_ok) { _, _ -> startFlow.calibrationEnded() }
+            .setNeutralButton(R.string.scale_result_fix) { _, _ -> viewModel.enterCalibrationMode() }
             .show()
     }
     //</editor-fold>
