@@ -156,3 +156,17 @@ Starting values to validate with real houses:
 - These are simulated houses with the same physics the model assumes (log-distance plus walls). They show the planner is coherent and that the gates and the flow work; **they say nothing yet about how well it does in a real house**, where the first real run will tell.
 
 Built beyond the first draft: `HomeInput.blocked` (spots the user dropped are never suggested again), `HomeFloor.outline`, `HomeRecommendation.linkDbm` (the predicted link to show on the result), `GateNeeds` (gates capped by the house).
+
+## A first real run (an 11 × 34 m flat, 129 walking scans, a three-node mesh)
+
+The planner was run on a real export (not committed: it is a private house) with 5 and 6 GHz readings of a three-node tri-band mesh, node positions estimated from where each node's radios were strongest.
+
+- **It works on real data:** gates reached, 5 and 6 GHz both used, leave-one-out error 4.5–6.9 dB (*good*/*medium*), 2–5 probable outliers flagged per band, no failure.
+- **It finds the real weak spot.** With a node at each end of the flat, the measured signal in the middle was −65 to −78 dBm, and the planner recommended a fourth node in the middle (a zone about 7.5–19.5 m along the flat; with the three nodes in place, coverage goes 78 % → 99 % at 5 GHz and 87 % → 100 % at 6 GHz by its own prediction).
+- **What it does not show:** no independent check. There is no "right answer" for this flat: the node the owner thought they had put in the middle turned out to be a mislabel on the plan, so a match with it would have meant nothing. The prediction is the planner's own; only placing a node and measuring again will tell.
+
+What the real flat taught the design:
+1. **The outline needs holes.** A rectangle counted the light well and the stairs/lift as house, and the best *pin* fell inside the light well. `HomeFloor.holes` now excludes them everywhere (suggestions, coverage percentages, candidates). The *Outline* step must let the user mark such areas too (a second polygon to exclude).
+2. **A pin is not enough, a zone is.** The best spot can be unusable for a reason the plan does not show; the zone gives the user several valid places to choose from.
+3. **Walking readings are approximate.** Positions of a continuous walk are interpolated by time between the tapped waypoints; a node's position estimated from them is good to a few metres. Home mode measures at exact points ("Measure here"), which is better than this data.
+4. **Node positions must be marked by the user** (as designed), not estimated: the estimate was good here, but only because the walk passed near each node.

@@ -26,11 +26,23 @@ data class HomePoint(val x: Double, val y: Double)
 /**
  * The floor in metres. [outline] is the house's outline (a polygon); without it the whole
  * rectangle counts as house, which dilutes every percentage with rooms that do not exist.
+ * [holes] are parts inside the outline that are not usable or not yours (a light well, a
+ * staircase and lift): nothing is measured, counted or recommended inside them.
  */
-data class HomeFloor(val widthM: Double, val heightM: Double, val outline: List<HomePoint>? = null) {
+data class HomeFloor(
+    val widthM: Double,
+    val heightM: Double,
+    val outline: List<HomePoint>? = null,
+    val holes: List<List<HomePoint>> = emptyList()
+) {
     fun contains(x: Double, y: Double): Boolean {
         if (x < 0.0 || y < 0.0 || x > widthM || y > heightM) return false
-        val polygon = outline?.takeIf { it.size >= 3 } ?: return true
+        val polygon = outline?.takeIf { it.size >= 3 }
+        if (polygon != null && !inside(polygon, x, y)) return false
+        return holes.none { it.size >= 3 && inside(it, x, y) }
+    }
+
+    private fun inside(polygon: List<HomePoint>, x: Double, y: Double): Boolean {
         var inside = false
         var j = polygon.size - 1
         for (i in polygon.indices) {

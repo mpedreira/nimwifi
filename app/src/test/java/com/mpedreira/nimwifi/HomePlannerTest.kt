@@ -159,6 +159,30 @@ class HomePlannerTest {
     }
 
     @Test
+    fun aHoleInsideTheOutlineIsNeverMeasuredCountedOrRecommended() {
+        // A 4 × 4 m light well in the middle of the flat.
+        val well = listOf(HomePoint(5.0, 2.5), HomePoint(9.0, 2.5), HomePoint(9.0, 6.5), HomePoint(5.0, 6.5))
+        val house = House(14.0, 9.0, emptyList(), 2.5, 14)
+        val floor = HomeFloor(14.0, 9.0, holes = listOf(well))
+        assertFalse(floor.contains(7.0, 4.5))
+        assertTrue(floor.contains(2.0, 4.5))
+        val router = house.node("r", 1.5, 1.5)
+        val first = firstReadings(house, listOf(router))
+        val input = HomeInput(floor, listOf(router), first)
+        assertTrue(HomePlanner.suggestReadings(input, count = 12).none { !floor.contains(it.x, it.y) })
+        var readings = first
+        var advice: HomeAdvice = HomePlanner.advise(input)
+        var rounds = 0
+        while (advice is NeedMoreReadings && rounds++ < 4) {
+            readings = readings + HomePlanner.suggestReadings(input.copy(readings = readings)).map { house.scan(listOf(router), it.x, it.y) }
+            advice = HomePlanner.advise(input.copy(readings = readings))
+        }
+        advice as HomeRecommendation
+        assertTrue(advice.zone.all { floor.contains(it.x, it.y) })
+        advice.best?.let { assertTrue(floor.contains(it.x, it.y)) }
+    }
+
+    @Test
     fun aSuddenDropBetweenCloseReadingsSendsTheNextReadingBehindIt() {
         val house = flat(5, noise = 0.0)
         val router = house.node("r", 1.5, 3.0)
