@@ -31,7 +31,9 @@ internal class SurveyMeasurements(
     private val showBusy: (Int) -> Unit,
     private val hideBusy: () -> Unit,
     /** The floor now holds other data: redraw everything that depends on it. */
-    private val onSwitched: () -> Unit
+    private val onSwitched: () -> Unit,
+    /** A comparison is ready: show it on the plan (labels of the two measurements, the result, the full text). */
+    private val onCompared: (before: String, after: String, result: MeshComparisonResult, text: String) -> Unit
 ) {
     private val dates = DateFormat.getDateInstance(DateFormat.MEDIUM)
 
@@ -221,11 +223,7 @@ internal class SurveyMeasurements(
                 }
             }
             val (a, b, result) = shown.getOrNull() ?: return@launch error(shown.exceptionOrNull())
-            MaterialAlertDialogBuilder(activity)
-                .setTitle(activity.getString(R.string.compare_title, a, b))
-                .setMessage(describe(result))
-                .setPositiveButton(R.string.home_result_close, null)
-                .show()
+            onCompared(a, b, result, describe(result))
         }
     }
 

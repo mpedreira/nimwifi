@@ -42,4 +42,39 @@ object MeasurementReport {
     ): MeshComparisonResult = MeshComparison.compare(
         MeshSet(meshScans(before, ssid, metersPerUnit), nodesBefore), MeshSet(meshScans(after, ssid, metersPerUnit), nodesAfter), params
     )
+
+    // --- What the plan shows for a comparison ---------------------------------------------------------
+
+    enum class ChangeKind { BETTER, SAME, WORSE, LOST, GAINED }
+
+    /** One point of the comparison as drawn: where, how it changed and what is written on it. */
+    data class ChangeMarker(
+        val pointId: String, val x: Double, val y: Double, val kind: ChangeKind, val label: String,
+        val beforeDbm: Int?, val afterDbm: Int?
+    )
+
+    /**
+     * The points of one band, ready to draw. The change is also written (+9, −7, ·, ✕), so colour is
+     * never the only way to read it. A point heard in neither measurement has nothing to show.
+     */
+    fun markers(result: MeshComparisonResult, band: String): List<ChangeMarker> =
+        result.changes.filter { it.band == band }.map { c ->
+            val kind = when (c.change) {
+                Change.IMPROVED -> ChangeKind.BETTER
+                Change.WORSE -> ChangeKind.WORSE
+                Change.SAME -> ChangeKind.SAME
+                Change.NO_LONGER_HEARD -> ChangeKind.LOST
+                Change.NOW_HEARD -> ChangeKind.GAINED
+            }
+            val label = when (kind) {
+                ChangeKind.LOST -> "✕"
+                ChangeKind.GAINED -> "+"
+                ChangeKind.SAME -> "·"
+                else -> (c.deltaDb ?: 0).let { if (it > 0) "+$it" else "\u2212${-it}" }
+            }
+            ChangeMarker(c.pointId, c.x, c.y, kind, label, c.beforeDbm, c.afterDbm)
+        }
+
+    /** The bands of a comparison that can be shown, in display order. */
+    fun bands(result: MeshComparisonResult): List<String> = result.bands.map { it.band }
 }

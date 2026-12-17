@@ -151,6 +151,32 @@ class PointsOverlayView @JvmOverloads constructor(
     private val homeDraftPaint = Paint().apply { color = HOME_LIMIT_COLOR; style = Paint.Style.STROKE; strokeWidth = 3.5f * density; isAntiAlias = true }
     private val homeDraftDotPaint = Paint().apply { color = HOME_LIMIT_COLOR; style = Paint.Style.FILL; isAntiAlias = true }
 
+    // --- Comparison of two measurements: the change map under, and each point with its change written on it ---
+    class ChangeMarker(val x: Float, val y: Float, val colour: Int, val label: String)
+    class ChangeCell(val x: Float, val y: Float, val delta: Float, val confidence: Float)
+
+    private var changeMarkers: List<ChangeMarker> = emptyList()
+    private var changeCells: List<ChangeCell> = emptyList()
+    private var changeCellPx = 0f
+    private val changeCellPaint = Paint().apply { style = Paint.Style.FILL; isAntiAlias = false }
+    private val changeDotPaint = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
+    private val changeRingPaint = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2.5f * density; isAntiAlias = true }
+    private val changeTextPaint = Paint().apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        textSize = 11f * density
+        isFakeBoldText = true
+        isAntiAlias = true
+    }
+
+    /** The comparison to draw; empty lists hide it. [cellPx] is the side of one cell of the change map. */
+    fun setChanges(markers: List<ChangeMarker>, cells: List<ChangeCell>, cellPx: Float) {
+        changeMarkers = markers
+        changeCells = cells
+        changeCellPx = cellPx
+        invalidate()
+    }
+
     /** What the planner counts as house (cell centres), so the user can see when the guess is wrong. */
     fun setHomeArea(cells: List<PointF>, cellPx: Float) {
         if (cells == homeArea && cellPx == homeAreaCellPx) return
@@ -360,6 +386,8 @@ class PointsOverlayView @JvmOverloads constructor(
         homeArea = emptyList()
         homeLimits = emptyList()
         homeDraft = emptyList()
+        changeMarkers = emptyList()
+        changeCells = emptyList()
         coverageKey = null
         coverageLayer = null
         pointMarkersSource = null
@@ -438,6 +466,21 @@ class PointsOverlayView @JvmOverloads constructor(
             for (corner in homeDraft) {
                 val t = transformPoint(corner.x, corner.y, currentMatrix)
                 canvas.drawCircle(t[0], t[1], 5f * density, homeDraftDotPaint)
+            }
+        }
+
+        // 0c'. The change between two measurements: smooth, faded away from the measured points
+        if (changeCells.isNotEmpty() && changeCellPx > 0f) {
+            val half = changeCellPx / 2f
+            for (c in changeCells) {
+                val strength = (kotlin.math.abs(c.delta) / 15f).coerceIn(0f, 1f)
+                val alpha = (c.confidence * (40f + 120f * strength)).toInt().coerceIn(0, 190)
+                changeCellPaint.color = if (c.delta >= 0f) Color.argb(alpha, 27, 110, 32) else Color.argb(alpha, 198, 40, 40)
+                val a = transformPoint(c.x - half, c.y - half, currentMatrix)
+                val ax = a[0]
+                val ay = a[1]
+                val b = transformPoint(c.x + half, c.y + half, currentMatrix)
+                canvas.drawRect(minOf(ax, b[0]), minOf(ay, b[1]), maxOf(ax, b[0]), maxOf(ay, b[1]), changeCellPaint)
             }
         }
 
@@ -559,6 +602,16 @@ class PointsOverlayView @JvmOverloads constructor(
             if (transformedPoints.size == 2) {
                 canvas.drawLine(transformedPoints[0].x, transformedPoints[0].y, transformedPoints[1].x, transformedPoints[1].y, calibrationPaint)
             }
+        }
+
+        // 5a. The points of a comparison, each with its change written on it
+        for (m in changeMarkers) {
+            val t = transformPoint(m.x, m.y, currentMatrix)
+            val r = 13f * density
+            changeDotPaint.color = m.colour
+            canvas.drawCircle(t[0], t[1], r, changeDotPaint)
+            canvas.drawCircle(t[0], t[1], r, changeRingPaint)
+            canvas.drawText(m.label, t[0], t[1] - (changeTextPaint.ascent() + changeTextPaint.descent()) / 2f, changeTextPaint)
         }
 
         // 5b. Home mode: the best spot of the zone, a star

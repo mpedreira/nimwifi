@@ -115,7 +115,17 @@ class SurveyActivity : AppCompatActivity() {
             network = { homeMode.network() ?: mapSsid(viewModel.screenState.value) },
             coverageMinDbm = { surveyGuideStore.load().signal.primaryDbm },
             showBusy = ::showProjectOperationProgress, hideBusy = ::hideProjectOperation,
-            onSwitched = { renderMap(viewModel.screenState.value); updateButtonStates(); updateSurveyModeUi(); updateModeChip() }
+            onSwitched = { renderMap(viewModel.screenState.value); updateButtonStates(); updateSurveyModeUi(); updateModeChip() },
+            onCompared = { before, after, result, text -> compareView.show(before, after, result, text) }
+        )
+    }
+
+    /** A comparison of two measurements drawn on the plan. */
+    private val compareView: SurveyCompareView by lazy {
+        SurveyCompareView(
+            activity = this, binding = binding, viewModel = viewModel,
+            rerender = { renderMap(viewModel.screenState.value) },
+            refreshControls = { updateSurveyModeUi(); updateModeChip(); updateButtonStates() }
         )
     }
 
@@ -531,6 +541,10 @@ class SurveyActivity : AppCompatActivity() {
         }
 
         binding.modeChipButton.setOnClickListener {
+            if (compareView.active) {
+                compareView.cycleBand()
+                return@setOnClickListener
+            }
             val state = viewModel.screenState.value
             SurveyModeDialog.show(
                 this, currentModeChoice(state), state.measureAction, surveySummary,
@@ -560,9 +574,13 @@ class SurveyActivity : AppCompatActivity() {
                 onMeasure = viewModel::setMeasureAction
             )
         }
-        binding.homeDropButton.setOnClickListener { homeMode.onDrop() }
+        binding.homeDropButton.setOnClickListener { if (compareView.active) compareView.close() else homeMode.onDrop() }
 
         binding.continuousActionButton.setOnClickListener {
+            if (compareView.active) {
+                compareView.showDetail()
+                return@setOnClickListener
+            }
             if (homeMode.active) {
                 homeMode.onPrimary()
                 return@setOnClickListener
@@ -583,6 +601,12 @@ class SurveyActivity : AppCompatActivity() {
             val state = viewModel.screenState.value
             if (!state.hasMap) {
                 Toast.makeText(this, R.string.select_map_first, Toast.LENGTH_SHORT).show()
+                return@setOnViewTapListener
+            }
+            if (compareView.active) {
+                // A comparison is open: a tap reads the nearest point, it never measures.
+                val coords = getOriginalImageCoordinates(binding.mapImageView, x, y) ?: return@setOnViewTapListener
+                compareView.onTap(coords[0], coords[1])
                 return@setOnViewTapListener
             }
             if (homeMode.active && state.interaction is SurveyInteraction.Idle) {
@@ -1013,7 +1037,7 @@ class SurveyActivity : AppCompatActivity() {
 
         binding.surveyToolbar.menu.findItem(R.id.action_export_esx)?.isEnabled = hasMap && idle
         binding.undoButton.isEnabled = hasActions && idle
-        binding.surveyToolbar.menu.findItem(R.id.action_measurements)?.isEnabled = hasMap && idle
+        binding.surveyToolbar.menu.findItem(R.id.action_measurements)?.isEnabled = hasMap && idle && !compareView.active
         binding.surveyToolbar.menu.findItem(R.id.action_house_limits)?.isEnabled = hasMap && idle && homeMode.active
         binding.surveyToolbar.menu.findItem(R.id.action_scale)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_note)?.isEnabled = hasMap && idle
@@ -1274,6 +1298,7 @@ class SurveyActivity : AppCompatActivity() {
 
     /** The chip of the footer: the mode in force, Home included. */
     private fun updateModeChip(state: SurveyScreenState = viewModel.screenState.value) {
+        if (compareView.active) return // the chip is the band of the comparison while it is open
         val label = getString(
             when (currentModeChoice(state)) {
                 SurveyModeChoice.HOME -> R.string.scan_mode_home
@@ -1292,6 +1317,11 @@ class SurveyActivity : AppCompatActivity() {
     }
 
     private fun updateSurveyModeUi(state: SurveyScreenState = viewModel.screenState.value) {
+        if (compareView.active) {
+            compareView.applyFooter()
+            applyPrimaryContinuousActionColors()
+            return
+        }
         if (homeMode.active) {
             homeMode.applyFooter(state)
             applyPrimaryContinuousActionColors()
@@ -1932,6 +1962,7 @@ class SurveyActivity : AppCompatActivity() {
         }
         binding.mapImageView.maximumScale = 10.0f
         // Another floor's data is about to replace this one: home mode lets go of the floor it was following.
+        if (compareView.active) compareView.close()
         homeMode.detach()
         viewModel.loadProject(
             mapInfo = floor.mapInfo,
