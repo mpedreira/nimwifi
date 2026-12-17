@@ -54,7 +54,8 @@ class ScanPermissionRecoveryInstrumentedTest {
         val continuous = scenarioName == "approximate-continuous"
         try {
             ActivityScenario.launch<SurveyActivity>(Intent(context, SurveyActivity::class.java)
-                .putExtra(SurveyActivity.EXTRA_PROJECT_ID, project.id)).use { activityScenario ->
+                .putExtra(SurveyActivity.EXTRA_PROJECT_ID, project.id)
+                .putExtra(SurveyActivity.EXTRA_SKIP_MODE_PROMPT, true)).use { activityScenario ->
                 var lastInteraction: SurveyInteraction? = null
                 fun state(): SurveyScreenState {
                     var result: SurveyScreenState? = null

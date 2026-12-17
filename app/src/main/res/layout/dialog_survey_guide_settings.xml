@@ -19,6 +19,13 @@
             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
         <CheckBox
+            android:id="@+id/guideAskBeforeStart"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/guide_ask_before_start" />
+
+        <CheckBox
             android:id="@+id/guideEnabled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

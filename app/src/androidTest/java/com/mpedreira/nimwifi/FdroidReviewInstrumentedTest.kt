@@ -68,7 +68,8 @@ class FdroidReviewInstrumentedTest {
             assertEquals(listOf("Needs calibration"), FloorScalePolicy.uncalibratedFloors(reopened).map { it.name })
             assertEquals(0.025, reopened.floors.last().survey.metersPerUnit!!, 0.0)
             ActivityScenario.launch<SurveyActivity>(Intent(context, SurveyActivity::class.java)
-                .putExtra(SurveyActivity.EXTRA_PROJECT_ID, project.id)).use { scenario ->
+                .putExtra(SurveyActivity.EXTRA_PROJECT_ID, project.id)
+                .putExtra(SurveyActivity.EXTRA_SKIP_MODE_PROMPT, true)).use { scenario ->
                 waitForReady(scenario)
                 showWarning()
                 onView(withId(android.R.id.message)).check(matches(withText(containsString("Needs calibration"))))

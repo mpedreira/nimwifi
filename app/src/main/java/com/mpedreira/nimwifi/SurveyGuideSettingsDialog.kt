@@ -42,6 +42,16 @@ class SurveyGuideSettingsStore(context: Context) {
         }
     }
 
+    /** Whether a mode was already chosen for this floor: the start dialogs are asked once per floor. */
+    fun modeChosen(projectId: String, floorId: String): Boolean = prefs.getBoolean("mode_chosen/$projectId/$floorId", false)
+
+    fun setModeChosen(projectId: String, floorId: String) = prefs.edit { putBoolean("mode_chosen/$projectId/$floorId", true) }
+
+    /** The confirmation before measuring starts; on by default, and the user can turn it off. */
+    fun askBeforeStarting(): Boolean = prefs.getBoolean(ASK_BEFORE_START, true)
+
+    fun setAskBeforeStarting(value: Boolean) = prefs.edit { putBoolean(ASK_BEFORE_START, value) }
+
     /** Map points coloured by the report's verdict instead of the signal (the coverage layer stays by signal). */
     fun pointsByVerdict(): Boolean = prefs.getBoolean(POINTS_BY_VERDICT, false)
 
@@ -57,6 +67,7 @@ class SurveyGuideSettingsStore(context: Context) {
 
     private companion object {
         const val POINTS_BY_VERDICT = "points_by_verdict"
+        const val ASK_BEFORE_START = "ask_before_start"
         const val RECORD_GPS = "record_gps"
         const val PREFS = "survey_guide_settings"
         const val ENABLED = "enabled"
@@ -76,6 +87,8 @@ object SurveyGuideSettingsDialog {
     fun show(activity: AppCompatActivity, store: SurveyGuideSettingsStore, onSaved: () -> Unit) {
         val view = activity.layoutInflater.inflate(R.layout.dialog_survey_guide_settings, null)
         val enabled = view.findViewById<CheckBox>(R.id.guideEnabled)
+        val askBeforeStart = view.findViewById<CheckBox>(R.id.guideAskBeforeStart)
+        askBeforeStart.isChecked = store.askBeforeStarting()
         val spacing = view.findViewById<TextInputEditText>(R.id.guideSpacing)
         val radius = view.findViewById<TextInputEditText>(R.id.guideRadius)
         val ssid = view.findViewById<TextInputEditText>(R.id.guideSsid)
@@ -123,6 +136,7 @@ object SurveyGuideSettingsDialog {
                 (if (primary == null) customPrimary else customSecondary).error = message
                 return@setOnClickListener
             }
+            store.setAskBeforeStarting(askBeforeStart.isChecked)
             store.save(
                 SurveyGuideSettings(
                     enabled = enabled.isChecked,

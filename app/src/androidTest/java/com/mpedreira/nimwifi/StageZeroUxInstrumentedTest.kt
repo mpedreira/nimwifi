@@ -98,6 +98,7 @@ class StageZeroUxInstrumentedTest {
         )
         val intent = Intent(context, SurveyActivity::class.java)
             .putExtra(SurveyActivity.EXTRA_PROJECT_ID, summary.id)
+                .putExtra(SurveyActivity.EXTRA_SKIP_MODE_PROMPT, true)
 
         ActivityScenario.launch<SurveyActivity>(intent).use { scenario ->
             var ready = false
@@ -177,6 +178,7 @@ class StageZeroUxInstrumentedTest {
         trackTestProject(summary.id)
         val intent = Intent(context, SurveyActivity::class.java)
             .putExtra(SurveyActivity.EXTRA_PROJECT_ID, summary.id)
+                .putExtra(SurveyActivity.EXTRA_SKIP_MODE_PROMPT, true)
 
         ActivityScenario.launch<SurveyActivity>(intent).use { scenario ->
             var loaded = false

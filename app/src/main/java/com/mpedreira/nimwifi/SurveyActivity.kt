@@ -88,6 +88,20 @@ class SurveyActivity : AppCompatActivity() {
     /** What the floor holds (points, routes, notes; pending/measured counts): shown in the mode dialog, no longer in the footer. */
     private var surveySummary: CharSequence = ""
 
+    /** The first time a floor is opened: how to measure, and the confirmation before starting. */
+    private val startFlow: SurveyStartFlow by lazy {
+        SurveyStartFlow(this, surveyGuideStore) { choice ->
+            when (choice) {
+                SurveyModeChoice.HOME -> { homeMode.enter(); updateModeChip(); true }
+                SurveyModeChoice.POINTS -> { if (homeMode.active) homeMode.leave(); viewModel.setScanMode(SurveyScanMode.STOP_AND_GO); updateModeChip(); true }
+                SurveyModeChoice.CONTINUOUS -> {
+                    if (androidCoordinator.isScanThrottlingEnabled()) { showThrottlingBlockDialog(); false }
+                    else { if (homeMode.active) homeMode.leave(); viewModel.setScanMode(SurveyScanMode.CONTINUOUS); updateModeChip(); true }
+                }
+            }
+        }
+    }
+
     /** Dated measurements of the open floor: list, new, switch, compare, evolution. */
     private val measurements: SurveyMeasurements by lazy {
         SurveyMeasurements(
@@ -1881,6 +1895,9 @@ class SurveyActivity : AppCompatActivity() {
         )
         homeMode.attach(projectRepository.directoryOf(project.id), floor.id)
         updateModeChip()
+        if (!intent.getBooleanExtra(EXTRA_SKIP_MODE_PROMPT, false)) {
+            startFlow.maybeAsk(project.id, floor.id, hasScale = (floor.metersPerUnit ?: 0.0) > 0.0, alreadyInHome = homeMode.active)
+        }
         binding.mapImageView.post(::syncOverlayTransform)
     }
 
@@ -2086,6 +2103,8 @@ class SurveyActivity : AppCompatActivity() {
         private const val ORIGINAL_PROJECT_URL = "https://github.com/htechno/WiProber"
         private const val NOTE_PREVIEW_MAX_SIZE_PX = 1_024
         const val EXTRA_PROJECT_ID = "project_id"
+        /** Tests that open the screen on a prepared project skip the first-time mode question. */
+        const val EXTRA_SKIP_MODE_PROMPT = "skip_mode_prompt"
         private const val SAVE_DEBOUNCE_MILLIS = 750L
         private const val SUGGESTION_TOUCH_RADIUS_DP = 32f
         private const val SCAN_RETRY_DELAY_MILLIS = 1_000L
