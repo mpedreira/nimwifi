@@ -460,3 +460,7 @@ A self-contained HTML page (no scripts) for non-specialists, one section per flo
 | `v4.1.1` – `v4.2.4` | No changes to this file (release APK, new icon, monochrome style, file-selection page, iPerf3 control-connection retry) |
 | `v4.3.0` | Added `scanPoints` (every local passive scan with its plan position and `gps`), `site` (the most accurate GPS fix of the project) and `gpsStart`/`gpsEnd` on `continuousSessions`; `scanPoints` and `site` are always present; the GPS readings in them only with *Record GPS position* on (otherwise `gps` is `null` and `site.fixes` is 0). A moved point keeps its `pointId` but changes `x`/`y` |
 | `v4.4.0`, `v4.4.1` | No changes to this file (the updater; `v4.4.0` was never built or released) |
+
+## Export with several measurements
+
+A floor with several dated measurements (menu → *Measurements…*) exports as one zip with **a folder per measurement**, named `<project>-YYYYMMDDHHMM` after the date and time the measurement was started, oldest first when sorted by name. Each folder holds exactly what a single export holds: `<folder>.esx`, `wiprober-performance.json` and `wiprober-report.html`; the JSON format and its version are unchanged (its `esxFile` names the ESX in its own folder). An Ekahau project cannot hold the same floor twice, which is why each date is its own project file. A floor that never used dated measurements exports as before, with the three files at the root. The other floors of the project go out as they are in every folder.

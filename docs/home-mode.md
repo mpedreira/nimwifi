@@ -157,16 +157,22 @@ Suggestions are `PlannedPoint`s (with a batch id so *Undo* removes a whole sugge
 
 ## Work order and where it stands
 
-Each step is shippable behind the setting, off by default. **Nothing is released until all of it is done.**
+**Nothing is released until all of it is done.** Everything below compiles and its logic is tested on the JVM (simulated houses, the real view model, a real flat once); **no screen has been run on a device.**
 
-0. **Editable thresholds** (all modes) — done: custom profile with two global numbers, with tests.
-1. **Model and planner** — done (`HomePlanner.kt`, tested on simulated houses and once on a real flat).
-1c. **Mesh validation logic** (`MeshComparison`) — done and tested; **no screen yet**.
-1d. **Dated measurements** — the **store** is done and tested (`MeasurementStore`: archive, switch, new with copied points, crash-safe); it is **not wired to the app yet**: no screen to list, create or switch measurements, and export does not write one file per measurement.
-2. **Session state and step machine** — done (`HomeSession`, `HomeFlow`, `HomeCoach`, `HomeModeController`), tested with the real view model.
-3. **Screens** — partly done, **compiled and unit-tested but never run on a device**: the footer (one sentence, three controls), the mode dialog with *Home*, taps and the main button in Home, the active ring as the highlighted spot, the zone and best spot drawn on the plan, the result dialog. **Not done:** the plan → scale → mode → start sequence with its cards and the *Ask before starting* setting; the *I placed it: check* comparison screen and the evolution view; drawing the house limits; instrumented tests for any of it.
-4. **Verification and second run** — the new node's radios are learned and measuring restarts with two nodes (done in the controller); the comparison screen is missing (see 3).
-5. **Polish** — strings are Spanish and English for what exists; user documentation and the final CHANGELOG are pending.
+0. **Editable thresholds** (all modes) — done.
+1. **Model and planner** — done.
+1c. **Mesh validation** (`MeshComparison`, `MeasurementReport`) — done; shown in the *Compare* dialog (per band: coverage before/after, better/same/worse, whether the average change is more than noise, worst points, which node serves). No map overlay of the change yet.
+1d. **Dated measurements** — done: store (crash-safe), *Measurements…* in the menu (list, new with the points copied as pending, activate, rename, delete, evolution, compare), the switch archives → saves → commits.
+2. **Session state and step machine** — done.
+3. **Screens** — done, unrun: footer (one sentence, three controls), mode dialog with *Home*, first-time choice of mode with the optional *Ask before starting*, taps and the main button in Home, the active ring, the zone and the assumed area on the plan, the result dialog, *I placed it* → new measurement → the same spots again → comparison, optional house limits (outline and parts to leave out).
+4. **Export** — one zip with a folder per measurement when the floor has several (`<project>-YYYYMMDDHHMM/` with the ESX, `wiprober-performance.json` and the report); a floor without dated measurements exports as always. `wifianalisys` reads it (`--evolucion`).
+5. **What is still open:**
+   - Instrumented tests for the new screens (only the existing ones were adapted, and they compile but were not run).
+   - The comparison has no map overlay; the evolution is a text dialog, not a chart.
+   - The scale and the mesh settings are not asked on a screen of their own: the scale is a menu entry and the network is learned from the router's scan.
+   - Export with several floors puts the open floor's measurements in each folder and the other floors as they are.
+   - 6 GHz needs a phone that reports it; without data it is left out (said on screen).
+   - User documentation and Russian strings.
 
 ## Thresholds: global settings, editable, for every mode
 
