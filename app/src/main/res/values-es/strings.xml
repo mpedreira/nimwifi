@@ -183,7 +183,6 @@
     <string name="measurements_error">No se pudo cambiar de medición: %1$s</string>
     <string name="measurements_no_network">Elige primero la red (ajustes de la guía)</string>
     <string name="measurements_nothing_heard">no se oyó la red</string>
-    <string name="measurements_band_coverage">%1$s GHz %2$d%%</string>
     <string name="action_measurements">Mediciones…</string>
     <string name="compare_title">%1$s → %2$s</string>
     <string name="compare_band">%1$s GHz: cobertura %2$d%% → %3$d%%\n  %4$d mejor · %5$d igual · %6$d peor</string>

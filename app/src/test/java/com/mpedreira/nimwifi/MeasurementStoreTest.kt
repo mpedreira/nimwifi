@@ -39,6 +39,33 @@ class MeasurementStoreTest {
     }
 
     @Test
+    fun pointsRoutesAndHomePointsOfOneMeasurementTravelTogether() {
+        // The three ways to measure on one plan: free points, a continuous route and the points home mode asked for.
+        val route = ContinuousScanSession(
+            "route-1", 1_000, 5_000,
+            listOf(RoutePointWrapper(0, 10f, 10f), RoutePointWrapper(2_000, 50f, 10f)),
+            listOf(ScanResultWrapper(500, 80, listOf(net(-58))), ScanResultWrapper(1_500, 90, listOf(net(-71))))
+        )
+        val mixed = MeasurementData(
+            scanPoints = listOf(scan("free-1", 5f, 5f, 100), scan("home-ring-12-34", 12f, 34f, 200), scan("home-node-router-30-30", 30f, 30f, 300)),
+            continuousScanSessions = listOf(route),
+            plannedPoints = listOf(PlannedPoint("home-ring-56-78", "", 56f, 78f, batch = HomeFlow.RINGS_BATCH))
+        )
+        val s = store()
+        val a = s.index("floor-1", mixed).activeId
+        val switch = s.startNew("floor-1", mixed, copyPoints = true)
+        s.commit("floor-1")
+        // The route (and everything else) is archived intact and comes back as it was.
+        assertEquals(mixed, s.load("floor-1", a, switch.data))
+        assertEquals(1, s.load("floor-1", a, switch.data).continuousScanSessions.single().roamingStretches?.size ?: 1)
+        val back = s.switchTo("floor-1", switch.data, a)
+        assertEquals(mixed, back.data)
+        assertEquals(listOf(-58, -71), back.data.continuousScanSessions.single().scanResults.map { it.wifiNetworks.single().level })
+        // The pending copy brings back every point, the free one included (home mode itself ignores the node scans when choosing rings).
+        assertTrue("free-1" in switch.data.plannedPoints.map { it.pointId })
+    }
+
+    @Test
     fun aFloorThatNeverUsedMeasurementsIsLeftAloneByALookup() {
         val s = store()
         assertEquals(null, s.indexIfAny("floor-1", first))

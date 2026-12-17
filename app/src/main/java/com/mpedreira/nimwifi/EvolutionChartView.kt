@@ -28,11 +28,33 @@ class EvolutionChartView @JvmOverloads constructor(context: Context, attrs: Attr
     private val line = Paint().apply { strokeWidth = 2.5f * density; style = Paint.Style.STROKE; isAntiAlias = true; strokeCap = Paint.Cap.ROUND }
     private val dot = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
 
+    // Everything drawn is prepared outside onDraw: nothing is allocated per frame.
+    private val dashRoutes = DashPathEffect(floatArrayOf(10f * density, 6f * density), 0f)
+    private val dashLegend = DashPathEffect(floatArrayOf(6f * density, 4f * density), 0f)
+    private val gridValues = intArrayOf(0, 25, 50, 75, 100)
+    private val gridTexts = Array(gridValues.size) { "${gridValues[it]}%" }
+    private var clipped: List<String> = emptyList()
+    private var valueTexts: List<List<String?>> = emptyList()
+
     fun setEvolution(labels: List<String>, series: List<MeasurementReport.Series>) {
         this.labels = labels
         this.series = series
+        valueTexts = series.map { s -> s.values.map { v -> v?.let { Math.round(it).toString() } } }
         contentDescription = describe()
+        clip()
         invalidate()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        clip()
+    }
+
+    /** One label per measurement, clipped to its column; recomputed when the labels or the width change, never while drawing. */
+    private fun clip() {
+        if (width == 0 || labels.isEmpty()) { clipped = labels; return }
+        val slot = if (labels.size == 1) width - 52f * density else (width - 52f * density) / (labels.size - 1)
+        clipped = labels.map { TextUtils.ellipsize(it, axis, minOf(slot, 90f * density), TextUtils.TruncateAt.END).toString() }
     }
 
     /** The chart in words, for a screen reader. */
@@ -58,42 +80,41 @@ class EvolutionChartView @JvmOverloads constructor(context: Context, attrs: Attr
         fun x(i: Int) = if (labels.size == 1) (left + right) / 2 else left + (right - left) * i / (labels.size - 1)
 
         // Grid and the vertical scale.
-        for (v in listOf(0, 25, 50, 75, 100)) {
-            canvas.drawLine(left, y(v.toDouble()), right, y(v.toDouble()), grid)
+        for (g in gridValues.indices) {
+            val gy = y(gridValues[g].toDouble())
+            canvas.drawLine(left, gy, right, gy, grid)
             axis.textAlign = Paint.Align.RIGHT
-            canvas.drawText("$v%", left - 6f * density, y(v.toDouble()) + axis.textSize / 3f, axis)
+            canvas.drawText(gridTexts[g], left - 6f * density, gy + axis.textSize / 3f, axis)
         }
         // One label per measurement, clipped to its column.
         axis.textAlign = Paint.Align.CENTER
-        val slot = if (labels.size == 1) right - left else (right - left) / (labels.size - 1)
-        labels.forEachIndexed { i, text ->
-            val clipped = TextUtils.ellipsize(text, axis, minOf(slot, 90f * density), TextUtils.TruncateAt.END)
-            canvas.drawText(clipped.toString(), x(i), bottom + 18f * density, axis)
-        }
+        for (i in clipped.indices) canvas.drawText(clipped[i], x(i), bottom + 18f * density, axis)
         // The lines: broken at a gap, never joined across it.
-        for (s in series) {
+        for (si in series.indices) {
+            val s = series[si]
             line.color = colour(s)
-            line.pathEffect = if (s.routes) DashPathEffect(floatArrayOf(10f * density, 6f * density), 0f) else null
+            line.pathEffect = if (s.routes) dashRoutes else null
             dot.color = line.color
             valueText.color = line.color
-            var previous: Int? = null
-            s.values.forEachIndexed { i, v ->
-                if (v == null) { previous = null; return@forEachIndexed }
-                previous?.let { p -> canvas.drawLine(x(p), y(s.values[p]!!), x(i), y(v), line) }
+            var previous = -1
+            for (i in s.values.indices) {
+                val v = s.values[i]
+                if (v == null) { previous = -1; continue }
+                if (previous >= 0) canvas.drawLine(x(previous), y(s.values[previous]!!), x(i), y(v), line)
                 previous = i
             }
-            s.values.forEachIndexed { i, v ->
-                if (v == null) return@forEachIndexed
+            for (i in s.values.indices) {
+                val v = s.values[i] ?: continue
                 canvas.drawCircle(x(i), y(v), 4f * density, dot)
                 valueText.textAlign = Paint.Align.CENTER
-                canvas.drawText("${Math.round(v)}", x(i), y(v) - 8f * density, valueText)
+                canvas.drawText(valueTexts[si][i] ?: continue, x(i), y(v) - 8f * density, valueText)
             }
         }
         // Legend, top.
         var cursor = left
         for (s in series) {
             line.color = colour(s)
-            line.pathEffect = if (s.routes) DashPathEffect(floatArrayOf(6f * density, 4f * density), 0f) else null
+            line.pathEffect = if (s.routes) dashLegend else null
             canvas.drawLine(cursor, 12f * density, cursor + 22f * density, 12f * density, line)
             axis.textAlign = Paint.Align.LEFT
             canvas.drawText(s.name, cursor + 26f * density, 12f * density + axis.textSize / 3f, axis)
