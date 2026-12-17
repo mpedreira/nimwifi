@@ -155,18 +155,18 @@ Suggestions are `PlannedPoint`s (with a batch id so *Undo* removes a whole sugge
 - **Guard rails** (`MainViewModel`-level, JVM): *Measure here* is a no-op outside the Measure step; a failed scan leaves the ring pending; undo re-activates it.
 - UI tests follow the existing pattern (state/presenter functions, as `presentSurveyControls`), no instrumented tests in v1.
 
-## Work order
+## Work order and where it stands
 
-Each step is shippable behind the setting, off by default.
+Each step is shippable behind the setting, off by default. **Nothing is released until all of it is done.**
 
-0. **Editable thresholds** (all modes) — **done**: custom profile with two global numbers in the settings, wired to the map, guide, report and export, with tests. Per-band values and the backhaul minimum come later (see *Thresholds*).
-1. **Model and planner, JVM only** — **done** (`HomePlanner.kt`, `HomePlannerTest.kt`, branch `modo-casa-planificador`): signal fit, residual interpolation, reading-position selection, placement, gates, and the simulated-house tests; no UI. See *What the simulated houses show*.
-1c. **Mesh validation logic** (`MeshComparison`, JVM only): per-point change with the ±3 dB dead band, coverage crossings, summary, which node serves each point, predicted vs measured. It takes two plain sets of scans, so it does not depend on how measurements are stored; independent of the planner; can go first.
-1d. **Dated measurements** (data model): the measurement as a project field (additive, old files get one implicit measurement), the active one, *new measurement* with copied pending points, and the export of one measurement. A data-model change, so it is its own step with migration tests; the evolution view comes with the screens.
-2. **Session state and step machine**: `HomeSession`, the step transitions and their guards, as pure state with tests. Still no UI.
-3. **Screens**: step bar replacing the dock, router and node marking, active-ring flow, result overlay (zone and before/after).
-4. **Verification and second run**: marking placed nodes, identifying a node's BSSIDs at its position, recalculation with two nodes.
-5. **Polish**: strings (Spanish and English), result wording, CHANGELOG, user doc.
+0. **Editable thresholds** (all modes) — done: custom profile with two global numbers, with tests.
+1. **Model and planner** — done (`HomePlanner.kt`, tested on simulated houses and once on a real flat).
+1c. **Mesh validation logic** (`MeshComparison`) — done and tested; **no screen yet**.
+1d. **Dated measurements** — the **store** is done and tested (`MeasurementStore`: archive, switch, new with copied points, crash-safe); it is **not wired to the app yet**: no screen to list, create or switch measurements, and export does not write one file per measurement.
+2. **Session state and step machine** — done (`HomeSession`, `HomeFlow`, `HomeCoach`, `HomeModeController`), tested with the real view model.
+3. **Screens** — partly done, **compiled and unit-tested but never run on a device**: the footer (one sentence, three controls), the mode dialog with *Home*, taps and the main button in Home, the active ring as the highlighted spot, the zone and best spot drawn on the plan, the result dialog. **Not done:** the plan → scale → mode → start sequence with its cards and the *Ask before starting* setting; the *I placed it: check* comparison screen and the evolution view; drawing the house limits; instrumented tests for any of it.
+4. **Verification and second run** — the new node's radios are learned and measuring restarts with two nodes (done in the controller); the comparison screen is missing (see 3).
+5. **Polish** — strings are Spanish and English for what exists; user documentation and the final CHANGELOG are pending.
 
 ## Thresholds: global settings, editable, for every mode
 

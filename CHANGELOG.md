@@ -5,6 +5,7 @@ nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (M
 ## Unreleased
 
 ### Added
+- **Home mode (work in progress, not released)**: a guided mode to place the nodes of a mesh Wi-Fi in a house. *Home* is a third mode in the footer's mode dialog; the router is tapped and scanned, the app asks for readings one ring at a time, and it recommends a zone for the next node (5 and 6 GHz, with its confidence). The planner and the before/after comparison are plain Kotlin tested on simulated houses; the screens are not tested on a device. See docs/home-mode.md for what is left.
 - **Custom signal thresholds**: besides the *Handheld*, *Voice* and *Data* presets, the survey-guide settings offer *Custom* with your own two numbers (weak below / second AP, dBm; `67` is read as `−67`, anything outside −100…−30 is refused). They drive the map colours, the guide, the report verdict and the exported `requirements` (`rssiThresholdDbm`, `secondaryThresholdDbm`, `signalProfile: "custom"`), so the report and `wifianalisys` see the values actually used. Local to the device, like the other guide settings.
 
 ### Changed
