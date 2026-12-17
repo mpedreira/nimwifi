@@ -28,7 +28,11 @@ internal class SurveyHomeMode(
     private val refreshControls: () -> Unit,
     /** The network of the map in the guide settings, or empty. */
     private val settingsSsid: () -> String,
-    private val rememberSsid: (String) -> Unit
+    private val rememberSsid: (String) -> Unit,
+    /** Starts a new dated measurement with the given node layout and tells which one was left (the baseline). */
+    private val startMeasurement: (name: String, nodes: List<MeasurementNode>, then: (baselineId: String?) -> Unit) -> Unit,
+    /** Compares the measurement left (baseline) with the active one. */
+    private val showComparison: (baselineId: String) -> Unit
 ) {
     private var controller: HomeModeController? = null
     private var jobs = emptyList<Job>()
@@ -36,6 +40,9 @@ internal class SurveyHomeMode(
     private var lastStep: HomeStep? = null
 
     val active: Boolean get() = controller?.active == true
+
+    /** The mesh's network once home mode knows it (null before the router was scanned). */
+    fun network(): String? = ui?.session?.ssid?.takeIf { it.isNotBlank() }
 
     /** The active ring, as the highlighted suggestion on the plan; null outside the measuring step. */
     var ring: PointF? = null
@@ -137,6 +144,7 @@ internal class SurveyHomeMode(
             HomeAction.MEASURE_HERE -> R.string.home_action_measure_here
             HomeAction.SEE_RESULT -> R.string.home_action_see_result
             HomeAction.I_PLACED_IT -> R.string.home_action_placed_it
+            HomeAction.SEE_COMPARISON -> R.string.home_action_see_comparison
         }
         binding.continuousActionButton.visibility = if (label != null) View.VISIBLE else View.INVISIBLE
         label?.let(binding.continuousActionButton::setText)
@@ -154,6 +162,8 @@ internal class SurveyHomeMode(
         HomeStatus.SHOWING_RESULT -> activity.getString(R.string.home_status_showing_result)
         HomeStatus.MARK_NEW_NODE -> activity.getString(R.string.home_status_mark_new_node)
         HomeStatus.SCAN_NEW_NODE -> activity.getString(R.string.home_status_scan_new_node)
+        HomeStatus.CHECK_RING -> activity.getString(R.string.home_status_check_ring, view.target - view.measured)
+        HomeStatus.CHECK_READY -> activity.getString(R.string.home_status_check_ready)
     }
 
     // --- Events and dialogs --------------------------------------------------------------------------
@@ -176,6 +186,14 @@ internal class SurveyHomeMode(
             }
             HomeModeController.Event.NoRadios -> Toast.makeText(activity, R.string.home_no_radios, Toast.LENGTH_LONG).show()
             is HomeModeController.Event.Refused -> Toast.makeText(activity, R.string.home_refused, Toast.LENGTH_SHORT).show()
+            is HomeModeController.Event.PlacedIt -> {
+                // The layout the measurement being left was taken with, so two dates can be explained.
+                val layout = event.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) }
+                startMeasurement(activity.getString(R.string.home_check_measurement_name), layout) { baseline ->
+                    if (baseline != null) controller?.checkStarted(baseline, event.x, event.y)
+                }
+            }
+            is HomeModeController.Event.ShowComparison -> showComparison(event.baselineId)
         }
     }
 

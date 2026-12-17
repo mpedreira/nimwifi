@@ -221,14 +221,15 @@ class MeasurementViewModelTest {
             MapInfo("m.png", 1000, 800), 0.05,
             listOf(ScanPoint(10, 1f, 2f, emptyList(), pointId = "p1")), emptyList(),
             listOf(AppNote("n1", "keep me", null, null, null, null, 5f, 5f, "pn1")),
-            plannedPoints = listOf(PlannedPoint("p9", "Hall", 3f, 4f), PlannedPoint("home-ring-1-1", "", 1f, 1f))
+            plannedPoints = listOf(PlannedPoint("p9", "Hall", 3f, 4f), PlannedPoint("home-ring-1-1", "", 1f, 1f, batch = HomeFlow.RINGS_BATCH), PlannedPoint("home-ring-2-2", "", 2f, 2f, batch = "measurement-x"))
         )
     }
 
     @Test
     fun theHomeRingsAreNotPartOfAMeasurement() {
         val data = vm().measurementData()
-        assertEquals(listOf("p9"), data.plannedPoints.map { it.pointId })
+        // Suggested rings are left out; a copy of a point for a new measurement is the user's and stays, even with a ring-like id.
+        assertEquals(listOf("p9", "home-ring-2-2"), data.plannedPoints.map { it.pointId })
         assertEquals(listOf("p1"), data.scanPoints.map { it.pointId })
     }
 

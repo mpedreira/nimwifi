@@ -1,0 +1,262 @@
+package com.mpedreira.nimwifi
+
+import android.text.InputType
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The dated measurements of the open floor on the survey screen: list, new, activate, rename,
+ * delete, evolution and comparison. The data work is in [MeasurementStore] and [MeasurementReport]
+ * (tested on the JVM); this class asks, shows, and keeps the order that makes a switch safe:
+ * archive the live data, save the new live data, and only then commit.
+ */
+internal class SurveyMeasurements(
+    private val activity: AppCompatActivity,
+    private val viewModel: MainViewModel,
+    private val repository: ProjectRepository,
+    private val project: () -> Pair<String, String>?,
+    private val snapshot: () -> ProjectSnapshot?,
+    private val network: () -> String?,
+    private val coverageMinDbm: () -> Int,
+    private val showBusy: (Int) -> Unit,
+    private val hideBusy: () -> Unit,
+    /** The floor now holds other data: redraw everything that depends on it. */
+    private val onSwitched: () -> Unit
+) {
+    private val dates = DateFormat.getDateInstance(DateFormat.MEDIUM)
+
+    private fun store(): Pair<MeasurementStore, String>? {
+        val (projectId, floorId) = project() ?: return null
+        return MeasurementStore(repository.directoryOf(projectId)) to floorId
+    }
+
+    private fun label(m: MeasurementMeta): String =
+        m.name.ifBlank { activity.getString(R.string.measurements_default_name, dates.format(Date(m.createdAt))) }
+
+    // --- The list --------------------------------------------------------------------------------
+
+    fun show() {
+        val (s, floorId) = store() ?: return
+        val live = viewModel.measurementData()
+        activity.lifecycleScope.launch {
+            val index = withContext(Dispatchers.IO) { runCatching { s.index(floorId, live) }.getOrNull() } ?: return@launch error(null)
+            val items = index.measurements.sortedByDescending { it.createdAt }
+            val labels = items.map { m ->
+                val data = if (m.id == index.activeId) live else runCatching { withContext(Dispatchers.IO) { s.load(floorId, m.id, live) } }.getOrNull()
+                val n = data?.scanPoints?.mapNotNull { it.pointId }?.distinct()?.size ?: 0
+                (if (m.id == index.activeId) "● " else "○ ") + label(m) + " · " + dates.format(Date(m.createdAt)) + " · " +
+                    activity.resources.getQuantityString(R.plurals.survey_point_count, n, n)
+            }.toTypedArray()
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.measurements_title)
+                .setItems(labels) { _, which -> itemActions(index, items[which]) }
+                .setPositiveButton(R.string.measurements_new) { _, _ -> askNew() }
+                .setNeutralButton(R.string.measurements_evolution) { _, _ -> evolution() }
+                .setNegativeButton(R.string.home_result_close, null)
+                .show()
+        }
+    }
+
+    private fun itemActions(index: MeasurementIndex, m: MeasurementMeta) {
+        val active = m.id == index.activeId
+        val actions = buildList {
+            if (!active) add(R.string.measurements_activate to { switchTo(m.id) })
+            if (!active) add(R.string.measurements_compare to { compare(m.id, index.activeId, index) })
+            add(R.string.measurements_rename to { askRename(m) })
+            if (!active) add(R.string.measurements_delete to { askDelete(m) })
+        }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(label(m))
+            .setMessage(m.note.takeIf { it.isNotBlank() })
+            .setItems(actions.map { activity.getString(it.first) }.toTypedArray()) { _, which -> actions[which].second() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // --- New, switch, rename, delete -------------------------------------------------------------------
+
+    private fun askNew() {
+        val box = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (20 * activity.resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val name = EditText(activity).apply { hint = activity.getString(R.string.measurements_name_hint); inputType = InputType.TYPE_CLASS_TEXT; setSingleLine() }
+        val note = EditText(activity).apply { hint = activity.getString(R.string.measurements_note_hint); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE }
+        val copy = CheckBox(activity).apply { text = activity.getString(R.string.measurements_copy_points); isChecked = true }
+        box.addView(name); box.addView(note); box.addView(copy)
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.measurements_new_title)
+            .setView(box)
+            .setPositiveButton(R.string.measurements_create) { _, _ ->
+                startNew(name.text.toString(), note.text.toString(), emptyList(), copy.isChecked)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Starts a new measurement (used by *New measurement* and by home mode after a node was placed). */
+    fun startNew(name: String, note: String, nodes: List<MeasurementNode>, copyPoints: Boolean, then: (baselineId: String?) -> Unit = {}) =
+        switch(then = then) { s, floorId, live -> s.startNew(floorId, live, name, note, nodes, copyPoints) }
+
+    private fun switchTo(id: String) = switch { s, floorId, live -> s.switchTo(floorId, live, id) }
+
+    /**
+     * Archive the live data, put the other one in its place, save it, and only then confirm. If the
+     * process dies in between, [MeasurementStore.reconcile] settles it on the next open.
+     */
+    private fun switch(then: (baselineId: String?) -> Unit = {}, operation: (MeasurementStore, String, MeasurementData) -> MeasurementStore.Switch) {
+        val (s, floorId) = store() ?: return
+        val (projectId, _) = project() ?: return
+        if (viewModel.screenState.value.interaction !is SurveyInteraction.Idle) {
+            Toast.makeText(activity, R.string.measurements_busy_now, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val live = viewModel.measurementData()
+        showBusy(R.string.measurements_busy)
+        activity.lifecycleScope.launch {
+            val switched = withContext(Dispatchers.IO) { runCatching { operation(s, floorId, live) } }
+            val result = switched.getOrNull()
+            if (result == null) {
+                hideBusy()
+                return@launch error(switched.exceptionOrNull())
+            }
+            if (!viewModel.replaceMeasurementData(result.data)) {
+                hideBusy()
+                return@launch Toast.makeText(activity, R.string.measurements_busy_now, Toast.LENGTH_SHORT).show()
+            }
+            val saved = snapshot()
+            val committed = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (saved != null) ProjectAutosave.saveNow(SaveKey(projectId, floorId)) { repository.saveProject(projectId, floorId, saved) }
+                    s.commit(floorId)
+                }
+            }
+            hideBusy()
+            committed.exceptionOrNull()?.let { error(it) }
+            onSwitched()
+            // The measurement that was left (the baseline of a comparison) is the one the switch recorded as pending.
+            then(result.index.pending?.fromId)
+        }
+    }
+
+    private fun askRename(m: MeasurementMeta) {
+        val (s, floorId) = store() ?: return
+        val input = EditText(activity).apply { setText(m.name); hint = label(m); inputType = InputType.TYPE_CLASS_TEXT; setSingleLine() }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.measurements_rename)
+            .setView(input)
+            .setPositiveButton(R.string.action_ok) { _, _ ->
+                val live = viewModel.measurementData()
+                activity.lifecycleScope.launch { withContext(Dispatchers.IO) { runCatching { s.update(floorId, m.id, live, name = input.text.toString()) } }; show() }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun askDelete(m: MeasurementMeta) {
+        val (s, floorId) = store() ?: return
+        MaterialAlertDialogBuilder(activity)
+            .setMessage(activity.getString(R.string.measurements_delete_confirm, label(m)))
+            .setPositiveButton(R.string.measurements_delete) { _, _ ->
+                val live = viewModel.measurementData()
+                activity.lifecycleScope.launch { withContext(Dispatchers.IO) { runCatching { s.delete(floorId, m.id, live) } }; show() }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // --- Evolution and comparison ------------------------------------------------------------------------
+
+    private fun evolution() {
+        val (s, floorId) = store() ?: return
+        val ssid = network() ?: return Toast.makeText(activity, R.string.measurements_no_network, Toast.LENGTH_LONG).show()
+        val live = viewModel.measurementData()
+        val scale = viewModel.screenState.value.metersPerUnit
+        activity.lifecycleScope.launch {
+            val lines = withContext(Dispatchers.IO) {
+                val index = s.index(floorId, live)
+                index.measurements.sortedBy { it.createdAt }.map { m ->
+                    val summary = MeasurementReport.summary(s.load(floorId, m.id, live), ssid, scale, coverageMinDbm())
+                    val bands = if (summary.bands.isEmpty()) activity.getString(R.string.measurements_nothing_heard)
+                    else summary.bands.joinToString(" · ") { activity.getString(R.string.measurements_band_coverage, it.band, Math.round(it.pct).toInt()) }
+                    "${label(m)} (${dates.format(Date(m.createdAt))})\n   $bands"
+                }
+            }
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.measurements_evolution)
+                .setMessage(lines.joinToString("\n\n"))
+                .setPositiveButton(R.string.home_result_close, null)
+                .show()
+        }
+    }
+
+    /** Compares [beforeId] with [afterId] and shows where the signal improved and where it got worse. */
+    fun compare(beforeId: String, afterId: String? = null, known: MeasurementIndex? = null) {
+        val (s, floorId) = store() ?: return
+        val ssid = network() ?: return Toast.makeText(activity, R.string.measurements_no_network, Toast.LENGTH_LONG).show()
+        val live = viewModel.measurementData()
+        val scale = viewModel.screenState.value.metersPerUnit
+        activity.lifecycleScope.launch {
+            val shown = withContext(Dispatchers.IO) {
+                runCatching {
+                    val index = known ?: s.index(floorId, live)
+                    val afterId = afterId ?: index.activeId
+                    val before = s.load(floorId, beforeId, live)
+                    val after = s.load(floorId, afterId, live)
+                    val k = HomeBridge.scale(scale)
+                    fun nodes(id: String) = index.measurements.first { it.id == id }.nodes.map { HomeNode(it.id, it.x * k, it.y * k, it.bssids.map(String::lowercase).toSet()) }
+                    val result = MeasurementReport.compare(before, after, ssid, scale, nodes(beforeId), nodes(afterId), MeshCompareParams(coverageMinDbm = coverageMinDbm()))
+                    Triple(label(index.measurements.first { it.id == beforeId }), label(index.measurements.first { it.id == afterId }), result)
+                }
+            }
+            val (a, b, result) = shown.getOrNull() ?: return@launch error(shown.exceptionOrNull())
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(activity.getString(R.string.compare_title, a, b))
+                .setMessage(describe(result))
+                .setPositiveButton(R.string.home_result_close, null)
+                .show()
+        }
+    }
+
+    private fun describe(result: MeshComparisonResult): String {
+        if (result.bands.isEmpty()) return activity.getString(R.string.compare_nothing)
+        val lines = mutableListOf<String>()
+        for (b in result.bands) {
+            lines += activity.getString(R.string.compare_band, b.band, Math.round(b.coveredBeforePct).toInt(), Math.round(b.coveredAfterPct).toInt(), b.improved, b.same, b.worse)
+            b.meanDeltaDb?.let { mean ->
+                val verdict = activity.getString(when (b.significant) { true -> R.string.compare_real; false -> R.string.compare_noise; null -> R.string.compare_few_points })
+                lines += activity.getString(R.string.compare_mean, mean, verdict)
+            }
+            if (b.nowHeard + b.noLongerHeard > 0) lines += activity.getString(R.string.compare_heard, b.nowHeard, b.noLongerHeard)
+            if (b.worst.isNotEmpty()) {
+                lines += activity.getString(R.string.compare_worst)
+                b.worst.take(3).forEach { c ->
+                    lines += if (c.afterDbm == null) activity.getString(R.string.compare_worst_lost, c.pointId)
+                    else activity.getString(R.string.compare_worst_item, c.pointId, c.beforeDbm ?: 0, c.afterDbm)
+                }
+            }
+            if (b.servedAfter.isNotEmpty()) lines += activity.getString(R.string.compare_served, b.servedAfter.entries.joinToString(", ") { "${it.key} ${it.value}" })
+            lines += ""
+        }
+        if (result.notComparable.isNotEmpty()) lines += activity.getString(R.string.compare_not_comparable, result.notComparable.size)
+        result.skippedBands.forEach { lines += activity.getString(R.string.compare_skipped_band, it) }
+        if (ComparisonWarning.FEW_COMPARABLE_POINTS in result.warnings) lines += activity.getString(R.string.compare_few)
+        lines += activity.getString(R.string.compare_signal_only)
+        return lines.joinToString("\n")
+    }
+
+    private fun error(cause: Throwable?) {
+        Toast.makeText(activity, activity.getString(R.string.measurements_error, cause?.message ?: activity.getString(R.string.unknown_error)), Toast.LENGTH_LONG).show()
+    }
+}

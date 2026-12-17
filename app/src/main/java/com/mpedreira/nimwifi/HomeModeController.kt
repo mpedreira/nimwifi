@@ -38,6 +38,15 @@ class HomeModeController(
 
         /** An action was not allowed at this step. */
         data class Refused(val reason: HomeRefusal) : Event
+
+        /**
+         * *I placed it*: the screen starts a new dated measurement (copying the points) and then calls
+         * [checkStarted]. [x],[y] is the recommended spot, in plan pixels, where the node starts.
+         */
+        data class PlacedIt(val x: Float, val y: Float, val nodes: List<HomeNodeMark>) : Event
+
+        /** The check measuring is done: the screen compares the new measurement with [baselineId]. */
+        data class ShowComparison(val baselineId: String) : Event
     }
 
     enum class Tap { PLACED_ROUTER, PLACED_NODE, USE_THE_BUTTON, IGNORED }
@@ -56,7 +65,7 @@ class HomeModeController(
     private var lastKey: Key? = null
     private var askedNetworkFor: String? = null
 
-    private data class Key(val scans: List<ScanPoint>, val session: HomeSession?, val map: MapInfo?, val scale: Double?)
+    private data class Key(val scans: List<ScanPoint>, val session: HomeSession?, val map: MapInfo?, val scale: Double?, val planned: List<PlannedPoint>)
 
     val active: Boolean get() = session?.active == true
 
@@ -92,9 +101,9 @@ class HomeModeController(
     fun onState(state: SurveyScreenState) {
         if (!active) return
         if (learn(state)) return
-        val key = Key(state.scanPoints, session, state.mapInfo, state.metersPerUnit)
+        val key = Key(state.scanPoints, session, state.mapInfo, state.metersPerUnit, state.plannedPoints.filter { it.batch?.startsWith(HomeCoach.CHECK_BATCH_PREFIX) == true })
         val last = lastKey
-        if (last != null && (last.scans === key.scans || last.scans == key.scans) && last.session == key.session && last.map == key.map && last.scale == key.scale) return
+        if (last != null && (last.scans === key.scans || last.scans == key.scans) && last.session == key.session && last.map == key.map && last.scale == key.scale && last.planned == key.planned) return
         lastKey = key
         recompute(state)
     }
@@ -133,7 +142,14 @@ class HomeModeController(
                 val best = (ui.view.advice as? HomeRecommendation)?.best
                 val map = viewModel.screenState.value
                 val at = best?.let { HomeBridge.toPixel(it, map.metersPerUnit) } ?: HomeSpot(s.nodes.first().x, s.nodes.first().y)
-                apply(HomeFlow.placeNode(s, at.x, at.y))?.let { placeNode(it, null); Press.CHANGED_STEP } ?: Press.NOTHING
+                _events.tryEmit(Event.PlacedIt(at.x, at.y, s.nodes.filter { it.known }))
+                Press.CHANGED_STEP
+            }
+            HomeAction.SEE_COMPARISON -> {
+                val baseline = s.baselineId ?: return Press.NOTHING
+                _events.tryEmit(Event.ShowComparison(baseline))
+                apply(HomeFlow.finishCheck(s))
+                Press.CHANGED_STEP
             }
         }
     }
@@ -143,6 +159,12 @@ class HomeModeController(
         val s = session ?: return false
         val ring = _ui.value?.view?.activeRing ?: return false
         return apply(HomeFlow.drop(s, ring.x, ring.y)) != null
+    }
+
+    /** The new dated measurement exists: the node starts at ([x],[y]) and the same points are measured again. */
+    fun checkStarted(baselineId: String, x: Float, y: Float) {
+        val s = session ?: return
+        apply(HomeFlow.startCheck(s, baselineId, x, y))?.let { placeNode(it, null) }
     }
 
     fun backToMeasure(): Boolean = session?.let { apply(HomeFlow.backToMeasure(it)) } != null
@@ -218,9 +240,9 @@ class HomeModeController(
         val map = state.mapInfo ?: return
         job?.cancel()
         job = scope.launch {
-            val view = withContext(computeOn) { HomeCoach.view(s, state.scanPoints, map, state.metersPerUnit, params) }
+            val view = withContext(computeOn) { HomeCoach.view(s, state.scanPoints, map, state.metersPerUnit, params, state.plannedPoints) }
             if (session != s) return@launch // something changed while computing: a newer pass owns the screen
-            viewModel.replaceHomeRings(if (s.step == HomeStep.MEASURE) view.rings else emptyList())
+            viewModel.replaceHomeRings(if (s.step == HomeStep.MEASURE && !s.checking) view.rings else emptyList())
             _ui.value = Ui(s, view)
         }
     }

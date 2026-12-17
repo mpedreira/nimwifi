@@ -456,7 +456,7 @@ class MainViewModel @JvmOverloads constructor(
      */
     fun measurementData(): MeasurementData {
         val s = _screenState.value
-        return MeasurementData(s.scanPoints, s.continuousScanSessions, s.activeRuns, s.plannedPoints.filterNot { HomeFlow.isRing(it.pointId) })
+        return MeasurementData(s.scanPoints, s.continuousScanSessions, s.activeRuns, s.plannedPoints.filterNot(HomeFlow::isSuggestedRing))
     }
 
     /**
@@ -483,7 +483,7 @@ class MainViewModel @JvmOverloads constructor(
     fun replaceHomeRings(rings: List<PlannedPoint>) {
         _screenState.update { s ->
             val measured = s.scanPoints.mapNotNull { it.pointId }.toSet()
-            val next = s.plannedPoints.filterNot { HomeFlow.isRing(it.pointId) } + rings.filter { it.pointId !in measured }
+            val next = s.plannedPoints.filterNot(HomeFlow::isSuggestedRing) + rings.filter { it.pointId !in measured }
             if (next == s.plannedPoints) s else s.copy(plannedPoints = next)
         }
     }

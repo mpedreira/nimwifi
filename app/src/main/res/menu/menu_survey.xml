@@ -7,6 +7,10 @@
         android:title="@string/btn_export_esx"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_measurements"
+        android:title="@string/action_measurements"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_scale"
         android:title="@string/action_scale"
         app:showAsAction="never" />

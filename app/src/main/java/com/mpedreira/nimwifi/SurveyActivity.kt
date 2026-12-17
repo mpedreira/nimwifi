@@ -88,15 +88,30 @@ class SurveyActivity : AppCompatActivity() {
     /** What the floor holds (points, routes, notes; pending/measured counts): shown in the mode dialog, no longer in the footer. */
     private var surveySummary: CharSequence = ""
 
+    /** Dated measurements of the open floor: list, new, switch, compare, evolution. */
+    private val measurements: SurveyMeasurements by lazy {
+        SurveyMeasurements(
+            activity = this, viewModel = viewModel, repository = projectRepository,
+            project = { currentProjectId?.let { p -> currentFloorId?.let { f -> p to f } } },
+            snapshot = { createProjectSnapshot() },
+            network = { homeMode.network() ?: mapSsid(viewModel.screenState.value) },
+            coverageMinDbm = { surveyGuideStore.load().signal.primaryDbm },
+            showBusy = ::showProjectOperationProgress, hideBusy = ::hideProjectOperation,
+            onSwitched = { renderMap(viewModel.screenState.value); updateButtonStates(); updateSurveyModeUi(); updateModeChip() }
+        )
+    }
+
     /** Home mode: what the footer and the plan show while it is on, and where taps and the main button go. */
-    private val homeMode by lazy {
+    private val homeMode: SurveyHomeMode by lazy {
         SurveyHomeMode(
             activity = this, binding = binding, viewModel = viewModel,
             ensureScanAccess = { androidCoordinator.ensureWifiScanAccess() },
             rerender = { renderMap(viewModel.screenState.value) },
             refreshControls = { updateSurveyModeUi(); updateModeChip() },
             settingsSsid = { surveyGuideStore.load().ssidFilter },
-            rememberSsid = { ssid -> surveyGuideStore.save(surveyGuideStore.load().copy(ssidFilter = ssid)) }
+            rememberSsid = { ssid -> surveyGuideStore.save(surveyGuideStore.load().copy(ssidFilter = ssid)) },
+            startMeasurement = { name, nodes, then -> measurements.startNew(name, "", nodes, copyPoints = true, then = then) },
+            showComparison = { baseline -> measurements.compare(baseline) }
         )
     }
 
@@ -385,6 +400,10 @@ class SurveyActivity : AppCompatActivity() {
         binding.surveyToolbar.menu.findItem(R.id.action_record_gps)?.isChecked = surveyGuideStore.recordGps()
         binding.surveyToolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                R.id.action_measurements -> {
+                    measurements.show()
+                    true
+                }
                 R.id.action_scale -> {
                     viewModel.enterCalibrationMode()
                     true
@@ -970,6 +989,7 @@ class SurveyActivity : AppCompatActivity() {
 
         binding.surveyToolbar.menu.findItem(R.id.action_export_esx)?.isEnabled = hasMap && idle
         binding.undoButton.isEnabled = hasActions && idle
+        binding.surveyToolbar.menu.findItem(R.id.action_measurements)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_scale)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_note)?.isEnabled = hasMap && idle
         binding.modeChipButton.isEnabled = hasMap && idle

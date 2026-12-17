@@ -45,7 +45,13 @@ data class HomeSession(
     val blocked: List<HomeSpot> = emptyList(),
     /** House limits, optional: polygon and parts to leave out, in pixels. Null = guess it from the readings. */
     val outline: List<HomeSpot>? = null,
-    val holes: List<List<HomeSpot>> = emptyList()
+    val holes: List<List<HomeSpot>> = emptyList(),
+    /**
+     * Set when the user placed a node and a new dated measurement was started: the measurement to
+     * compare with. While [checking], the points to measure are the copies of the previous ones.
+     */
+    val baselineId: String? = null,
+    val checking: Boolean = false
 )
 
 /** Why a step refuses an action; the screen turns it into a sentence (or simply keeps the button disabled). */
@@ -63,6 +69,16 @@ object HomeFlow {
     const val RING_BATCH_PREFIX = "home-"
 
     fun isRing(pointId: String) = pointId.startsWith(RING_PREFIX)
+
+    /** The batch of the rings the planner suggests: the only planned points home mode replaces on its own. */
+    const val RINGS_BATCH = RING_BATCH_PREFIX + "rings"
+
+    /**
+     * A ring that is only a suggestion. A copy of a point made for a new measurement keeps the
+     * point's id (so the two dates match) but is the user's, not a suggestion: telling them apart
+     * by batch, never by name, is what keeps those copies from being swept away on a replan.
+     */
+    fun isSuggestedRing(p: PlannedPoint) = isRing(p.pointId) && p.batch == RINGS_BATCH
 
     fun isNodePoint(pointId: String) = pointId.startsWith(NODE_PREFIX)
 
@@ -128,6 +144,23 @@ object HomeFlow {
         return HomeMove.Done(s.copy(step = HomeStep.NEW_NODE, nodes = keep + HomeNodeMark("node-${keep.size}", x, y)))
     }
 
+    /**
+     * *I placed it*, once the new dated measurement exists: the node starts at [x],[y] (the
+     * recommended spot, the user taps to correct it), and the next run measures the same points
+     * again so the two measurements can be compared.
+     */
+    fun startCheck(s: HomeSession, baselineId: String, x: Float, y: Float): HomeMove {
+        if (s.step != HomeStep.RESULT) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
+        return when (val placed = placeNode(s, x, y)) {
+            is HomeMove.Done -> HomeMove.Done(placed.session.copy(baselineId = baselineId, checking = true))
+            is HomeMove.Refused -> placed
+        }
+    }
+
+    /** The comparison was shown: the run goes on as a normal one (a third node can be asked for). */
+    fun finishCheck(s: HomeSession): HomeMove =
+        if (s.checking) HomeMove.Done(s.copy(checking = false)) else HomeMove.Refused(HomeRefusal.WRONG_STEP)
+
     /** The scan at the new node told its radios. The next run starts: measure again with two nodes in place. */
     fun newNodeLearned(s: HomeSession, bssids: List<String>): HomeMove {
         if (s.step != HomeStep.NEW_NODE) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
@@ -140,7 +173,8 @@ object HomeFlow {
     fun primary(s: HomeSession, hasActiveRing: Boolean, resultReady: Boolean): HomeAction = when (s.step) {
         HomeStep.ROUTER -> if (s.nodes.isEmpty()) HomeAction.NONE else HomeAction.SCAN_AT_NODE
         HomeStep.MEASURE -> when {
-            resultReady -> HomeAction.SEE_RESULT
+            s.checking && !hasActiveRing -> HomeAction.SEE_COMPARISON
+            resultReady && !s.checking -> HomeAction.SEE_RESULT
             hasActiveRing -> HomeAction.MEASURE_HERE
             else -> HomeAction.NONE
         }
@@ -149,7 +183,7 @@ object HomeFlow {
     }
 }
 
-enum class HomeAction { NONE, SCAN_AT_NODE, MEASURE_HERE, SEE_RESULT, I_PLACED_IT }
+enum class HomeAction { NONE, SCAN_AT_NODE, MEASURE_HERE, SEE_RESULT, I_PLACED_IT, SEE_COMPARISON }
 
 /** Translation between the app (pixels, scans) and the planner (metres, readings). */
 object HomeBridge {
@@ -229,7 +263,7 @@ data class HomeView(
     val approximate: Boolean
 )
 
-enum class HomeStatus { NEED_NETWORK, MARK_ROUTER, SCAN_ROUTER, GO_TO_RING, NEED_MORE_SPOTS, RESULT_READY, SHOWING_RESULT, MARK_NEW_NODE, SCAN_NEW_NODE }
+enum class HomeStatus { NEED_NETWORK, MARK_ROUTER, SCAN_ROUTER, GO_TO_RING, NEED_MORE_SPOTS, RESULT_READY, SHOWING_RESULT, MARK_NEW_NODE, SCAN_NEW_NODE, CHECK_RING, CHECK_READY }
 
 object HomeCoach {
     /**
@@ -241,7 +275,9 @@ object HomeCoach {
         scanPoints: List<ScanPoint>,
         map: MapInfo,
         metersPerUnit: Double?,
-        params: HomeParams = HomeParams()
+        params: HomeParams = HomeParams(),
+        /** The floor's planned points: after a node was placed, the copies of the previous measurement's points are the rings. */
+        plannedPoints: List<PlannedPoint> = emptyList()
     ): HomeView {
         val approximate = HomeBridge.approximate(metersPerUnit)
         fun result(step: HomeStep, status: HomeStatus, advice: HomeAdvice? = null, rings: List<PlannedPoint> = emptyList(), measured: Int = 0, ready: Boolean = false) =
@@ -264,10 +300,20 @@ object HomeCoach {
         val ready = advice is HomeRecommendation
         if (session.step == HomeStep.RESULT) return result(HomeStep.RESULT, HomeStatus.SHOWING_RESULT, advice, measured = readings.size, ready = true)
 
+        if (session.checking) {
+            // Measuring the same spots again: the rings are the copies, nearest first from where the last reading was.
+            val measuredIds = scanPoints.mapNotNull { it.pointId }.toSet()
+            val pending = plannedPoints.filter { it.batch?.startsWith(CHECK_BATCH_PREFIX) == true && it.pointId !in measuredIds && !HomeFlow.isNodePoint(it.pointId) }
+            val from = scanPoints.maxByOrNull { it.timestamp }?.let { HomeSpot(it.x, it.y) } ?: known.firstOrNull()?.let { HomeSpot(it.x, it.y) }
+            val ordered = walk(pending, from)
+            val total = ordered.size + readings.size
+            val checkStatus = if (ordered.isEmpty()) HomeStatus.CHECK_READY else HomeStatus.CHECK_RING
+            return HomeView(HomeStep.MEASURE, HomeFlow.primary(session, ordered.isNotEmpty(), ready), checkStatus, ordered, ordered.firstOrNull(), readings.size, total, advice, approximate)
+        }
         val spots = if (advice is NeedMoreReadings) advice.suggestions else emptyList()
         val rings = spots.map { s ->
             val at = HomeBridge.toPixel(HomePoint(s.x, s.y), metersPerUnit)
-            PlannedPoint(HomeFlow.ringId(at), "", at.x, at.y, batch = HomeFlow.RING_BATCH_PREFIX + "rings")
+            PlannedPoint(HomeFlow.ringId(at), "", at.x, at.y, batch = HomeFlow.RINGS_BATCH)
         }
         val status = when {
             ready -> HomeStatus.RESULT_READY
@@ -275,6 +321,21 @@ object HomeCoach {
             else -> HomeStatus.NEED_MORE_SPOTS
         }
         return result(HomeStep.MEASURE, status, advice, rings, readings.size, ready)
+    }
+
+    const val CHECK_BATCH_PREFIX = "measurement-"
+
+    private fun walk(points: List<PlannedPoint>, from: HomeSpot?): List<PlannedPoint> {
+        val left = points.toMutableList()
+        val out = mutableListOf<PlannedPoint>()
+        var here = from
+        while (left.isNotEmpty()) {
+            val next = if (here == null) left.first() else left.minBy { hypot((it.x - here!!.x).toDouble(), (it.y - here!!.y).toDouble()) }
+            left.remove(next)
+            out += next
+            here = HomeSpot(next.x, next.y)
+        }
+        return out
     }
 
     /** Distance between two spots in pixels; used to keep a ring that the user moved a little where they put it. */

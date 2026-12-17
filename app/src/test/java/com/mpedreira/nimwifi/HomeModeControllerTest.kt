@@ -80,7 +80,7 @@ class HomeModeControllerTest {
         assertTrue(ui.session.nodes.single().known)
         assertEquals(HomeAction.MEASURE_HERE, ui.view.primary)
         // The rings are planned points on the plan, with ids that say they are rings.
-        val rings = vm.screenState.value.plannedPoints.filter { HomeFlow.isRing(it.pointId) }
+        val rings = vm.screenState.value.plannedPoints.filter(HomeFlow::isSuggestedRing)
         assertTrue(rings.isNotEmpty())
         assertEquals(ui.view.rings.map { it.pointId }.toSet(), rings.map { it.pointId }.toSet())
     }
@@ -113,14 +113,22 @@ class HomeModeControllerTest {
         assertEquals(HomeAction.SEE_RESULT, c.ui.value!!.view.primary)
         assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary())
         assertEquals(HomeStatus.SHOWING_RESULT, c.ui.value!!.view.status)
-        assertTrue("no rings are left on the plan in the result", vm.screenState.value.plannedPoints.none { HomeFlow.isRing(it.pointId) })
+        assertTrue("no rings are left on the plan in the result", vm.screenState.value.plannedPoints.none(HomeFlow::isSuggestedRing))
         val advice = c.ui.value!!.view.advice as HomeRecommendation
         assertNotNull(advice.best)
 
-        // I placed it: the node starts at the recommended spot; a tap corrects it; the scan there learns its radios.
+        // I placed it: the screen starts a new dated measurement (the same points as pending) and then calls checkStarted.
         assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary())
+        val placed = events.filterIsInstance<HomeModeController.Event.PlacedIt>().single()
+        assertEquals(1, placed.nodes.size)
+        val store = MeasurementStore(folder.newFolder(), now = { clock++ }, newId = { "m${ids++}" })
+        val switch = store.startNew("floor-1", vm.measurementData(), name = "With the new node", nodes = placed.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) })
+        assertTrue(vm.replaceMeasurementData(switch.data))
+        store.commit("floor-1")
+        c.checkStarted(switch.index.pending!!.fromId, placed.x, placed.y)
         assertEquals(HomeStep.NEW_NODE, c.ui.value!!.session.step)
-        assertEquals(HomeModeController.Tap.PLACED_NODE, c.onTap(150f, 100f))
+        assertTrue(c.ui.value!!.session.checking)
+        assertEquals(HomeModeController.Tap.PLACED_NODE, c.onTap(150f, 100f)) // a tap corrects where the node went
         val node = house.node("mesh", 150 * scale, 100 * scale)
         assertEquals(HomeModeController.Press.SCAN_STARTED, press(c, vm, listOf(router, node)))
         val after = c.ui.value!!
@@ -129,6 +137,25 @@ class HomeModeControllerTest {
         assertTrue(after.session.nodes.all { it.known })
         // Its radios are the strongest ones at its own position: the new node's, not the router's.
         assertTrue(after.session.nodes.last().bssids.all { it.startsWith("mesh-") })
+
+        // The same spots come back as the rings, one by one, with the points' own identities.
+        val copied = vm.screenState.value.plannedPoints.filter { it.batch?.startsWith(HomeCoach.CHECK_BATCH_PREFIX) == true && !HomeFlow.isNodePoint(it.pointId) }.map { it.pointId }.toSet()
+        assertTrue(copied.isNotEmpty() && copied.all { HomeFlow.isRing(it) })
+        assertEquals(HomeStatus.CHECK_RING, after.view.status)
+        var more = 0
+        while (c.ui.value!!.view.primary == HomeAction.MEASURE_HERE && more++ < 40) {
+            assertTrue(c.ui.value!!.view.activeRing!!.pointId in copied)
+            press(c, vm, listOf(router, node))
+        }
+        assertEquals(HomeStatus.CHECK_READY, c.ui.value!!.view.status)
+        assertEquals(HomeAction.SEE_COMPARISON, c.ui.value!!.view.primary)
+        // Every spot was measured again in the new measurement, so the two can be compared point by point.
+        assertEquals(copied, vm.screenState.value.scanPoints.mapNotNull { it.pointId }.filter { it in copied }.toSet())
+
+        // See comparison: the screen is told which measurement to compare with, and the run goes on as a normal one.
+        assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary())
+        assertEquals(switch.index.pending!!.fromId, events.filterIsInstance<HomeModeController.Event.ShowComparison>().single().baselineId)
+        assertFalse(c.ui.value!!.session.checking)
     }
 
     @Test
@@ -178,11 +205,11 @@ class HomeModeControllerTest {
         val c = controller(vm)
         c.enter()
         setUpRouter(c, vm)
-        assertTrue(vm.screenState.value.plannedPoints.any { HomeFlow.isRing(it.pointId) })
+        assertTrue(vm.screenState.value.plannedPoints.any(HomeFlow::isSuggestedRing))
         c.leave()
         assertNull(c.ui.value)
         assertFalse(c.active)
-        assertTrue(vm.screenState.value.plannedPoints.none { HomeFlow.isRing(it.pointId) })
+        assertTrue(vm.screenState.value.plannedPoints.none(HomeFlow::isSuggestedRing))
         // Coming back resumes at the same step with the same router.
         c.enter()
         assertEquals(HomeStep.MEASURE, c.ui.value!!.session.step)
