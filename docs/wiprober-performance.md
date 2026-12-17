@@ -470,3 +470,39 @@ A project whose floors have dated measurements (menu → *Measurements…*) expo
 - **No dated measurements at all:** the export is the usual one, with the three files at the root.
 
 [wifianalisys](https://github.com/mpedreira/wifianalisys) reads this layout: its normal analysis uses the latest folder, and `--evolucion` tabulates the coverage of every folder.
+
+## `wiprober-home.json` (home mode, optional)
+
+A measurement that used home mode carries one more file next to the three usual ones (in its folder, or at the root of a
+single-measurement zip). It adds what only home mode knows; points and routes from every mode stay together in the ESX and
+`wiprober-performance.json`. It is written only when a floor has home data: a project that never used home mode exports exactly
+as before. Version 1:
+
+```json
+{
+  "format": "wiprober-home", "version": 1, "generatedAt": "2025-12-17T16:30:00.000Z", "esxFile": "Casa-202512171616.esx",
+  "floors": [{
+    "floorPlanId": "…", "floorName": "Floor 1",
+    "measurement": { "id": "…", "name": "With the new node", "startedAt": "…Z", "note": "moved to the hall" },
+    "scale": { "metersPerUnit": 0.0155, "assumed": false },
+    "network": "MyMesh",
+    "nodes": [{ "id": "router", "x": 120.0, "y": 90.0, "xM": 1.9, "yM": 1.4, "bssids": ["aa:bb:cc:dd:ee:01"] }],
+    "limits": { "outline": [{ "x": 0, "y": 0 }], "holes": [[{ "x": 0, "y": 0 }]] },
+    "points": [{ "pointId": "home-ring-120-90", "kind": "ring" }],
+    "recommendation": {
+      "state": "recommended", "best": { "x": 300, "y": 200, "xM": 4.6, "yM": 3.1 }, "linkDbm": -61.0, "zoneCells": 14,
+      "bands": [{ "band": "5", "coveredBeforePct": 62.0, "coveredAfterPct": 96.0, "rmseDb": 4.5, "confidence": "good" }],
+      "notHeard": ["6"], "notReady": []
+    }
+  }]
+}
+```
+
+- `nodes`: the layout of that measurement (positions in plan pixels `x`/`y` and in metres `xM`/`yM`; the radios of the node, lowercase). The BSSIDs of a node are one physical AP.
+- `points`: only the points home mode made: `ring` (a suggested spot) or `node` (a scan next to a node, which measures the AP itself and should not count as coverage of the house). Match them to the ESX surveys through `scanPoints` (`pointId` ↔ `surveyId`) in `wiprober-performance.json`.
+- `limits`: the outline and parts to leave out, in plan pixels; `null` when none were drawn.
+- `recommendation`: what the planner says from that measurement's readings and layout. `state` is `recommended`, `notNeeded`, `noGain` or `needMoreReadings` (then only `bands[].readings`/`ready`). `coveredAfterPct` is a share of the *house area* with the new node; compare it with the next measurement's coverage of the *measured points* as a sanity check, not as an equality.
+- `scale.assumed` true means the scale was skipped and distances are approximate (`metersPerUnit` is then `null`).
+
+[wifianalisys](https://github.com/mpedreira/wifianalisys) reads it: it names the APs after the nodes, leaves the node scans out of the coverage, and sets the forecast against what came out in its evolution view.
+

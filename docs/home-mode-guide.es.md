@@ -72,9 +72,12 @@ de una medición, así que se dibujan una sola vez.
 
 Menú → **Mediciones…** guarda la historia de un plano. *Nueva medición* (fecha, nombre opcional y una nota de
 qué ha cambiado) puede copiar los puntos de la activa como pendientes, para medir **los mismos sitios**. Toca
-una para hacerla la activa, compararla con la activa, renombrarla o eliminarla. **Evolución** enseña la
-cobertura de cada medición por banda. Cambiar de medición nunca pierde ninguna, ni siquiera si la app se cierra
+una para hacerla la activa, compararla con la activa, renombrarla o eliminarla. **Evolución** enseña un **gráfico de líneas** (línea continua: puntos; discontinua: recorridos; una línea por banda, con un hueco donde no se oyó o no se hizo) y debajo las mismas cifras en texto, cada medición con su nombre y su nota. Cambiar de medición nunca pierde ninguna, ni siquiera si la app se cierra
 a mitad.
+
+## Un plano, tres formas de medir
+
+En el mismo plano puedes usar **Casa**, **Análisis · puntos** y **Análisis · recorrido continuo**, en cualquier orden y mezclados. Todo va a la misma medición y al mismo export: los puntos y los recorridos juntos en el ESX y en el JSON de resultados, y el fichero propio del modo Casa (`wiprober-home.json`: los nodos con sus radios, la red, los límites, qué puntos son del modo Casa y qué recomendó la app) a su lado. Un escaneo junto a un nodo mide el propio AP, así que las herramientas de análisis lo dejan fuera de la cobertura de la casa.
 
 ## Exportar
 

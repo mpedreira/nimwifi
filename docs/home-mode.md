@@ -168,10 +168,10 @@ Suggestions are `PlannedPoint`s (with a batch id so *Undo* removes a whole sugge
 2. **Session state and step machine** — done.
 3. **Screens** — done, unrun: footer (one sentence, three controls), mode dialog with *Home*, first-time flow (**scale first**, skippable, with a warning when the reference is short and the size of the plan to check it; then the mode; then the optional confirmation), taps and the main button in Home, the active ring (it can be dragged), the zone and the assumed area on the plan, the result dialog, *I placed it* → new measurement → the same spots again → comparison on the plan, optional house limits.
 4. **Export** — one zip with a folder per moment of the project's history when any floor has several measurements (`<project>-YYYYMMDDHHMM/` with the ESX, `wiprober-performance.json` and the report); each floor shows the measurement that was in force at that moment; a project without dated measurements exports as always. `wifianalisys` reads it (`--evolucion`).
+4b. **Evolution and the analyser** — the evolution is a line chart (points solid, routes dashed, a gap where nothing was heard) with its text under it; each measurement keeps the node layout it was taken with; every measurement folder (and a single-measurement zip) carries `wiprober-home.json` when home mode was used, and `wifianalisys` reads it (exact AP names from the nodes, node scans left out of the coverage, forecast against what came out, AP heat maps).
 5. **Multi-floor review** — floors are independent: each has its own scale, session, limits and measurements. Fixed on review: the suggested rings were being saved with the floor (they are derived data and are not saved now); home mode now lets go of the floor it leaves before the next one loads; the export follows each floor's own history. Home mode plans **one floor at a time**: on another floor, mark a node that is already on it.
 6. **What is still open:**
    - Instrumented tests for the new screens (the existing ones were adapted; they compile but were not run).
-   - The evolution is a text dialog, not a chart.
    - The mesh network is learned from the router's scan, not asked on a screen of its own.
    - Readings the model finds far from what it expects are detected but **not shown**.
    - 6 GHz needs a phone that reports it; without data it is left out (said on screen).

@@ -73,8 +73,11 @@ the floor, not to a measurement, so you draw them once.
 
 Menu → **Measurements…** keeps the history of one plan. *New measurement* (date, optional name and a note of
 what changed) can copy the points of the active one as pending, so you measure the **same spots**. Tap one to
-make it the active one, compare it with the active one, rename or delete it. **Evolution** shows the coverage
-of each measurement per band. Switching never loses a measurement, even if the app is closed in the middle.
+make it the active one, compare it with the active one, rename or delete it. **Evolution** shows a **line chart** (solid line: points; dashed: routes; one line per band, a gap where it was not heard or not done) with the same figures in text below, each measurement with its name and note. Switching never loses a measurement, even if the app is closed in the middle.
+
+## One plan, three ways to measure
+
+On the same plan you can use **Home**, **Analysis · points** and **Analysis · continuous route**, in any order and mixed. Everything goes into the same measurement and the same export: the points and the routes together in the ESX and the results JSON, and home mode's own file (`wiprober-home.json`: the nodes with their radios, the network, the limits, which points are home points and what the app recommended) beside them. A scan next to a node measures the AP itself, so analysis tools leave it out of the coverage of the house.
 
 ## Exporting
 
