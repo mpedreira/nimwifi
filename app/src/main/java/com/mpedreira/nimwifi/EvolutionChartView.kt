@@ -1,0 +1,103 @@
+package com.mpedreira.nimwifi
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.text.TextUtils
+import android.text.TextPaint
+import android.util.AttributeSet
+import android.view.View
+import com.google.android.material.color.MaterialColors
+
+/**
+ * The coverage of a plan across its measurements: one line per band (solid: points; dashed: routes),
+ * 0–100 % on the vertical, one column per measurement, each value written next to its dot. A gap in
+ * a line is a measurement where that was not heard or not done (never a 0). The text under the chart
+ * in the evolution dialog says the same, so the chart is never the only way to read it.
+ */
+class EvolutionChartView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
+    private var labels: List<String> = emptyList()
+    private var series: List<MeasurementReport.Series> = emptyList()
+    private val density = resources.displayMetrics.density
+    private val ink = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
+    private val grid = Paint().apply { color = (ink and 0x00FFFFFF) or (0x33 shl 24); strokeWidth = 1f * density; style = Paint.Style.STROKE }
+    private val axis = TextPaint().apply { color = ink; textSize = 11f * density; isAntiAlias = true }
+    private val valueText = TextPaint().apply { textSize = 10f * density; isAntiAlias = true; isFakeBoldText = true }
+    private val line = Paint().apply { strokeWidth = 2.5f * density; style = Paint.Style.STROKE; isAntiAlias = true; strokeCap = Paint.Cap.ROUND }
+    private val dot = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
+
+    fun setEvolution(labels: List<String>, series: List<MeasurementReport.Series>) {
+        this.labels = labels
+        this.series = series
+        contentDescription = describe()
+        invalidate()
+    }
+
+    /** The chart in words, for a screen reader. */
+    private fun describe(): String = series.joinToString(". ") { s ->
+        s.name + ": " + labels.indices.joinToString(", ") { i -> labels[i] + " " + (s.values.getOrNull(i)?.let { "${Math.round(it)} %" } ?: "—") }
+    }
+
+    private fun colour(s: MeasurementReport.Series) = if (s.band == WifiBands.B6) Color.rgb(123, 31, 162) else Color.rgb(21, 101, 192)
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val h = (240 * density).toInt()
+        setMeasuredDimension(getDefaultSize(suggestedMinimumWidth, widthMeasureSpec), resolveSize(h, heightMeasureSpec))
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (labels.isEmpty() || series.isEmpty()) return
+        val left = 38f * density
+        val right = width - 14f * density
+        val top = 30f * density
+        val bottom = height - 30f * density
+        fun y(v: Double) = (bottom - (v / 100.0) * (bottom - top)).toFloat()
+        fun x(i: Int) = if (labels.size == 1) (left + right) / 2 else left + (right - left) * i / (labels.size - 1)
+
+        // Grid and the vertical scale.
+        for (v in listOf(0, 25, 50, 75, 100)) {
+            canvas.drawLine(left, y(v.toDouble()), right, y(v.toDouble()), grid)
+            axis.textAlign = Paint.Align.RIGHT
+            canvas.drawText("$v%", left - 6f * density, y(v.toDouble()) + axis.textSize / 3f, axis)
+        }
+        // One label per measurement, clipped to its column.
+        axis.textAlign = Paint.Align.CENTER
+        val slot = if (labels.size == 1) right - left else (right - left) / (labels.size - 1)
+        labels.forEachIndexed { i, text ->
+            val clipped = TextUtils.ellipsize(text, axis, minOf(slot, 90f * density), TextUtils.TruncateAt.END)
+            canvas.drawText(clipped.toString(), x(i), bottom + 18f * density, axis)
+        }
+        // The lines: broken at a gap, never joined across it.
+        for (s in series) {
+            line.color = colour(s)
+            line.pathEffect = if (s.routes) DashPathEffect(floatArrayOf(10f * density, 6f * density), 0f) else null
+            dot.color = line.color
+            valueText.color = line.color
+            var previous: Int? = null
+            s.values.forEachIndexed { i, v ->
+                if (v == null) { previous = null; return@forEachIndexed }
+                previous?.let { p -> canvas.drawLine(x(p), y(s.values[p]!!), x(i), y(v), line) }
+                previous = i
+            }
+            s.values.forEachIndexed { i, v ->
+                if (v == null) return@forEachIndexed
+                canvas.drawCircle(x(i), y(v), 4f * density, dot)
+                valueText.textAlign = Paint.Align.CENTER
+                canvas.drawText("${Math.round(v)}", x(i), y(v) - 8f * density, valueText)
+            }
+        }
+        // Legend, top.
+        var cursor = left
+        for (s in series) {
+            line.color = colour(s)
+            line.pathEffect = if (s.routes) DashPathEffect(floatArrayOf(6f * density, 4f * density), 0f) else null
+            canvas.drawLine(cursor, 12f * density, cursor + 22f * density, 12f * density, line)
+            axis.textAlign = Paint.Align.LEFT
+            canvas.drawText(s.name, cursor + 26f * density, 12f * density + axis.textSize / 3f, axis)
+            cursor += 26f * density + axis.measureText(s.name) + 16f * density
+        }
+    }
+}

@@ -196,19 +196,38 @@ internal class SurveyMeasurements(
         val ssid = network() ?: return Toast.makeText(activity, R.string.measurements_no_network, Toast.LENGTH_LONG).show()
         val live = viewModel.measurementData()
         val scale = viewModel.screenState.value.metersPerUnit
+        val short = java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault())
         activity.lifecycleScope.launch {
-            val lines = withContext(Dispatchers.IO) {
-                val index = s.index(floorId, live)
-                index.measurements.sortedBy { it.createdAt }.map { m ->
-                    val summary = MeasurementReport.summary(s.load(floorId, m.id, live), ssid, scale, coverageMinDbm())
-                    val bands = if (summary.bands.isEmpty()) activity.getString(R.string.measurements_nothing_heard)
-                    else summary.bands.joinToString(" · ") { activity.getString(R.string.measurements_band_coverage, it.band, Math.round(it.pct).toInt()) }
-                    "${label(m)} (${dates.format(Date(m.createdAt))})\n   $bands"
+            val shown = withContext(Dispatchers.IO) {
+                runCatching {
+                    val index = s.index(floorId, live)
+                    val ordered = index.measurements.sortedBy { it.createdAt }
+                    val loaded = ordered.map { it to s.load(floorId, it.id, live) }
+                    val evolution = MeasurementReport.evolution(loaded.map { (m, d) -> short.format(Date(m.createdAt)) to d }, ssid, scale, coverageMinDbm())
+                    // The same, in words: one block per measurement, with its name, its note and the counts.
+                    val text = loaded.mapIndexed { i, (m, data) ->
+                        val byPoints = evolution.series.filter { !it.routes }.mapNotNull { sr -> sr.values[i]?.let { "${sr.band} GHz ${Math.round(it)}%" } }
+                        val byRoutes = evolution.series.filter { it.routes }.mapNotNull { sr -> sr.values[i]?.let { "${sr.band} GHz ${Math.round(it)}%" } }
+                        buildString {
+                            append("${label(m)} (${dates.format(Date(m.createdAt))})\n   ")
+                            append(activity.getString(R.string.evolution_counts, evolution.points[i], evolution.routeScans[i]))
+                            append("\n   ")
+                            append(if (byPoints.isEmpty()) activity.getString(R.string.measurements_nothing_heard) else byPoints.joinToString(" · "))
+                            if (byRoutes.isNotEmpty()) append("\n   " + activity.getString(R.string.evolution_routes, "~", byRoutes.joinToString(" · ")))
+                            if (m.note.isNotBlank()) append("\n   “${m.note}”")
+                        }
+                    }
+                    evolution to text
                 }
             }
+            val (evolution, text) = shown.getOrNull() ?: return@launch error(shown.exceptionOrNull())
+            val view = activity.layoutInflater.inflate(R.layout.dialog_evolution, null)
+            view.findViewById<EvolutionChartView>(R.id.evolutionChart).setEvolution(evolution.labels, evolution.series)
+            view.findViewById<android.widget.TextView>(R.id.evolutionLegend).setText(R.string.evolution_legend)
+            view.findViewById<android.widget.TextView>(R.id.evolutionText).text = text.joinToString("\n\n")
             MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.measurements_evolution)
-                .setMessage(lines.joinToString("\n\n"))
+                .setView(view)
                 .setPositiveButton(R.string.home_result_close, null)
                 .show()
         }

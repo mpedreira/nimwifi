@@ -121,6 +121,9 @@
     <string name="home_result_estimate">An estimate, not a simulation: it learns from your readings. The first recommendation is the least precise; with two nodes in place it improves. After placing the node, measure again to check.</string>
     <string name="home_result_close">Close</string>
     <string name="home_result_more">Measure more</string>
+    <string name="evolution_legend">Solid line: points. Dashed line (~): routes. A gap means it was not heard or not done in that measurement.</string>
+    <string name="evolution_routes">%1$s: routes %2$s</string>
+    <string name="evolution_counts">%1$d points · %2$d route scans</string>
     <string name="cmp_summary">%1$s · %2$s GHz · %3$d%% → %4$d%% · %5$d better · %6$d same · %7$d worse</string>
     <string name="cmp_legend">Green: better · Red: worse · Grey: same · ✕: no longer heard. Tap a point for its dBm.</string>
     <string name="cmp_detail">Details</string>

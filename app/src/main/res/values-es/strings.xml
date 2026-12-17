@@ -118,6 +118,9 @@
     <string name="home_result_estimate">Es una estimación, no una simulación: aprende de tus lecturas. La primera recomendación es la menos precisa; con dos nodos puestos mejora. Tras colocar el nodo, mide otra vez para comprobarlo.</string>
     <string name="home_result_close">Cerrar</string>
     <string name="home_result_more">Medir más</string>
+    <string name="evolution_legend">Línea continua: puntos. Línea discontinua (~): recorridos. Un hueco es que no se oyó o no se hizo en esa medición.</string>
+    <string name="evolution_routes">%1$s: recorridos %2$s</string>
+    <string name="evolution_counts">%1$d puntos · %2$d escaneos de recorrido</string>
     <string name="cmp_summary">%1$s · %2$s GHz · %3$d%% → %4$d%% · %5$d mejor · %6$d igual · %7$d peor</string>
     <string name="cmp_legend">Verde: mejor · Rojo: peor · Gris: igual · ✕: ya no se oye. Toca un punto para ver sus dBm.</string>
     <string name="cmp_detail">Detalle</string>
