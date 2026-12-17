@@ -122,14 +122,10 @@ class StageZeroUxInstrumentedTest {
                     activity.getString(R.string.scan_hint_stop_and_go),
                     activity.findViewById<android.widget.TextView>(R.id.surveyStatusText).text
                 )
+                // The footer holds one sentence and three controls; the floor summary lives in the mode dialog.
                 assertEquals(
-                    activity.getString(
-                        R.string.survey_floor_summary,
-                        activity.resources.getQuantityString(R.plurals.survey_point_count, 0, 0),
-                        activity.resources.getQuantityString(R.plurals.survey_route_count, 0, 0),
-                        activity.resources.getQuantityString(R.plurals.survey_note_count, 0, 0)
-                    ),
-                    activity.findViewById<android.widget.TextView>(R.id.surveySummaryText).text
+                    activity.getString(R.string.mode_chip_format, activity.getString(R.string.scan_mode_stop_and_go)),
+                    activity.findViewById<com.google.android.material.button.MaterialButton>(R.id.modeChipButton).text
                 )
                 assertEquals(
                     android.view.View.GONE,
@@ -151,20 +147,20 @@ class StageZeroUxInstrumentedTest {
                 )
                 assertEquals(
                     android.view.View.VISIBLE,
-                    activity.findViewById<android.view.View>(R.id.stopAndGoModeButton).visibility
+                    activity.findViewById<android.view.View>(R.id.modeChipButton).visibility
                 )
                 assertEquals(
                     android.view.View.VISIBLE,
-                    activity.findViewById<android.view.View>(R.id.continuousModeButton).visibility
+                    activity.findViewById<android.view.View>(R.id.undoButton).visibility
                 )
+                // Stop-and-Go has no main action button: tapping the plan measures. It keeps its place, empty.
                 assertEquals(
-                    android.view.View.VISIBLE,
-                    activity.findViewById<android.view.View>(R.id.addNoteButton).visibility
+                    android.view.View.INVISIBLE,
+                    activity.findViewById<android.view.View>(R.id.continuousActionButton).visibility
                 )
-                assertEquals(
-                    android.view.View.VISIBLE,
-                    activity.findViewById<android.view.View>(R.id.scaleButton).visibility
-                )
+                val menu = activity.findViewById<androidx.appcompat.widget.Toolbar>(R.id.surveyToolbar).menu
+                assertTrue(menu.findItem(R.id.action_scale) != null)
+                assertTrue(menu.findItem(R.id.action_note) != null)
             }
         }
     }
@@ -213,10 +209,11 @@ class StageZeroUxInstrumentedTest {
             scenario.onActivity { activity ->
                 val dock = activity.findViewById<android.view.View>(R.id.surveyDock)
                 val undo = activity.findViewById<android.view.View>(R.id.undoButton)
-                val scale = activity.findViewById<android.view.View>(R.id.scaleButton)
+                val chip = activity.findViewById<android.view.View>(R.id.modeChipButton)
                 assertTrue(dock.width > 0)
+                assertTrue(chip.left >= 0)
                 assertTrue(undo.left >= 0)
-                assertTrue(scale.right <= dock.width)
+                assertTrue(undo.right <= dock.width)
                 assertTrue(activity.findViewById<android.view.View>(R.id.mapImageView).height > 0)
             }
         }

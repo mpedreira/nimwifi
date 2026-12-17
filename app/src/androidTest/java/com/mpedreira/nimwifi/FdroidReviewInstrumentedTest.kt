@@ -12,6 +12,7 @@ import android.view.View
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -75,7 +76,9 @@ class FdroidReviewInstrumentedTest {
                 scenario.onActivity {
                     assertEquals(SurveyInteraction.Idle, ViewModelProvider(it)[MainViewModel::class.java].screenState.value.interaction)
                 }
-                onView(withId(R.id.scaleButton)).perform(click())
+                // Scale moved from the footer to the toolbar's overflow menu.
+                openActionBarOverflowOrOptionsMenu(InstrumentationRegistry.getInstrumentation().targetContext)
+                onView(withText(R.string.action_scale)).perform(click())
                 scenario.onActivity {
                     val vm = ViewModelProvider(it)[MainViewModel::class.java]
                     assertTrue(vm.screenState.value.interaction is SurveyInteraction.Calibration)

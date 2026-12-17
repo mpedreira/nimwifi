@@ -20,8 +20,6 @@
     <string name="restore_replace">Reemplazar el existente</string>
 
     <string name="cd_map_image">Plano</string>
-    <string name="cd_add_note">Añadir nota</string>
-    <string name="cd_scale">Calibrar escala</string>
     <string name="cd_switch_mode">Cambiar modo de escaneo</string>
     <string name="cd_about">Acerca de la app</string>
     <string name="cd_undo">Deshacer la última acción</string>
@@ -82,7 +80,12 @@
     <string name="action_create">Crear</string>
     <string name="scan_mode_stop_and_go">Stop-and-Go</string>
     <string name="scan_mode_continuous">Continuo</string>
-    <string name="scan_hint_stop_and_go">Stop-and-Go: toca el plano para escanear ahí; pulsa largo un punto y arrástralo para moverlo</string>
+    <string name="mode_chip_format">%1$s ▾</string>
+    <string name="cd_mode_chip">Modo de medida: %1$s. Toca para cambiarlo.</string>
+    <string name="mode_dialog_title">Modo de medida</string>
+    <string name="mode_dialog_when_measuring">Al medir</string>
+    <string name="mode_dialog_move_hint">Pulsa largo un punto y arrástralo para moverlo.</string>
+    <string name="scan_hint_stop_and_go">Toca el plano para medir ahí</string>
     <string name="scan_hint_continuous">Continuo: toca el plano para empezar un recorrido; vuelve a tocar en cada giro</string>
     <string name="floor_switch_busy">Termina o cancela el escaneo actual antes de cambiar de planta</string>
     <string name="floor_add_failed">No se ha podido añadir la planta: %1$s</string>

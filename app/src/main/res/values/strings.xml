@@ -24,8 +24,6 @@
 
     <!-- Content Descriptions -->
     <string name="cd_map_image">Floor Plan Map</string>
-    <string name="cd_add_note">Add Note</string>
-    <string name="cd_scale">Calibrate Scale</string>
     <string name="cd_switch_mode">Switch Scan Mode</string>
     <string name="cd_about">About App</string>
     <string name="cd_undo">Undo Last Action</string>
@@ -85,7 +83,12 @@
     <string name="action_create">Create</string>
     <string name="scan_mode_stop_and_go">Stop-and-Go</string>
     <string name="scan_mode_continuous">Continuous</string>
-    <string name="scan_hint_stop_and_go">Stop-and-Go: tap the map to scan there; long-press a point and drag it to move it</string>
+    <string name="mode_chip_format">%1$s ▾</string>
+    <string name="cd_mode_chip">Measuring mode: %1$s. Tap to change.</string>
+    <string name="mode_dialog_title">Measuring mode</string>
+    <string name="mode_dialog_when_measuring">When measuring</string>
+    <string name="mode_dialog_move_hint">Long-press a point and drag it to move it.</string>
+    <string name="scan_hint_stop_and_go">Tap the map to measure there</string>
     <string name="scan_hint_continuous">Continuous: tap the map to start a route; tap again at turns</string>
     <string name="floor_switch_busy">Finish or cancel the current scan before switching floors</string>
     <string name="floor_add_failed">Failed to add floor: %1$s</string>

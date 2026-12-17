@@ -2,6 +2,11 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
+## Unreleased
+
+### Changed
+- **Simpler footer.** Three rows and eight controls became one short sentence and three controls: the **mode** chip (*Stop-and-Go ▾* / *Continuous ▾*), the **main action** of the mode (*Start route* / *Stop route*; empty in Stop-and-Go, where tapping the plan measures, as before) and **Undo** as an icon. The mode chip opens one dialog with the mode, what a tap measures (coverage, or coverage plus tests) and the floor summary; a choice applies at once. *Scale* and *Note* moved to the toolbar menu. The Stop-and-Go hint is now one short sentence (*Tap the map to measure there*); how to move a point is in the mode dialog.
+
 ## 4.4.1 — 2026-12-10
 
 The first build with the updater. `v4.4.0` was tagged with the Gradle change for the `SELF_UPDATE` switch left out of its commit, so it does not build; it was never released. Everything listed under 4.4.0 is in 4.4.1.

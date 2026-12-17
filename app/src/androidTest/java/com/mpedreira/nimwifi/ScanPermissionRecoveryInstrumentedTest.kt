@@ -75,7 +75,10 @@ class ScanPermissionRecoveryInstrumentedTest {
                     ready
                 }
                 if (continuous) {
-                    onView(withId(R.id.continuousModeButton)).perform(click())
+                    // The mode is chosen in the dialog the footer chip opens.
+                    onView(withId(R.id.modeChipButton)).perform(click())
+                    onView(withId(R.id.surveyModeContinuous)).inRoot(isDialog()).perform(click())
+                    onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
                     onView(withId(R.id.continuousActionButton)).perform(click())
                 }
                 onView(withId(R.id.mapImageView)).perform(click())
