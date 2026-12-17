@@ -429,6 +429,13 @@ object HomePlanner {
     }
 
     /**
+     * The part of the plan the planner takes to be the house: the outline if one was drawn, else
+     * what has been measured. It is what percentages and recommendations count, so the screen
+     * shows it: when it is wrong, the user draws the outline.
+     */
+    fun assumedArea(input: HomeInput): List<HomePoint> = coverageCells(input)
+
+    /**
      * The house, for coverage and for where a node may go. With an outline, the outline. Without
      * one (the usual case: drawing it is optional), what has been measured: near a reading or a node.
      */

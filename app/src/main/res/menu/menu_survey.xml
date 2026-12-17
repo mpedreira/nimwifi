@@ -11,6 +11,10 @@
         android:title="@string/action_measurements"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_house_limits"
+        android:title="@string/action_house_limits"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_scale"
         android:title="@string/action_scale"
         app:showAsAction="never" />

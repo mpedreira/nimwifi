@@ -135,6 +135,38 @@ class PointsOverlayView @JvmOverloads constructor(
         isAntiAlias = true
     }
 
+    // The part of the plan taken to be the house (guessed or drawn), the limits drawn, and a polygon in progress.
+    private var homeArea: List<PointF> = emptyList()
+    private var homeAreaCellPx = 0f
+    private var homeLimits: List<List<PointF>> = emptyList()
+    private var homeDraft: List<PointF> = emptyList()
+    private val homeAreaPaint = Paint().apply { color = HOME_AREA_COLOR; style = Paint.Style.FILL; isAntiAlias = false }
+    private val homeLimitPaint = Paint().apply {
+        color = HOME_LIMIT_COLOR
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f * density
+        pathEffect = DashPathEffect(floatArrayOf(10f * density, 6f * density), 0f)
+        isAntiAlias = true
+    }
+    private val homeDraftPaint = Paint().apply { color = HOME_LIMIT_COLOR; style = Paint.Style.STROKE; strokeWidth = 3.5f * density; isAntiAlias = true }
+    private val homeDraftDotPaint = Paint().apply { color = HOME_LIMIT_COLOR; style = Paint.Style.FILL; isAntiAlias = true }
+
+    /** What the planner counts as house (cell centres), so the user can see when the guess is wrong. */
+    fun setHomeArea(cells: List<PointF>, cellPx: Float) {
+        if (cells == homeArea && cellPx == homeAreaCellPx) return
+        homeArea = cells
+        homeAreaCellPx = cellPx
+        invalidate()
+    }
+
+    /** The limits drawn (the outline, then the parts left out) and the polygon being drawn. */
+    fun setHomeLimits(polygons: List<List<PointF>>, draft: List<PointF>) {
+        if (polygons == homeLimits && draft == homeDraft) return
+        homeLimits = polygons
+        homeDraft = draft
+        invalidate()
+    }
+
     /** The zone where the next node may go (cell centres), its cell size and the best spot; empty hides it. */
     fun setHomeZone(zone: List<PointF>, cellPx: Float, best: PointF?) {
         if (zone == homeZone && cellPx == homeZoneCellPx && best == homeBest) return
@@ -325,6 +357,9 @@ class PointsOverlayView @JvmOverloads constructor(
         guideGrid = null
         homeZone = emptyList()
         homeBest = null
+        homeArea = emptyList()
+        homeLimits = emptyList()
+        homeDraft = emptyList()
         coverageKey = null
         coverageLayer = null
         pointMarkersSource = null
@@ -385,6 +420,26 @@ class PointsOverlayView @JvmOverloads constructor(
 
         // 0b. Survey-guide grid over the coverage, under points and routes
         guideGrid?.let { drawGuideGrid(canvas, it, currentMatrix) }
+
+        // 0c-. Home mode: what is taken to be the house, under the zone
+        if (homeArea.isNotEmpty() && homeAreaCellPx > 0f) {
+            val half = homeAreaCellPx / 2f
+            for (c in homeArea) {
+                val a = transformPoint(c.x - half, c.y - half, currentMatrix)
+                val ax = a[0]
+                val ay = a[1]
+                val b = transformPoint(c.x + half, c.y + half, currentMatrix)
+                canvas.drawRect(minOf(ax, b[0]), minOf(ay, b[1]), maxOf(ax, b[0]), maxOf(ay, b[1]), homeAreaPaint)
+            }
+        }
+        for (polygon in homeLimits) drawPath(canvas, polygon + polygon.first(), homeLimitPaint, currentMatrix)
+        if (homeDraft.isNotEmpty()) {
+            drawPath(canvas, homeDraft, homeDraftPaint, currentMatrix)
+            for (corner in homeDraft) {
+                val t = transformPoint(corner.x, corner.y, currentMatrix)
+                canvas.drawCircle(t[0], t[1], 5f * density, homeDraftDotPaint)
+            }
+        }
 
         // 0c. Home mode: the zone for the next node, under the points
         if (homeZone.isNotEmpty() && homeZoneCellPx > 0f) {
@@ -615,6 +670,8 @@ class PointsOverlayView @JvmOverloads constructor(
         const val HOME_BEST_RADIUS_DP = 13f
         /** Translucent, so the plan stays readable under the zone. */
         val HOME_ZONE_COLOR = Color.argb(70, 27, 110, 32)
+        val HOME_AREA_COLOR = Color.argb(34, 90, 90, 90)
+        val HOME_LIMIT_COLOR = Color.rgb(230, 81, 0)
         val HOME_BEST_COLOR = Color.rgb(27, 110, 32)
         val SUGGESTION_COLOR = Color.rgb(21, 101, 192)
         const val MIN_GRID_SPACING_DP = 12f

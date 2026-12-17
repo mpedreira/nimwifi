@@ -56,6 +56,21 @@ internal class SurveyHomeMode(
     var best: PointF? = null
         private set
 
+    /** What was taken to be the house (result step), the limits drawn, and the polygon being drawn. */
+    var area: List<PointF> = emptyList()
+        private set
+    var areaCellPx = 0f
+        private set
+    var limits: List<List<PointF>> = emptyList()
+        private set
+    var draftPoints: List<PointF> = emptyList()
+        private set
+
+    private enum class Drawing { OUTLINE, HOLE }
+
+    private var drawing: Drawing? = null
+    private val draft = mutableListOf<HomeSpot>()
+
     /** A floor was opened: pick up its session and start listening. */
     fun attach(projectDirectory: File, floorId: String) {
         jobs.forEach(Job::cancel)
@@ -88,6 +103,11 @@ internal class SurveyHomeMode(
 
     /** A tap on the plan, in plan pixels. Always consumed in home mode: a stray tap never measures. */
     fun onTap(x: Float, y: Float) {
+        if (drawing != null) {
+            draft += HomeSpot(x, y)
+            publishDraft()
+            return
+        }
         when (controller?.onTap(x, y)) {
             HomeModeController.Tap.USE_THE_BUTTON -> Toast.makeText(activity, R.string.home_use_the_button, Toast.LENGTH_SHORT).show()
             else -> Unit
@@ -95,11 +115,67 @@ internal class SurveyHomeMode(
     }
 
     fun onPrimary() {
+        if (drawing != null) return finishDrawing()
         if (controller?.onPrimary() == HomeModeController.Press.SCAN_STARTED) ensureScanAccess()
     }
 
     fun onDrop() {
+        if (drawing != null) return cancelDrawing()
         controller?.dropActiveRing()
+    }
+
+    // --- House limits (optional) -------------------------------------------------------------------
+
+    /** The limits menu: draw the outline, mark a part that is not the house, or clear them. */
+    fun showLimits() {
+        val c = controller ?: return
+        val items = arrayOf(
+            activity.getString(R.string.limits_draw_outline),
+            activity.getString(R.string.limits_draw_hole),
+            activity.getString(R.string.limits_clear)
+        )
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.limits_title)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> startDrawing(Drawing.OUTLINE)
+                    1 -> if (c.limits().first == null) Toast.makeText(activity, R.string.limits_outline_first, Toast.LENGTH_SHORT).show() else startDrawing(Drawing.HOLE)
+                    else -> c.setLimits(null)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun startDrawing(kind: Drawing) {
+        drawing = kind
+        draft.clear()
+        publishDraft()
+    }
+
+    private fun cancelDrawing() {
+        drawing = null
+        draft.clear()
+        publishDraft()
+    }
+
+    private fun finishDrawing() {
+        val kind = drawing ?: return
+        if (draft.size < 3) return Toast.makeText(activity, R.string.limits_need_three, Toast.LENGTH_SHORT).show()
+        val c = controller ?: return
+        val (outline, holes) = c.limits()
+        val polygon = draft.toList()
+        when (kind) {
+            Drawing.OUTLINE -> c.setLimits(polygon, holes)
+            Drawing.HOLE -> c.setLimits(outline, holes + listOf(polygon))
+        }
+        cancelDrawing()
+    }
+
+    private fun publishDraft() {
+        draftPoints = draft.map { PointF(it.x, it.y) }
+        refreshControls()
+        rerender()
     }
 
     // --- What is shown -----------------------------------------------------------------------------
@@ -111,6 +187,9 @@ internal class SurveyHomeMode(
         val recommendation = view?.advice as? HomeRecommendation
         val showZone = next != null && next.session.step == HomeStep.RESULT && recommendation != null
         val scale = HomeBridge.scale(viewModel.screenState.value.metersPerUnit)
+        limits = next?.session?.let { s -> listOfNotNull(s.outline) + s.holes }.orEmpty().map { poly -> poly.map { PointF(it.x, it.y) } }
+        area = if (showZone) view!!.area.map { PointF(it.x, it.y) } else emptyList()
+        areaCellPx = if (showZone) view!!.areaCellPx else 0f
         zone = if (showZone) recommendation!!.zone.map { HomeBridge.toPixel(it, viewModel.screenState.value.metersPerUnit).let { p -> PointF(p.x, p.y) } } else emptyList()
         zoneCellPx = if (showZone) (recommendation!!.cellM / scale).toFloat() else 0f
         best = if (showZone) recommendation!!.best?.let { HomeBridge.toPixel(it, viewModel.screenState.value.metersPerUnit).let { p -> PointF(p.x, p.y) } } else null
@@ -124,6 +203,19 @@ internal class SurveyHomeMode(
     fun applyFooter(state: SurveyScreenState) {
         val current = ui
         binding.homeDropButton.visibility = View.GONE
+        binding.homeDropButton.setText(R.string.home_drop)
+        drawing?.let { kind ->
+            // Drawing the limits takes over the footer: one sentence, Done, Cancel.
+            binding.surveyStatusText.text = activity.getString(
+                if (kind == Drawing.OUTLINE) R.string.limits_status_outline else R.string.limits_status_hole, draft.size
+            )
+            binding.continuousActionButton.visibility = View.VISIBLE
+            binding.continuousActionButton.setText(R.string.limits_done)
+            binding.continuousActionButton.icon = null
+            binding.homeDropButton.setText(R.string.limits_cancel)
+            binding.homeDropButton.visibility = View.VISIBLE
+            return
+        }
         if (state.interaction is SurveyInteraction.StopAndGoScanning) {
             binding.surveyStatusText.setText(R.string.scan_in_progress)
             binding.continuousActionButton.visibility = View.INVISIBLE
@@ -216,6 +308,7 @@ internal class SurveyHomeMode(
         }
         r.notHeard.forEach { lines += activity.getString(R.string.home_result_not_heard, it) }
         r.notReady.forEach { lines += activity.getString(R.string.home_result_not_ready, it.band) }
+        if (controller?.limits()?.first == null) lines += activity.getString(R.string.home_result_area_hint)
         if (view.approximate) lines += activity.getString(R.string.home_result_approximate)
         lines += ""
         lines += activity.getString(R.string.home_result_estimate)

@@ -121,7 +121,7 @@ class SurveyActivity : AppCompatActivity() {
             activity = this, binding = binding, viewModel = viewModel,
             ensureScanAccess = { androidCoordinator.ensureWifiScanAccess() },
             rerender = { renderMap(viewModel.screenState.value) },
-            refreshControls = { updateSurveyModeUi(); updateModeChip() },
+            refreshControls = { updateSurveyModeUi(); updateModeChip(); updateButtonStates() },
             settingsSsid = { surveyGuideStore.load().ssidFilter },
             rememberSsid = { ssid -> surveyGuideStore.save(surveyGuideStore.load().copy(ssidFilter = ssid)) },
             startMeasurement = { name, nodes, then -> measurements.startNew(name, "", nodes, copyPoints = true, then = then) },
@@ -416,6 +416,10 @@ class SurveyActivity : AppCompatActivity() {
             when (item.itemId) {
                 R.id.action_measurements -> {
                     measurements.show()
+                    true
+                }
+                R.id.action_house_limits -> {
+                    homeMode.showLimits()
                     true
                 }
                 R.id.action_scale -> {
@@ -949,6 +953,8 @@ class SurveyActivity : AppCompatActivity() {
             moved = !homeOn && state.movedSuggestion != null
         )
         binding.pointsOverlay.setHomeZone(if (homeOn) homeMode.zone else emptyList(), homeMode.zoneCellPx, if (homeOn) homeMode.best else null)
+        binding.pointsOverlay.setHomeArea(if (homeOn) homeMode.area else emptyList(), homeMode.areaCellPx)
+        binding.pointsOverlay.setHomeLimits(if (homeOn) homeMode.limits else emptyList(), if (homeOn) homeMode.draftPoints else emptyList())
         binding.skipSuggestionButton.isVisible = suggestion != null && state.interaction is SurveyInteraction.Idle
         renderGuideGrid(state, settings, showGuide && state.scanMode == SurveyScanMode.STOP_AND_GO, network)
         binding.surveyGuideHint.isVisible = settings.enabled && map != null && scale == null &&
@@ -1004,6 +1010,7 @@ class SurveyActivity : AppCompatActivity() {
         binding.surveyToolbar.menu.findItem(R.id.action_export_esx)?.isEnabled = hasMap && idle
         binding.undoButton.isEnabled = hasActions && idle
         binding.surveyToolbar.menu.findItem(R.id.action_measurements)?.isEnabled = hasMap && idle
+        binding.surveyToolbar.menu.findItem(R.id.action_house_limits)?.isEnabled = hasMap && idle && homeMode.active
         binding.surveyToolbar.menu.findItem(R.id.action_scale)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_note)?.isEnabled = hasMap && idle
         binding.modeChipButton.isEnabled = hasMap && idle

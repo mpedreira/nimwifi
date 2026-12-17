@@ -121,6 +121,13 @@ object HomeFlow {
         return HomeMove.Done(s.copy(nodes = s.nodes.map { if (it.id == nodeId) it.copy(bssids = bssids) else it }))
     }
 
+    /** The user drew the house's outline (and parts to leave out), or cleared them with null. */
+    fun setLimits(s: HomeSession, outline: List<HomeSpot>?, holes: List<List<HomeSpot>>): HomeMove {
+        if (outline != null && outline.size < 3) return HomeMove.Refused(HomeRefusal.NOT_READY)
+        if (holes.any { it.size < 3 }) return HomeMove.Refused(HomeRefusal.NOT_READY)
+        return HomeMove.Done(s.copy(outline = outline, holes = if (outline == null) emptyList() else holes))
+    }
+
     /** *Can't measure here*: the spot is dropped for good and the rest is replanned. Only while measuring. */
     fun drop(s: HomeSession, x: Float, y: Float): HomeMove {
         if (s.step != HomeStep.MEASURE) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
@@ -260,7 +267,10 @@ data class HomeView(
     val target: Int,
     val advice: HomeAdvice?,
     /** The scale was skipped: show that distances are approximate. */
-    val approximate: Boolean
+    val approximate: Boolean,
+    /** What was taken to be the house (cell centres in pixels) and the side of a cell, for the result screen. */
+    val area: List<HomeSpot> = emptyList(),
+    val areaCellPx: Float = 0f
 )
 
 enum class HomeStatus { NEED_NETWORK, MARK_ROUTER, SCAN_ROUTER, GO_TO_RING, NEED_MORE_SPOTS, RESULT_READY, SHOWING_RESULT, MARK_NEW_NODE, SCAN_NEW_NODE, CHECK_RING, CHECK_READY }
@@ -298,7 +308,14 @@ object HomeCoach {
         )
         val advice = HomePlanner.advise(input)
         val ready = advice is HomeRecommendation
-        if (session.step == HomeStep.RESULT) return result(HomeStep.RESULT, HomeStatus.SHOWING_RESULT, advice, measured = readings.size, ready = true)
+        if (session.step == HomeStep.RESULT) {
+            val shown = result(HomeStep.RESULT, HomeStatus.SHOWING_RESULT, advice, measured = readings.size, ready = true)
+            val k = HomeBridge.scale(metersPerUnit)
+            return shown.copy(
+                area = HomePlanner.assumedArea(input).map { HomeBridge.toPixel(it, metersPerUnit) },
+                areaCellPx = (HomePlanner.effectiveCell(input.floor, params) / k).toFloat()
+            )
+        }
 
         if (session.checking) {
             // Measuring the same spots again: the rings are the copies, nearest first from where the last reading was.

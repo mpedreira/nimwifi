@@ -167,6 +167,14 @@ class HomeModeController(
         apply(HomeFlow.startCheck(s, baselineId, x, y))?.let { placeNode(it, null) }
     }
 
+    /** Saves the house's limits (null clears them). Optional: without them the house is guessed from the readings. */
+    fun setLimits(outline: List<HomeSpot>?, holes: List<List<HomeSpot>> = emptyList()): Boolean {
+        val s = session ?: return false
+        return apply(HomeFlow.setLimits(s, outline, holes)) != null
+    }
+
+    fun limits(): Pair<List<HomeSpot>?, List<List<HomeSpot>>> = (session?.outline) to (session?.holes ?: emptyList())
+
     fun backToMeasure(): Boolean = session?.let { apply(HomeFlow.backToMeasure(it)) } != null
 
     /** The user chose the mesh's network from the router's scan. */

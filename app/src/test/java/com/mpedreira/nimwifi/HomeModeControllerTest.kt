@@ -216,3 +216,55 @@ class HomeModeControllerTest {
         assertTrue(c.ui.value!!.session.nodes.single().known)
     }
 }
+
+class HomeLimitsTest {
+    private val scale = 0.05
+
+    @Test
+    fun theAssumedAreaIsTheOutlineWhenOneIsDrawnAndWhatWasMeasuredWhenNot() {
+        val house = SimHouse(14.0, 9.0, emptyList(), 2.5, 41)
+        val router = house.node("router", 1.5, 1.5)
+        val readings = listOf(1.5 to 3.0, 3.0 to 1.0, 4.0 to 4.0, 6.0 to 2.0).map { house.scan(listOf(router), it.first, it.second) }
+        val big = HomeFloor(40.0, 30.0)
+        val guessed = HomePlanner.assumedArea(HomeInput(big, listOf(router), readings))
+        assertTrue("only near what was measured", guessed.isNotEmpty() && guessed.all { it.x < 14.0 && it.y < 12.0 })
+        val outline = listOf(HomePoint(0.0, 0.0), HomePoint(14.0, 0.0), HomePoint(14.0, 9.0), HomePoint(0.0, 9.0))
+        val drawn = HomePlanner.assumedArea(HomeInput(HomeFloor(40.0, 30.0, outline), listOf(router), readings))
+        // With the outline the area is the whole house, including rooms nobody walked into.
+        assertTrue(drawn.size > guessed.size)
+        assertTrue(drawn.all { it.x < 14.0 && it.y < 9.0 })
+    }
+
+    @Test
+    fun limitsAreOptionalValidatedAndKeptWithTheSession() {
+        val s = HomeSession()
+        assertEquals(null, s.outline)
+        val tri = listOf(HomeSpot(0f, 0f), HomeSpot(10f, 0f), HomeSpot(0f, 10f))
+        val drawn = (HomeFlow.setLimits(s, tri, listOf(tri)) as HomeMove.Done).session
+        assertEquals(tri, drawn.outline)
+        assertEquals(1, drawn.holes.size)
+        // A polygon needs three corners.
+        assertTrue(HomeFlow.setLimits(s, tri.take(2), emptyList()) is HomeMove.Refused)
+        assertTrue(HomeFlow.setLimits(s, tri, listOf(tri.take(2))) is HomeMove.Refused)
+        // Clearing them also drops the parts to leave out: they only make sense inside an outline.
+        val cleared = (HomeFlow.setLimits(drawn, null, drawn.holes) as HomeMove.Done).session
+        assertEquals(null, cleared.outline)
+        assertTrue(cleared.holes.isEmpty())
+    }
+
+    @Test
+    fun theResultViewShowsTheAreaItAssumed() {
+        val house = SimHouse(14.0, 9.0, emptyList(), 2.0, 42)
+        val router = house.node("router", 1.5, 1.5)
+        val map = MapInfo("m.png", (14.0 / scale).toInt(), (9.0 / scale).toInt())
+        val session = HomeSession(ssid = "Casa", step = HomeStep.RESULT, nodes = listOf(HomeNodeMark("router", 30f, 30f, router.bssids.toList())))
+        val scans = listOf(1.5 to 3.0, 3.0 to 1.0, 4.0 to 4.0, 6.0 to 2.0, 8.0 to 5.0, 10.0 to 3.0, 12.0 to 7.0, 6.0 to 7.0, 9.0 to 8.0).mapIndexed { i, (x, y) ->
+            val nets = house.scan(listOf(router), x, y).signals.map { WifiNetworkInfo("Casa", it.bssid, it.rssi, if (it.band == "6") 6_055 else 5_180, "WPA2", emptyList(), "") }
+            ScanPoint(i + 1L, (x / scale).toFloat(), (y / scale).toFloat(), nets, pointId = "p$i")
+        }
+        val view = HomeCoach.view(session, scans, map, scale)
+        assertTrue(view.area.isNotEmpty())
+        assertTrue(view.areaCellPx > 0f)
+        assertTrue(view.area.all { it.x >= 0f && it.y >= 0f })
+    }
+}
