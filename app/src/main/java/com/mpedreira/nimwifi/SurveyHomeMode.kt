@@ -48,6 +48,16 @@ internal class SurveyHomeMode(
     var ring: PointF? = null
         private set
 
+    /**
+     * Where the active ring is *now*. The user can drag it (long press), and the view is only
+     * recomputed when something is measured, so its position is read from the plan's own points.
+     */
+    fun activeRingAt(state: SurveyScreenState): PointF? {
+        val shown = ring ?: return null
+        val id = ui?.view?.activeRing?.pointId ?: return shown
+        return state.plannedPoints.firstOrNull { it.pointId == id }?.let { PointF(it.x, it.y) } ?: shown
+    }
+
     /** Zone for the next node, in plan pixels, drawn in the result step. */
     var zone: List<PointF> = emptyList()
         private set

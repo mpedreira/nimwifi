@@ -7,6 +7,10 @@ nimWifi has two different files that leave the phone:
 | **Project copy** (`*.nimwifi-backup.zip`) | The whole local project, restorable | Restores the project with its IDs |
 | **Analysis ZIP** (ESX + `wiprober-performance.json` + report) | A deliverable for analysis | **Import ESX only**: the ESX becomes a new project; results are not restored |
 
+A project copy also carries what a project keeps beside the floors: the **dated measurements** of each floor
+(`measurements/`) and the **home-mode session** (`home/`). They are ordinary files of the project, listed
+in `nimwifi-backup.json` like the rest, so restoring a copy brings back every measurement.
+
 ## Making a copy
 
 Project hub → three-dot menu of a project → **Back up project**. The copy is built and verified

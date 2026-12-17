@@ -1,4 +1,6 @@
-# Home mode — design (draft, nothing implemented yet)
+# Home mode — design
+
+> How to use it: [home-mode-guide.md](home-mode-guide.md) (Spanish: [home-mode-guide.es.md](home-mode-guide.es.md)). This page is the design and where the work stands; the screens are written and tested on the JVM but **not yet run on a device**.
 
 A guided mode that helps place the nodes of a mesh Wi-Fi in a house: upload a floor plan, mark the
 scale and the main router, measure where the app asks, and get a recommendation for the **next** node.
@@ -161,18 +163,19 @@ Suggestions are `PlannedPoint`s (with a batch id so *Undo* removes a whole sugge
 
 0. **Editable thresholds** (all modes) — done.
 1. **Model and planner** — done.
-1c. **Mesh validation** (`MeshComparison`, `MeasurementReport`) — done; shown in the *Compare* dialog (per band: coverage before/after, better/same/worse, whether the average change is more than noise, worst points, which node serves). No map overlay of the change yet.
+1c. **Mesh validation** (`MeshComparison`, `MeasurementReport`) — done and **drawn on the plan**: a smooth change map (green better, red worse, faded away from measured points), each point with its change written on it (`+9`, `−7`, `·`, `✕`), the band as a chip, *Details* for the full text, a tap on a point for its dBm before and after.
 1d. **Dated measurements** — done: store (crash-safe), *Measurements…* in the menu (list, new with the points copied as pending, activate, rename, delete, evolution, compare), the switch archives → saves → commits.
 2. **Session state and step machine** — done.
-3. **Screens** — done, unrun: footer (one sentence, three controls), mode dialog with *Home*, first-time choice of mode with the optional *Ask before starting*, taps and the main button in Home, the active ring, the zone and the assumed area on the plan, the result dialog, *I placed it* → new measurement → the same spots again → comparison, optional house limits (outline and parts to leave out).
-4. **Export** — one zip with a folder per measurement when the floor has several (`<project>-YYYYMMDDHHMM/` with the ESX, `wiprober-performance.json` and the report); a floor without dated measurements exports as always. `wifianalisys` reads it (`--evolucion`).
-5. **What is still open:**
-   - Instrumented tests for the new screens (only the existing ones were adapted, and they compile but were not run).
-   - The comparison has no map overlay; the evolution is a text dialog, not a chart.
-   - The scale and the mesh settings are not asked on a screen of their own: the scale is a menu entry and the network is learned from the router's scan.
-   - Export with several floors puts the open floor's measurements in each folder and the other floors as they are.
+3. **Screens** — done, unrun: footer (one sentence, three controls), mode dialog with *Home*, first-time flow (**scale first**, skippable, with a warning when the reference is short and the size of the plan to check it; then the mode; then the optional confirmation), taps and the main button in Home, the active ring (it can be dragged), the zone and the assumed area on the plan, the result dialog, *I placed it* → new measurement → the same spots again → comparison on the plan, optional house limits.
+4. **Export** — one zip with a folder per moment of the project's history when any floor has several measurements (`<project>-YYYYMMDDHHMM/` with the ESX, `wiprober-performance.json` and the report); each floor shows the measurement that was in force at that moment; a project without dated measurements exports as always. `wifianalisys` reads it (`--evolucion`).
+5. **Multi-floor review** — floors are independent: each has its own scale, session, limits and measurements. Fixed on review: the suggested rings were being saved with the floor (they are derived data and are not saved now); home mode now lets go of the floor it leaves before the next one loads; the export follows each floor's own history. Home mode plans **one floor at a time**: on another floor, mark a node that is already on it.
+6. **What is still open:**
+   - Instrumented tests for the new screens (the existing ones were adapted; they compile but were not run).
+   - The evolution is a text dialog, not a chart.
+   - The mesh network is learned from the router's scan, not asked on a screen of its own.
+   - Readings the model finds far from what it expects are detected but **not shown**.
    - 6 GHz needs a phone that reports it; without data it is left out (said on screen).
-   - User documentation and Russian strings.
+   - Russian strings.
 
 ## Thresholds: global settings, editable, for every mode
 

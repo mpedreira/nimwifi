@@ -977,7 +977,7 @@ class SurveyActivity : AppCompatActivity() {
         currentSuggestion = suggestion
         // In home mode the highlighted spot is the active ring, and the zone for the next node is drawn.
         binding.pointsOverlay.setSuggestion(
-            if (homeOn) homeMode.ring else suggestion?.let { android.graphics.PointF(it.x, it.y) },
+            if (homeOn) homeMode.activeRingAt(state) else suggestion?.let { android.graphics.PointF(it.x, it.y) },
             moved = !homeOn && state.movedSuggestion != null
         )
         binding.pointsOverlay.setHomeZone(if (homeOn) homeMode.zone else emptyList(), homeMode.zoneCellPx, if (homeOn) homeMode.best else null)
