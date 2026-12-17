@@ -10,6 +10,8 @@ import kotlin.math.hypot
  * Plain Kotlin, no Android types, tested on the JVM.
  */
 
+/** Saved with the session: annotated so R8 keeps the names of its values and an old session still reads. */
+@JsonModel
 enum class HomeStep {
     /** Tap the main router, then scan there to learn its radios. */
     ROUTER,
