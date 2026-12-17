@@ -1,8 +1,6 @@
 package com.mpedreira.nimwifi
 
-import java.util.Random
 import kotlin.math.hypot
-import kotlin.math.log10
 import kotlin.math.max
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,73 +15,17 @@ import org.junit.Test
  * judged against the best position a brute-force search finds on the truth.
  */
 class HomePlannerTest {
-    private class Wall(val x1: Double, val y1: Double, val x2: Double, val y2: Double, val lossDb: Double)
-
-    /** Per band: level at 1 m, exponent and how much more a wall costs (6 GHz crosses walls worse). */
-    private class BandPhysics(val p0: Double, val exponent: Double, val wallFactor: Double)
-
-    private class House(
-        val widthM: Double,
-        val heightM: Double,
-        val walls: List<Wall>,
-        val noiseDb: Double,
-        seed: Long,
-        val outline: List<HomePoint>? = null
-    ) {
-        private val random = Random(seed)
-        val physics = mapOf(WifiBands.B5 to BandPhysics(-34.0, 2.7, 1.0), WifiBands.B6 to BandPhysics(-37.0, 3.0, 1.3))
-        val floor get() = HomeFloor(widthM, heightM, outline)
-
-        private fun crosses(a: Wall, x1: Double, y1: Double, x2: Double, y2: Double): Boolean {
-            fun side(ax: Double, ay: Double, bx: Double, by: Double, cx: Double, cy: Double) = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-            val d1 = side(a.x1, a.y1, a.x2, a.y2, x1, y1)
-            val d2 = side(a.x1, a.y1, a.x2, a.y2, x2, y2)
-            val d3 = side(x1, y1, x2, y2, a.x1, a.y1)
-            val d4 = side(x1, y1, x2, y2, a.x2, a.y2)
-            return d1 * d2 < 0 && d3 * d4 < 0
-        }
-
-        /** The true signal of a node (level [p0Shift] dB from the standard one) at a position, without noise. */
-        fun truth(band: String, nx: Double, ny: Double, x: Double, y: Double): Double {
-            val phy = physics.getValue(band)
-            val wallLoss = walls.filter { crosses(it, nx, ny, x, y) }.sumOf { it.lossDb * phy.wallFactor }
-            return phy.p0 - 10.0 * phy.exponent * log10(max(hypot(nx - x, ny - y), 1.0)) - wallLoss
-        }
-
-        fun node(id: String, x: Double, y: Double) = HomeNode(id, x, y, physics.keys.map { "$id-$it" }.toSet())
-
-        /** A scan at a position: every node's radios per band, with noise; what is below −90 is not heard. */
-        fun scan(nodes: List<HomeNode>, x: Double, y: Double, bands: Set<String> = physics.keys): HomeReading =
-            HomeReading(x, y, nodes.flatMap { n ->
-                bands.mapNotNull { b ->
-                    val rssi = truth(b, n.x, n.y, x, y) + random.nextGaussian() * noiseDb
-                    if (rssi < -90) null else HomeSignal("${n.id}-$b", b, Math.round(rssi).toInt())
-                }
-            })
-
-        fun cells(step: Double = 1.0): List<HomePoint> {
-            val out = mutableListOf<HomePoint>()
-            var y = step / 2
-            while (y < heightM) {
-                var x = step / 2
-                while (x < widthM) { if (floor.contains(x, y)) out += HomePoint(x, y); x += step }
-                y += step
-            }
-            return out
-        }
-    }
-
     /** Two rooms and a corridor: 14 × 9 m, walls of 6–9 dB (before the 6 GHz factor). */
-    private fun flat(seed: Long, noise: Double = 2.5, walls: Boolean = true) = House(
+    private fun flat(seed: Long, noise: Double = 2.5, walls: Boolean = true) = SimHouse(
         14.0, 9.0,
-        if (walls) listOf(Wall(5.0, 0.0, 5.0, 6.0, 8.0), Wall(5.0, 6.0, 14.0, 6.0, 6.0), Wall(9.5, 0.0, 9.5, 6.0, 9.0)) else emptyList(),
+        if (walls) listOf(SimWall(5.0, 0.0, 5.0, 6.0, 8.0), SimWall(5.0, 6.0, 14.0, 6.0, 6.0), SimWall(9.5, 0.0, 9.5, 6.0, 9.0)) else emptyList(),
         noise, seed
     )
 
     private val params = HomeParams()
 
     /** Follows the planner like a user would: measure what it asks for until it can advise (or give up). */
-    private fun walkUntilAdvice(house: House, nodes: List<HomeNode>, first: List<HomeReading>, rounds: Int = 4, p: HomeParams = params, floorOverride: HomeFloor? = null): Pair<HomeInput, HomeAdvice> {
+    private fun walkUntilAdvice(house: SimHouse, nodes: List<HomeNode>, first: List<HomeReading>, rounds: Int = 4, p: HomeParams = params, floorOverride: HomeFloor? = null): Pair<HomeInput, HomeAdvice> {
         val floor = floorOverride ?: house.floor
         var readings = first
         var input = HomeInput(floor, nodes, readings, p)
@@ -99,7 +41,7 @@ class HomePlannerTest {
         return input to advice
     }
 
-    private fun firstReadings(house: House, nodes: List<HomeNode>) =
+    private fun firstReadings(house: SimHouse, nodes: List<HomeNode>) =
         listOf(HomePoint(1.5, 3.0), HomePoint(3.0, 1.0)).map { house.scan(nodes, it.x, it.y) }
 
     // --- Gates and suggestions ------------------------------------------------------------------
@@ -152,7 +94,7 @@ class HomePlannerTest {
     fun suggestionsRespectAnLShapedOutline() {
         // The top-right 7 × 4.5 m corner is not house.
         val l = listOf(HomePoint(0.0, 0.0), HomePoint(14.0, 0.0), HomePoint(14.0, 4.5), HomePoint(7.0, 4.5), HomePoint(7.0, 9.0), HomePoint(0.0, 9.0))
-        val house = House(14.0, 9.0, emptyList(), 2.5, 4, outline = l)
+        val house = SimHouse(14.0, 9.0, emptyList(), 2.5, 4, outline = l)
         val router = house.node("r", 1.5, 1.5)
         val spots = HomePlanner.suggestReadings(HomeInput(house.floor, listOf(router), firstReadings(house, listOf(router))), count = 12)
         assertTrue(spots.isNotEmpty() && spots.all { house.floor.contains(it.x, it.y) })
@@ -211,7 +153,7 @@ class HomePlannerTest {
     fun aHoleInsideTheOutlineIsNeverMeasuredCountedOrRecommended() {
         // A 4 × 4 m light well in the middle of the flat.
         val well = listOf(HomePoint(5.0, 2.5), HomePoint(9.0, 2.5), HomePoint(9.0, 6.5), HomePoint(5.0, 6.5))
-        val house = House(14.0, 9.0, emptyList(), 2.5, 14)
+        val house = SimHouse(14.0, 9.0, emptyList(), 2.5, 14)
         val floor = HomeFloor(14.0, 9.0, holes = listOf(well))
         assertFalse(floor.contains(7.0, 4.5))
         assertTrue(floor.contains(2.0, 4.5))
@@ -324,7 +266,7 @@ class HomePlannerTest {
 
     @Test
     fun aHouseAlreadyCoveredNeedsNoExtraNode() {
-        val house = House(6.0, 5.0, emptyList(), 1.5, 11)
+        val house = SimHouse(6.0, 5.0, emptyList(), 1.5, 11)
         val router = house.node("r", 3.0, 2.5)
         val (_, advice) = walkUntilAdvice(house, listOf(router), listOf(HomePoint(1.0, 1.0), HomePoint(5.0, 4.0)).map { house.scan(listOf(router), it.x, it.y) })
         advice as HomeRecommendation
@@ -425,7 +367,7 @@ class HomePlannerTest {
 
     @Test
     fun theGatesAskOnlyForWhatASmallFlatAllows() {
-        val small = House(6.0, 5.0, emptyList(), 1.5, 13)
+        val small = SimHouse(6.0, 5.0, emptyList(), 1.5, 13)
         val router = small.node("r", 3.0, 2.5)
         val readings = listOf(HomePoint(1.0, 1.0), HomePoint(5.0, 4.0)).map { small.scan(listOf(router), it.x, it.y) }
         val needs = HomePlanner.status(HomeInput(small.floor, listOf(router), readings)).first().needs
