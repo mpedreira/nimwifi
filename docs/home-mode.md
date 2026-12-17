@@ -33,21 +33,32 @@ For a second node, run it again with two nodes in place.
 
 ## The flow
 
-Entry: a setting (*Home mode*, off by default) adds *Home* to the project hub; the survey screen then uses the step bar below instead of the dock.
+The screen of a project goes through the same short sequence in every mode, and **what is chosen on the early screens applies to every point afterwards**:
 
 1. **Plan** — import an image or an ESX (existing flow).
-2. **Scale** — mark a known distance (existing calibration). Blocks everything after it if missing.
-3. **Outline** — tap the corners of the house on the plan (a polygon, at least 3 points). Without it the planner would count the empty parts of the image as house and every percentage would be diluted; with it, suggestions and the recommendation stay inside. (Added after building the planner; the first draft of this flow did not have it.)
-4. **Router** — tap the main router on the plan. Pick the network (SSID) from the SSIDs heard at that spot; the AP's BSSIDs, per band, are the strongest ones heard there, in a short list the user can correct.
-5. **Start** — one confirmation: *"The app will ask for N readings. Walk to each ring and tap Measure."* This is the only confirmation of the run.
-6. **Measure** — the app shows *one* active ring at a time (the next suggested spot). The user can drag it, or tap *Can't measure here* and the plan is recomputed. *Measure here* scans at the ring.
-7. **Result** — the recommended zone for the next node, the predicted coverage before/after, a confidence label, and what to do next (*place it, then measure two or three spots near it to verify*).
+2. **Scale** — mark a known distance (existing calibration). **It can be skipped.** Without it the app uses the assumed scale it already uses for exports, and says so: the physics of the model (how fast the signal falls with distance) does not depend on the scale, but the geometry does (how far apart readings are asked for, the guessed area, the zone drawn in metres). In home mode a banner reads *Distances are approximate: no scale*, and the confidence label is lowered.
+3. **Mode and measurement settings — one screen**, chosen once per project and changeable from the footer. The modes are a flat list, each with its own bottom part:
+   - **Home** — guided, point by point (the planner above). Static points only, no choice: the planner and the before/after comparison need exact positions (a continuous walk interpolates them by time) and the same physical point each time.
+   - **Analysis · points** — free stop-and-go, as today.
+   - **Analysis · continuous route** — free route, as today.
+   Below the modes, the settings every later point uses: network (SSID) and band, signal thresholds. They are set here, once, not on each measurement.
+4. **Start** — one confirmation (*"The app will ask for N readings…"* in Home; a short *Ready to measure* in Analysis). It can be turned off in the settings (*Ask before starting*), and the dialog itself carries *Don't ask again*.
+5. **Work** — the measuring UI of the chosen mode (the part that is most UI). In Home: router, measure, result.
 
-A run with two nodes in place starts at step 4 (mark both nodes) and runs the same way.
+The mode lives in the **footer of the survey screen** as a selector under the map, not as a row of action buttons: switching mode there changes only the actions above it, never the data (points, scans and measurements are the same in every mode). *Validate my mesh* is not a mode: it needs two measurements, so it is a step inside Home (*I placed it: check*) and the evolution view. While home mode is unfinished it stays behind a setting that is off by default; the setting goes away when it ships.
 
-## Second mode: validate my mesh (before / after)
+Home mode, step 5 in detail:
 
-Once a node is placed, this mode answers *did it help, and where did it get worse?* It uses measurements the app already knows how to take, and needs no planner:
+a. **Outline — optional, not a step.** Drawing the limits of the house is a chore, so nothing asks for it. Without it the planner takes the house to be what has been measured (see *The house without an outline*). It is offered from the floor menu (*House limits…*), and a hint on the result screen shows the area it assumed, so the user draws the outline only if that guess is wrong. When drawn, it also lets them mark parts to leave out (a light well, a staircase).
+b. **Router** — tap the main router on the plan. The network is the one chosen in step 3; the AP's BSSIDs, per band, are the strongest ones heard at that spot, in a short list the user can correct.
+c. **Measure** — the app shows *one* active ring at a time (the next suggested spot). The user can drag it, or tap *Can't measure here* and the plan is recomputed. *Measure here* scans at the ring.
+d. **Result** — the recommended zone for the next node, the predicted coverage before/after, a confidence label, and what to do next (*place it, then measure two or three spots near it to verify*).
+
+A run with two nodes in place starts by marking both nodes and runs the same way.
+
+## Validate my mesh (before / after)
+
+Once a node is placed, this step answers *did it help, and where did it get worse?* It uses measurements the app already knows how to take, and needs no planner:
 
 - **How the "before" exists.** Measuring again at a point keeps its `pointId` and leaves the earlier scan untouched (see `docs/point-templates.md`), so the app already holds, per point, the readings from before and after. What delimits "before" and "after" is a **measurement** (see *Dated measurements*): any two of them can be compared, by default the latest against the one before. Points measured in only one of them are listed as *not comparable*.
 - **Per point, per band (5 and 6 GHz):** change in the strongest signal; a **dead band of ±5 dB** counts as *same*, and whether it crossed the coverage threshold (*now covered* / *no longer covered*; a crossing inside the dead band is noise and is not reported). Why 5 and not 3: two scans of one unchanged spot differ by several dB on their own (about 3.5 dB standard deviation with a 2.5 dB scan noise), so a ±3 dB band flags roughly four unchanged points in ten. Individual points are noisy; the **mean change over the points is not** (its standard error shrinks with their number), so the summary also says whether the average change is distinguishable from noise.
@@ -59,6 +70,18 @@ Once a node is placed, this mode answers *did it help, and where did it get wors
 **Why it can get worse.** A new node changes which AP the phone prefers and can steal a point from a stronger node that was further away; and the user holds the phone differently. The summary lists these as *worse*, never hides them, and warns that the comparison is only fair with the same phone, the same SSID and bands, and similar time of day.
 
 **Where it fits.** It is independent of the planner and the screens of home mode: the comparison is plain Kotlin over two lists of scan points (`MeshComparison`), testable on the JVM with the same simulated houses (place a node in the simulation, re-measure, and check the verdict). It can be built and shipped before the rest of home mode, behind the same setting.
+
+## The house without an outline
+
+Limits are an **attribute of the floor (the plan), not of a measurement**: walls do not change between dates, so the outline and the excluded parts are stored once with the plan and every measurement uses them. Drawing them once is enough, and the first measurement does not need them.
+
+When there is no outline the planner decides by itself:
+- **The house is what has been measured**: cells near a reading or a node count for coverage percentages and for where a node may go; the empty parts of the image are never counted as uncovered house. "Near" follows how far apart the readings are: 0.8 × their median nearest-neighbour distance, between 1.5 and 3.5 m (a walk is dense, spot readings are metres apart).
+- **Readings are asked for near what is already measured** (within 10 m), so the walk grows outward from the router and does not send the user into the neighbour's flat. A reading outside can always be dropped (*can't measure here*).
+- With an outline drawn, none of this applies: the outline says where the house is.
+- **How good the guess is, on a real flat** (11 × 34 m, the plan's outline taken as the truth, overlap measured as intersection over union): 0.76 with the dense walk at 1.5 m, 0.69 / 0.60 / 0.64 with readings thinned to 2 / 3 / 4 m apart. With only 8 spot readings it falls to about 0.4–0.5: with so few the area is a rough hint. The first version of this rule used 3.5 m everywhere and scored 0.53 (it counted almost twice the real area, mostly the strip outside the walls); the real data showed it, the simulated houses did not.
+- **What the guess cannot do:** it cannot tell a room nobody walked into from a room that is not house, nor find a light well or a staircase that the walk crosses. A drawn outline with holes fixes both, once, for every measurement.
+- The sizes the gates ask for are still taken from the whole image, never smaller, so a small flat in a big image is asked for more readings than it may fit; drawing the outline caps them.
 
 ## Dated measurements: the evolution of a plan over time
 
@@ -73,6 +96,8 @@ A house changes (a node moved, a node added, a wall repainted with something met
 - **Cost:** every measurement keeps its scans, so a project grows with each one; for a house this is small, and the project-size limits already in the app apply.
 
 ## Screens
+
+**Style:** the app's current one, minimalist: monochrome, hairlines (`nw_hairline`), square corners, uppercase tracked buttons, pure black in dark mode. Colour only for what it means (better / worse / same, covered), always with an icon or text too. Strings in Spanish and English like the rest of the app. Nothing is taken from any brand.
 
 **Step bar replaces the dock in home mode.** `stopAndGoModeButton`, `continuousModeButton`, `measurePerformanceButton`, `addNoteButton` are hidden. What remains: *Back*, one primary button whose label and enabled state follow the step, and *Undo*. The status line above says what the primary button does now.
 

@@ -93,7 +93,20 @@ data class HomeParams(
     val mediumRmseDb: Double = 8.0,
     val outlierSigmas: Double = 2.5,
     /** The new node is wired: no backhaul constraint, only coverage decides. */
-    val newNodeWired: Boolean = false
+    val newNodeWired: Boolean = false,
+    /**
+     * Without an outline, the house is taken to be what has been measured: cells near a reading or
+     * a node. Percentages and recommendations count only that area. A fixed radius here overrides
+     * the adaptive one, which follows how far apart the readings are (a walk is dense, spot
+     * readings are metres apart): [areaSpacingFactor] times their median nearest-neighbour
+     * distance, kept between [areaMinM] and [areaMaxM].
+     */
+    val areaRadiusM: Double? = null,
+    val areaSpacingFactor: Double = 0.8,
+    val areaMinM: Double = 1.5,
+    val areaMaxM: Double = 3.5,
+    /** Without an outline, readings are suggested only this near to what is already measured, so the walk grows outward. */
+    val maxStepM: Double = 10.0
 )
 
 data class HomeInput(
@@ -180,7 +193,7 @@ object HomePlanner {
         val unready = statuses.isEmpty() || statuses.any { !it.ready }
         val wanted = count ?: max(p.targetReadings - input.readings.size, if (unready) 3 else 0)
         if (wanted <= 0 || input.nodes.isEmpty()) return emptyList()
-        val cells = grid(input.floor, p, margin = p.edgeMarginM)
+        val cells = suggestionCells(input)
         val occupied = input.readings.map { HomePoint(it.x, it.y) }.toMutableList()
         val coveredDistance = input.readings.mapTo(mutableSetOf()) { distanceBand(nearest(input.nodes, it.x, it.y).second) }
         val coveredSector = input.readings.mapTo(mutableSetOf()) { sector(input.nodes, it.x, it.y) }
@@ -230,7 +243,8 @@ object HomePlanner {
             .filterValues { it != null }.mapValues { it.value!! }
         if (models.isEmpty()) return NeedMoreReadings(statuses, suggestReadings(input))
 
-        val cells = grid(input.floor, p, margin = 0.0)
+        val cells = coverageCells(input)
+        if (cells.isEmpty()) return NeedMoreReadings(statuses, suggestReadings(input))
         val before = models.mapValues { (_, m) -> cells.map { m.predictExisting(it.x, it.y) } }
         val below = before.mapValues { (_, v) -> v.map { it < p.coverageMinDbm } }
         val belowCount = below.mapValues { (_, v) -> v.count { it } }
@@ -410,6 +424,36 @@ object HomePlanner {
         val node = nearest(nodes, x, y).first
         val angle = atan2(y - node.y, x - node.x) + PI
         return min(SECTORS - 1, floor(angle / (2 * PI) * SECTORS).toInt())
+    }
+
+    /**
+     * The house, for coverage and for where a node may go. With an outline, the outline. Without
+     * one (the usual case: drawing it is optional), what has been measured: near a reading or a node.
+     */
+    private fun coverageCells(input: HomeInput): List<HomePoint> {
+        val all = grid(input.floor, input.params, margin = 0.0)
+        if (input.floor.outline != null) return all
+        val anchors = input.readings.map { HomePoint(it.x, it.y) } + input.nodes.map { HomePoint(it.x, it.y) }
+        val radius = areaRadius(input.params, anchors)
+        return all.filter { c -> anchors.any { hypot(it.x - c.x, it.y - c.y) <= radius } }
+    }
+
+    /** Radius of the guessed house around each reading: wide enough to join readings that are spots metres apart. */
+    internal fun areaRadius(p: HomeParams, anchors: List<HomePoint>): Double {
+        p.areaRadiusM?.let { return it }
+        if (anchors.size < 2) return p.areaMaxM
+        val nearest = anchors.map { a -> anchors.filter { it !== a }.minOf { hypot(it.x - a.x, it.y - a.y) } }.sorted()
+        val median = (nearest[(nearest.size - 1) / 2] + nearest[nearest.size / 2]) / 2.0
+        return (p.areaSpacingFactor * median).coerceIn(p.areaMinM, p.areaMaxM)
+    }
+
+    /** Where a reading may be asked for: the whole outline, or without one, close to what is already measured. */
+    private fun suggestionCells(input: HomeInput): List<HomePoint> {
+        val all = grid(input.floor, input.params, margin = input.params.edgeMarginM)
+        if (input.floor.outline != null) return all
+        val anchors = input.readings.map { HomePoint(it.x, it.y) } + input.nodes.map { HomePoint(it.x, it.y) }
+        if (anchors.isEmpty()) return all
+        return all.filter { c -> anchors.any { hypot(it.x - c.x, it.y - c.y) <= input.params.maxStepM } }
     }
 
     private fun grid(floor: HomeFloor, p: HomeParams, margin: Double): List<HomePoint> {

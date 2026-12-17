@@ -83,16 +83,17 @@ class HomePlannerTest {
     private val params = HomeParams()
 
     /** Follows the planner like a user would: measure what it asks for until it can advise (or give up). */
-    private fun walkUntilAdvice(house: House, nodes: List<HomeNode>, first: List<HomeReading>, rounds: Int = 4, p: HomeParams = params): Pair<HomeInput, HomeAdvice> {
+    private fun walkUntilAdvice(house: House, nodes: List<HomeNode>, first: List<HomeReading>, rounds: Int = 4, p: HomeParams = params, floorOverride: HomeFloor? = null): Pair<HomeInput, HomeAdvice> {
+        val floor = floorOverride ?: house.floor
         var readings = first
-        var input = HomeInput(house.floor, nodes, readings, p)
+        var input = HomeInput(floor, nodes, readings, p)
         var advice = HomePlanner.advise(input)
         var round = 0
         while (advice is NeedMoreReadings && round++ < rounds) {
             val spots = HomePlanner.suggestReadings(input)
             if (spots.isEmpty()) break
             readings = readings + spots.map { house.scan(nodes, it.x, it.y) }
-            input = HomeInput(house.floor, nodes, readings, p)
+            input = HomeInput(floor, nodes, readings, p)
             advice = HomePlanner.advise(input)
         }
         return input to advice
@@ -156,6 +157,54 @@ class HomePlannerTest {
         val spots = HomePlanner.suggestReadings(HomeInput(house.floor, listOf(router), firstReadings(house, listOf(router))), count = 12)
         assertTrue(spots.isNotEmpty() && spots.all { house.floor.contains(it.x, it.y) })
         assertFalse(house.floor.contains(11.0, 7.0))
+    }
+
+    @Test
+    fun withoutAnOutlineTheHouseIsWhatHasBeenMeasuredNotTheWholeImage() {
+        // A 14 × 9 m flat in the corner of a 40 × 30 m plan image: three quarters of the image is not house.
+        val house = flat(15)
+        val bigFloor = HomeFloor(40.0, 30.0)
+        val router = house.node("r", 1.5, 1.5)
+        val first = firstReadings(house, listOf(router))
+        val guessed = walkUntilAdvice(house, listOf(router), first, floorOverride = bigFloor)
+        val drawn = walkUntilAdvice(house, listOf(router), first, floorOverride = HomeFloor(40.0, 30.0, listOf(HomePoint(0.0, 0.0), HomePoint(14.0, 0.0), HomePoint(14.0, 9.0), HomePoint(0.0, 9.0))))
+        val g = guessed.second as HomeRecommendation
+        val d = drawn.second as HomeRecommendation
+        // The guess is close to what the drawn outline says (it never counts the empty image as uncovered house).
+        for (band in g.bands.map { it.band }.intersect(d.bands.map { it.band }.toSet())) {
+            val gb = g.bands.single { it.band == band }
+            val db = d.bands.single { it.band == band }
+            assertTrue("$band: guessed ${gb.coveredBeforePct} drawn ${db.coveredBeforePct}", kotlin.math.abs(gb.coveredBeforePct - db.coveredBeforePct) <= 25.0)
+            println("home planner: $band covered before: guessed area %.0f%%, drawn outline %.0f%%".format(gb.coveredBeforePct, db.coveredBeforePct))
+            // Counting the empty image as house would cut the figure by about three quarters (the image is 8 times the house).
+            assertTrue("$band: guessed ${gb.coveredBeforePct} against drawn ${db.coveredBeforePct}", gb.coveredBeforePct >= db.coveredBeforePct - 15.0)
+        }
+        // And the recommendation stays near what was measured, not in the empty image.
+        g.best?.let { assertTrue("best $it", it.x <= 18.0 && it.y <= 13.0) }
+    }
+
+    @Test
+    fun theGuessedAreaWidensWithTheSpacingOfTheReadings() {
+        fun line(step: Double) = (0 until 8).map { HomePoint(it * step, 0.0) }
+        assertEquals(1.5, HomePlanner.areaRadius(HomeParams(), line(0.3)), 1e-9) // a walk: never below the minimum
+        assertEquals(0.8 * 3.0, HomePlanner.areaRadius(HomeParams(), line(3.0)), 1e-9)
+        assertEquals(3.5, HomePlanner.areaRadius(HomeParams(), line(9.0)), 1e-9) // never above the maximum
+        assertEquals(3.5, HomePlanner.areaRadius(HomeParams(), listOf(HomePoint(0.0, 0.0))), 1e-9) // nothing to judge by
+        assertEquals(2.0, HomePlanner.areaRadius(HomeParams(areaRadiusM = 2.0), line(3.0)), 1e-9) // fixed overrides
+    }
+
+    @Test
+    fun withoutAnOutlineReadingsGrowOutwardFromWhatIsMeasured() {
+        val house = flat(16)
+        val router = house.node("r", 1.5, 1.5)
+        val input = HomeInput(HomeFloor(60.0, 40.0), listOf(router), firstReadings(house, listOf(router)))
+        val anchors = input.readings.map { HomePoint(it.x, it.y) } + HomePoint(router.x, router.y)
+        val spots = HomePlanner.suggestReadings(input, count = 6)
+        assertTrue(spots.isNotEmpty())
+        assertTrue(spots.all { s -> anchors.any { hypot(it.x - s.x, it.y - s.y) <= input.params.maxStepM } })
+        // An outline the user drew lifts that limit: it is the user's own statement of where the house is.
+        val drawn = input.copy(floor = HomeFloor(60.0, 40.0, listOf(HomePoint(0.0, 0.0), HomePoint(60.0, 0.0), HomePoint(60.0, 40.0), HomePoint(0.0, 40.0))))
+        assertTrue(HomePlanner.suggestReadings(drawn, count = 30).any { s -> anchors.none { hypot(it.x - s.x, it.y - s.y) <= input.params.maxStepM } })
     }
 
     @Test
