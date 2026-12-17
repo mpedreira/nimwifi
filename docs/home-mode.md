@@ -37,12 +37,13 @@ Entry: a setting (*Home mode*, off by default) adds *Home* to the project hub; t
 
 1. **Plan** — import an image or an ESX (existing flow).
 2. **Scale** — mark a known distance (existing calibration). Blocks everything after it if missing.
-3. **Router** — tap the main router on the plan. Pick the network (SSID) from the SSIDs heard at that spot; the AP's BSSIDs, per band, are the strongest ones heard there, in a short list the user can correct.
-4. **Start** — one confirmation: *"The app will ask for N readings. Walk to each ring and tap Measure."* This is the only confirmation of the run.
-5. **Measure** — the app shows *one* active ring at a time (the next suggested spot). The user can drag it, or tap *Can't measure here* and the plan is recomputed. *Measure here* scans at the ring.
-6. **Result** — the recommended zone for the next node, the predicted coverage before/after, a confidence label, and what to do next (*place it, then measure two or three spots near it to verify*).
+3. **Outline** — tap the corners of the house on the plan (a polygon, at least 3 points). Without it the planner would count the empty parts of the image as house and every percentage would be diluted; with it, suggestions and the recommendation stay inside. (Added after building the planner; the first draft of this flow did not have it.)
+4. **Router** — tap the main router on the plan. Pick the network (SSID) from the SSIDs heard at that spot; the AP's BSSIDs, per band, are the strongest ones heard there, in a short list the user can correct.
+5. **Start** — one confirmation: *"The app will ask for N readings. Walk to each ring and tap Measure."* This is the only confirmation of the run.
+6. **Measure** — the app shows *one* active ring at a time (the next suggested spot). The user can drag it, or tap *Can't measure here* and the plan is recomputed. *Measure here* scans at the ring.
+7. **Result** — the recommended zone for the next node, the predicted coverage before/after, a confidence label, and what to do next (*place it, then measure two or three spots near it to verify*).
 
-A run with two nodes in place starts at step 3 (mark both nodes) and runs the same way.
+A run with two nodes in place starts at step 4 (mark both nodes) and runs the same way.
 
 ## Screens
 
@@ -77,7 +78,7 @@ Suggestions are `PlannedPoint`s (with a batch id so *Undo* removes a whole sugge
 
 **Where to place the next node.** Candidates on the grid inside the plan. A candidate is valid only if its **backhaul** is good: the model's predicted signal from the nearest existing node at that position ≥ the band's backhaul minimum (a mesh node placed on a weak link makes everything worse). The backhaul is checked on the band the user says it uses (default: the band the node's client radio shares), which is an approximation when the mesh has a dedicated backhaul radio. With a **wired backhaul** the constraint is dropped and only coverage decides; the model and the readings are the same, so it changes where the zone lands, not how it is computed. Among valid candidates, maximise the area that moves from below the band's coverage threshold to at or above it, **summed over the planned bands** (each band's gain is normalised by the area it can still gain, so 6 GHz, which is usually the binding band, is not drowned by 5 GHz). The recommendation is the **set of candidates within 90 % of the best score**, drawn as a zone, with the best one marked.
 
-**Quality gates.** The result is withheld, and the app asks for specific readings, until, **for each planned band**: ≥ 8 readings with that band, ≥ 3 distance bands, ≥ 4 sectors. A band that does not pass is shown as *not enough data* and is left out of the objective. Confidence is shown from the model's leave-one-out RMSE: ≤ 5 dB *good*, 5–8 dB *medium*, > 8 dB *low — measure these spots*. A reading more than 2.5 σ from the fit is flagged as a probable outlier, never deleted.
+**Quality gates.** The minimums are capped by what the house allows (a 6 × 5 m flat has nothing 6 m from the router, so 3 distance bands are impossible there; a closet fits fewer readings two metres apart), never below 3 readings. The result is withheld, and the app asks for specific readings, until, **for each planned band**: ≥ 8 readings with that band, ≥ 3 distance bands, ≥ 4 sectors. A band that does not pass is shown as *not enough data* and is left out of the objective. Confidence is shown from the model's leave-one-out RMSE: ≤ 5 dB *good*, 5–8 dB *medium*, > 8 dB *low — measure these spots*. A reading more than 2.5 σ from the fit is flagged as a probable outlier, never deleted.
 
 ## What the result screen says
 
@@ -107,7 +108,7 @@ Suggestions are `PlannedPoint`s (with a batch id so *Undo* removes a whole sugge
 Each step is shippable behind the setting, off by default.
 
 0. **Editable thresholds** (all modes) — **done**: custom profile with two global numbers in the settings, wired to the map, guide, report and export, with tests. Per-band values and the backhaul minimum come later (see *Thresholds*).
-1. **Model and planner, JVM only**: signal fit, residual interpolation, reading-position selection, placement, gates, and the simulated-house tests. No UI.
+1. **Model and planner, JVM only** — **done** (`HomePlanner.kt`, `HomePlannerTest.kt`, branch `modo-casa-planificador`): signal fit, residual interpolation, reading-position selection, placement, gates, and the simulated-house tests; no UI. See *What the simulated houses show*.
 2. **Session state and step machine**: `HomeSession`, the step transitions and their guards, as pure state with tests. Still no UI.
 3. **Screens**: step bar replacing the dock, router and node marking, active-ring flow, result overlay (zone and before/after).
 4. **Verification and second run**: marking placed nodes, identifying a node's BSSIDs at its position, recalculation with two nodes.
@@ -144,3 +145,14 @@ Starting values to validate with real houses:
 
 1. **6 GHz on the phone.** Needs a phone whose Wi-Fi scanning reports 6 GHz. Home mode should say clearly, before *Start*, if no 6 GHz network is being heard, and plan 5 GHz alone.
 2. **Dedicated backhaul radios.** On a tri-band mesh the backhaul may use a band the clients never see. v1 checks the backhaul on the band the user picks, with the readings of the clients' radios; confirm with a real tri-band system that this is a good enough proxy.
+
+## What the simulated houses show (step 1)
+
+`HomePlannerTest` builds 14 × 9 m flats with walls of 6–9 dB (x1.3 at 6 GHz), noisy readings (σ = 2.5 dB), follows the planner's own requests and judges its recommendation on the **true** signals:
+
+- Gain of the recommended position vs the best a brute-force search finds on the truth (valid links only): **0.96–1.00 on 7 of 8 houses, 1.13 on one** (above 1 because the planner may pick a spot whose true link is a little under the minimum; the test also checks the predicted link is never below it).
+- Mean leave-one-out error: **4.6 dB with one node, 4.1 dB with two**, as the design expected.
+- A wired node is never put closer than a wireless one; a covered house gets *no extra node needed*; a band nobody hears is left out and named.
+- These are simulated houses with the same physics the model assumes (log-distance plus walls). They show the planner is coherent and that the gates and the flow work; **they say nothing yet about how well it does in a real house**, where the first real run will tell.
+
+Built beyond the first draft: `HomeInput.blocked` (spots the user dropped are never suggested again), `HomeFloor.outline`, `HomeRecommendation.linkDbm` (the predicted link to show on the result), `GateNeeds` (gates capped by the house).
