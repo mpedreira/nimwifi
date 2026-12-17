@@ -115,6 +115,63 @@ class EsxExportService(
         }
     }
 
+    /**
+     * One zip with every dated measurement of the open floor: a folder each (see [MeasurementExport]),
+     * each exactly what [export] writes for a single measurement. The single-measurement export above
+     * is deliberately left as it was; this one stages each measurement the same way and writes the
+     * folders into one archive, verified whole before anything reaches the destination.
+     */
+    fun exportMeasurements(
+        destinationUri: Uri,
+        entries: List<MeasurementExport.Entry>,
+        reportSsid: String = "",
+        reportProfile: SignalThresholds = SignalProfile.DEFAULT.thresholds
+    ) {
+        require(entries.isNotEmpty()) { "Nothing to export" }
+        StagedExport.removeStale(appContext.cacheDir)
+        val workDirectory = File(appContext.cacheDir, "${StagedExport.STAGING_PREFIX}${System.nanoTime()}")
+        val bundleArchive = File(appContext.cacheDir, "${workDirectory.name}.zip")
+        require(workDirectory.mkdirs()) { "Cannot create the export workspace" }
+        try {
+            val now = System.currentTimeMillis()
+            val imported = runCatching { WiproberConfigStore(appContext).load() }.getOrNull()
+            val apNames = imported?.apDirectory ?: ApDirectory.EMPTY
+            val bundles = entries.map { entry ->
+                val snapshot = entry.snapshot
+                val partDirectory = File(workDirectory, entry.folder).also { require(it.mkdirs()) { "Cannot create the export workspace" } }
+                val esxName = "${entry.folder}.esx"
+                val completeArchive = File(partDirectory, "project.esx")
+                val sourceArchive = snapshot.sourceArchive
+                val report: EkahauReport? = when {
+                    sourceArchive != null && !hasSourceOverlayChanges(snapshot) -> {
+                        validateSourceInventory(sourceArchive, snapshot.sourceCompatibility)
+                        sourceArchive.inputStream().use { input ->
+                            BoundedIo.copyToFile(input, completeArchive, DEFAULT_ESX_LIMITS.maxSourceBytes, "The ESX project is too large")
+                        }
+                        null
+                    }
+                    sourceArchive != null -> writeOverlayExport(sourceArchive, snapshot, partDirectory, completeArchive)
+                    else -> writeCompleteExport(snapshot, partDirectory, completeArchive)
+                }
+                require(completeArchive.isFile && completeArchive.length() in 1..DEFAULT_ESX_LIMITS.maxSourceBytes) { "The ESX archive could not be created" }
+                val reportModel = SurveyReport.build(snapshot, now, reportSsid, weakDbm = reportProfile.primaryDbm, profile = reportProfile.id, secondaryDbm = reportProfile.secondaryDbm,
+                    planImages = planImages(snapshot), requirements = imported?.requirements, apNames = apNames, ouiRegistry = ouiRegistry())
+                val performance = PerformanceExport.build(report, esxName, now, snapshot, reportModel, apNames)
+                val reportFile = File(partDirectory, SurveyReport.FILE_NAME)
+                reportFile.outputStream().buffered().writer(Charsets.UTF_8).use { SurveyReport.writeTo(reportModel, it) }
+                PerformanceExport.FolderBundle(entry.folder, esxName, completeArchive, PerformanceExport.toBytes(performance), reportFile)
+            }
+            bundleArchive.outputStream().buffered().use { PerformanceExport.writeFolders(it, bundles) }
+            bundles.forEach { b ->
+                StagedExport.verifyZip(bundleArchive, PerformanceExport.entryNames(b), nestedEsx = "${b.folder}/${b.esxFileName}")
+            }
+            StagedExport.deliver(bundleArchive) { contentResolver.openOutputStream(destinationUri, "wt") }
+        } finally {
+            workDirectory.deleteRecursively()
+            bundleArchive.delete()
+        }
+    }
+
     /** The bundled IEEE OUI registry (inferred vendors), read once; empty if it cannot be read. */
     private fun ouiRegistry(): OuiRegistry = registry ?: runCatching {
         appContext.resources.openRawResource(R.raw.oui_registry).use(OuiRegistry::read)

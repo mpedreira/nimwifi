@@ -76,6 +76,10 @@ class MeasurementStore(
         return reconcile(floorId, live)
     }
 
+    /** The index of a floor if it ever had dated measurements; null for a floor that never used them (nothing is created). */
+    fun indexIfAny(floorId: String, live: MeasurementData): MeasurementIndex? =
+        if (indexFile(floorId).isFile) reconcile(floorId, live) else null
+
     /**
      * Called when a floor is opened. If a switch was left pending (the process died after archiving
      * and before committing), decide by the live data which side survived and settle the index.

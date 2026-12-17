@@ -285,6 +285,34 @@ object PerformanceExport {
     fun writeBundle(output: OutputStream, esxFileName: String, esxArchive: File, performanceJson: ByteArray, reportHtml: File) =
         writeEntries(output, esxFileName, esxArchive, performanceJson) { zip: OutputStream -> reportHtml.inputStream().use { it.copyTo(zip, 64 * 1024) } }
 
+    /** One measurement of a multi-measurement export: the same three files as a single export, in a folder. */
+    class FolderBundle(val folder: String, val esxFileName: String, val esxArchive: File, val performanceJson: ByteArray, val reportHtml: File)
+
+    /** The names a verified bundle must hold, with the folder in front. */
+    fun entryNames(bundle: FolderBundle): Set<String> =
+        setOf("${bundle.folder}/${bundle.esxFileName}", "${bundle.folder}/$FILE_NAME", "${bundle.folder}/${SurveyReport.FILE_NAME}")
+
+    /**
+     * Writes several measurements into one archive, one folder each (`<folder>/<name>.esx`,
+     * `<folder>/wiprober-performance.json`, `<folder>/wiprober-report.html`), streaming every file.
+     */
+    fun writeFolders(output: OutputStream, bundles: List<FolderBundle>) {
+        require(bundles.isNotEmpty() && bundles.map { it.folder }.toSet().size == bundles.size) { "Folders must be unique" }
+        ZipOutputStream(output).use { zip ->
+            for (b in bundles) {
+                zip.putNextEntry(ZipEntry("${b.folder}/${b.esxFileName}"))
+                b.esxArchive.inputStream().use { it.copyTo(zip, 64 * 1024) }
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("${b.folder}/$FILE_NAME"))
+                zip.write(b.performanceJson)
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("${b.folder}/${SurveyReport.FILE_NAME}"))
+                b.reportHtml.inputStream().use { it.copyTo(zip, 64 * 1024) }
+                zip.closeEntry()
+            }
+        }
+    }
+
     private fun writeEntries(output: OutputStream, esxFileName: String, esxArchive: File, performanceJson: ByteArray, writeReport: ((OutputStream) -> Unit)?) {
         ZipOutputStream(output).use { zip ->
             zip.putNextEntry(ZipEntry(esxFileName))

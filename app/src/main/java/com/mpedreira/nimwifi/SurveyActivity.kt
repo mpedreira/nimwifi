@@ -1142,13 +1142,30 @@ class SurveyActivity : AppCompatActivity() {
                         sourceCopySha = EsxExportService(applicationContext).exportSourceCopy(destination, projectSnapshot)
                     } else {
                         sourceCopySha = null
-                        EsxExportService(applicationContext).export(
-                            destination,
-                            projectSnapshot,
-                            bundleEsxName = if (bundle) "${exportFileTitle()}.esx" else null,
-                            reportSsid = surveyGuideStore.load().ssidFilter,
-                            reportProfile = surveyGuideStore.load().signal
+                        val service = EsxExportService(applicationContext)
+                        // A floor with several dated measurements goes out as one zip with a folder for each.
+                        val store = MeasurementStore(projectRepository.directoryOf(projectId))
+                        val live = MeasurementData(
+                            activeSnapshot.scanPoints, activeSnapshot.continuousScanSessions, activeSnapshot.activeRuns,
+                            activeSnapshot.plannedPoints.filterNot(HomeFlow::isSuggestedRing)
                         )
+                        val index = if (bundle) store.indexIfAny(floorId, live) else null
+                        if (index != null && index.measurements.size > 1) {
+                            service.exportMeasurements(
+                                destination,
+                                MeasurementExport.entries(projectSnapshot, floorId, index, { id -> store.load(floorId, id, live) }),
+                                reportSsid = surveyGuideStore.load().ssidFilter,
+                                reportProfile = surveyGuideStore.load().signal
+                            )
+                        } else {
+                            service.export(
+                                destination,
+                                projectSnapshot,
+                                bundleEsxName = if (bundle) "${exportFileTitle()}.esx" else null,
+                                reportSsid = surveyGuideStore.load().ssidFilter,
+                                reportProfile = surveyGuideStore.load().signal
+                            )
+                        }
                     }
                     projectSnapshot.surveySummary()
                 }

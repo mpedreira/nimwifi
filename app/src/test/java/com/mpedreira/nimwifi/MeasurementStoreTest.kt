@@ -39,6 +39,15 @@ class MeasurementStoreTest {
     }
 
     @Test
+    fun aFloorThatNeverUsedMeasurementsIsLeftAloneByALookup() {
+        val s = store()
+        assertEquals(null, s.indexIfAny("floor-1", first))
+        assertEquals(0, folder.root.list().orEmpty().size) // asking created nothing
+        s.index("floor-1", first)
+        assertEquals(1, s.indexIfAny("floor-1", first)!!.measurements.size)
+    }
+
+    @Test
     fun aNewMeasurementCopiesEveryPointAsPendingAtTheSameExactPlaceAndKeepsTheOldOne() {
         val s = store()
         val old = s.index("floor-1", first).activeId
