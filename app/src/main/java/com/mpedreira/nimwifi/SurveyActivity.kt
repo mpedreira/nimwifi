@@ -88,6 +88,18 @@ class SurveyActivity : AppCompatActivity() {
     /** What the floor holds (points, routes, notes; pending/measured counts): shown in the mode dialog, no longer in the footer. */
     private var surveySummary: CharSequence = ""
 
+    /** Home mode: what the footer and the plan show while it is on, and where taps and the main button go. */
+    private val homeMode by lazy {
+        SurveyHomeMode(
+            activity = this, binding = binding, viewModel = viewModel,
+            ensureScanAccess = { androidCoordinator.ensureWifiScanAccess() },
+            rerender = { renderMap(viewModel.screenState.value) },
+            refreshControls = { updateSurveyModeUi(); updateModeChip() },
+            settingsSsid = { surveyGuideStore.load().ssidFilter },
+            rememberSsid = { ssid -> surveyGuideStore.save(surveyGuideStore.load().copy(ssidFilter = ssid)) }
+        )
+    }
+
     private val activeTests by lazy { ActiveTestsController(this, viewModel) { binding.surveyStatusText } }
 
     //<editor-fold desc="Lifecycle & Setup">
@@ -320,11 +332,7 @@ class SurveyActivity : AppCompatActivity() {
                         noteCount
                     )
 
-                    val modeLabel = getString(
-                        if (state.scanMode == SurveyScanMode.CONTINUOUS) R.string.scan_mode_continuous else R.string.scan_mode_stop_and_go
-                    )
-                    binding.modeChipButton.text = getString(R.string.mode_chip_format, modeLabel)
-                    binding.modeChipButton.contentDescription = getString(R.string.cd_mode_chip, modeLabel)
+                    updateModeChip(state)
 
                     if (!previous.isTracking && state.isTracking) startTrackingStatusTicker()
                     if (previous.isTracking && !state.isTracking) trackingStatusJob?.cancel()
@@ -484,26 +492,40 @@ class SurveyActivity : AppCompatActivity() {
         binding.modeChipButton.setOnClickListener {
             val state = viewModel.screenState.value
             SurveyModeDialog.show(
-                this, state.scanMode, state.measureAction, surveySummary,
-                onMode = onMode@{ mode ->
-                    if (mode == SurveyScanMode.CONTINUOUS) {
-                        if (androidCoordinator.isScanThrottlingEnabled()) {
-                            showThrottlingBlockDialog()
-                            return@onMode false
+                this, currentModeChoice(state), state.measureAction, surveySummary,
+                onChoice = onChoice@{ choice ->
+                    when (choice) {
+                        SurveyModeChoice.HOME -> {
+                            homeMode.enter()
                         }
-                        viewModel.setScanMode(SurveyScanMode.CONTINUOUS)
-                        Toast.makeText(this, R.string.scan_hint_continuous, Toast.LENGTH_SHORT).show()
-                    } else {
-                        viewModel.setScanMode(SurveyScanMode.STOP_AND_GO)
-                        Toast.makeText(this, R.string.scan_hint_stop_and_go, Toast.LENGTH_SHORT).show()
+                        SurveyModeChoice.POINTS -> {
+                            if (homeMode.active) homeMode.leave()
+                            viewModel.setScanMode(SurveyScanMode.STOP_AND_GO)
+                            Toast.makeText(this, R.string.scan_hint_stop_and_go, Toast.LENGTH_SHORT).show()
+                        }
+                        SurveyModeChoice.CONTINUOUS -> {
+                            if (androidCoordinator.isScanThrottlingEnabled()) {
+                                showThrottlingBlockDialog()
+                                return@onChoice false
+                            }
+                            if (homeMode.active) homeMode.leave()
+                            viewModel.setScanMode(SurveyScanMode.CONTINUOUS)
+                            Toast.makeText(this, R.string.scan_hint_continuous, Toast.LENGTH_SHORT).show()
+                        }
                     }
+                    updateModeChip()
                     true
                 },
                 onMeasure = viewModel::setMeasureAction
             )
         }
+        binding.homeDropButton.setOnClickListener { homeMode.onDrop() }
 
         binding.continuousActionButton.setOnClickListener {
+            if (homeMode.active) {
+                homeMode.onPrimary()
+                return@setOnClickListener
+            }
             val state = viewModel.screenState.value
             if (state.isTracking) {
                 viewModel.stopContinuousTrack(lastTouchX, lastTouchY)
@@ -520,6 +542,12 @@ class SurveyActivity : AppCompatActivity() {
             val state = viewModel.screenState.value
             if (!state.hasMap) {
                 Toast.makeText(this, R.string.select_map_first, Toast.LENGTH_SHORT).show()
+                return@setOnViewTapListener
+            }
+            if (homeMode.active && state.interaction is SurveyInteraction.Idle) {
+                // Home mode: a tap places the router or the new node; it never measures.
+                val coords = getOriginalImageCoordinates(binding.mapImageView, x, y) ?: return@setOnViewTapListener
+                homeMode.onTap(coords[0], coords[1])
                 return@setOnViewTapListener
             }
             when (state.interaction) {
@@ -859,7 +887,7 @@ class SurveyActivity : AppCompatActivity() {
 
     /** Stop-and-Go on a calibrated floor with the guide enabled. */
     private fun guideActive(state: SurveyScreenState): Boolean =
-        state.hasMap && state.scanMode == SurveyScanMode.STOP_AND_GO &&
+        state.hasMap && state.scanMode == SurveyScanMode.STOP_AND_GO && !homeMode.active &&
             surveyGuideStore.load().enabled && (state.metersPerUnit ?: 0.0) > 0.0
 
     /** Coverage gradient, next suggested point, Skip button and the "calibrate first" hint. */
@@ -867,7 +895,8 @@ class SurveyActivity : AppCompatActivity() {
     private fun renderSurveyGuide(state: SurveyScreenState, settings: SurveyGuideSettings) {
         val map = state.mapInfo
         val scale = state.metersPerUnit?.takeIf { it > 0.0 }
-        val showGuide = settings.enabled && map != null && scale != null
+        val homeOn = homeMode.active
+        val showGuide = !homeOn && settings.enabled && map != null && scale != null
         val network = mapNetwork(state, settings)
         binding.pointsOverlay.setCoverage(
             // One SSID at a time: another SSID's signal never fills this one's gaps.
@@ -881,10 +910,12 @@ class SurveyActivity : AppCompatActivity() {
         )
         val suggestion = if (showGuide) mapDerivations.suggestion(state, settings) else null
         currentSuggestion = suggestion
+        // In home mode the highlighted spot is the active ring, and the zone for the next node is drawn.
         binding.pointsOverlay.setSuggestion(
-            suggestion?.let { android.graphics.PointF(it.x, it.y) },
-            moved = state.movedSuggestion != null
+            if (homeOn) homeMode.ring else suggestion?.let { android.graphics.PointF(it.x, it.y) },
+            moved = !homeOn && state.movedSuggestion != null
         )
+        binding.pointsOverlay.setHomeZone(if (homeOn) homeMode.zone else emptyList(), homeMode.zoneCellPx, if (homeOn) homeMode.best else null)
         binding.skipSuggestionButton.isVisible = suggestion != null && state.interaction is SurveyInteraction.Idle
         renderGuideGrid(state, settings, showGuide && state.scanMode == SurveyScanMode.STOP_AND_GO, network)
         binding.surveyGuideHint.isVisible = settings.enabled && map != null && scale == null &&
@@ -1175,7 +1206,32 @@ class SurveyActivity : AppCompatActivity() {
         binding.projectOperationErrorActions.visibility = View.GONE
     }
 
+    /** The chip of the footer: the mode in force, Home included. */
+    private fun updateModeChip(state: SurveyScreenState = viewModel.screenState.value) {
+        val label = getString(
+            when (currentModeChoice(state)) {
+                SurveyModeChoice.HOME -> R.string.scan_mode_home
+                SurveyModeChoice.POINTS -> R.string.scan_mode_stop_and_go
+                SurveyModeChoice.CONTINUOUS -> R.string.scan_mode_continuous
+            }
+        )
+        binding.modeChipButton.text = getString(R.string.mode_chip_format, label)
+        binding.modeChipButton.contentDescription = getString(R.string.cd_mode_chip, label)
+    }
+
+    private fun currentModeChoice(state: SurveyScreenState): SurveyModeChoice = when {
+        homeMode.active -> SurveyModeChoice.HOME
+        state.scanMode == SurveyScanMode.CONTINUOUS -> SurveyModeChoice.CONTINUOUS
+        else -> SurveyModeChoice.POINTS
+    }
+
     private fun updateSurveyModeUi(state: SurveyScreenState = viewModel.screenState.value) {
+        if (homeMode.active) {
+            homeMode.applyFooter(state)
+            applyPrimaryContinuousActionColors()
+            return
+        }
+        binding.homeDropButton.visibility = View.GONE
         if (state.interaction is SurveyInteraction.StopAndGoScanning) {
             binding.surveyStatusText.setText(R.string.scan_in_progress)
             binding.continuousActionButton.visibility = View.INVISIBLE
@@ -1786,6 +1842,8 @@ class SurveyActivity : AppCompatActivity() {
             plannedPoints = floor.plannedPoints,
             routeDrafts = floor.routeDrafts
         )
+        homeMode.attach(projectRepository.directoryOf(project.id), floor.id)
+        updateModeChip()
         binding.mapImageView.post(::syncOverlayTransform)
     }
 
@@ -1820,6 +1878,11 @@ class SurveyActivity : AppCompatActivity() {
         binding.mapImageView.maximumScale = 10.0f
         binding.surveyToolbar.title = currentProjectTitle.ifBlank { getString(R.string.survey_screen_title) }
         currentFloorId?.let(::renderFloorDropdown)
+        // The screen was recreated (rotation): home mode picks its session up again for this floor.
+        val projectId = currentProjectId
+        val floorId = currentFloorId
+        if (projectId != null && floorId != null) homeMode.attach(projectRepository.directoryOf(projectId), floorId)
+        updateModeChip()
         return true
     }
 

@@ -107,6 +107,9 @@ class ProjectRepository(
     /** Test seam for [restoreProject]: an [Error] thrown here simulates the process being killed. */
     private val restoreCheckpoint: ProjectBackup.Checkpoint = ProjectBackup.Checkpoint { }
 ) {
+    /** The directory of a project: what the stores of dated measurements and home mode write their files into. */
+    fun directoryOf(projectId: String): File = synchronized(storageLock) { projectDirectory(projectId) }
+
     fun listRecentProjects(): List<ProjectSummary> = listRecentProjectCatalog().projects
 
     fun listRecentProjectCatalog(): ProjectCatalog = synchronized(storageLock) {

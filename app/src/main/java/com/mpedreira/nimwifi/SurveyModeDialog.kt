@@ -7,23 +7,26 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
+/** The modes of the survey screen: the guided one for a home, and the two free ones. */
+enum class SurveyModeChoice { HOME, POINTS, CONTINUOUS }
+
 /**
- * The only place the measuring mode is chosen: Stop-and-Go or Continuous, and, for Stop-and-Go,
- * what a tap measures (coverage, or coverage plus tests). It replaces the two rows of toggles the
- * footer used to carry; a choice applies at once, the button only closes the dialog.
+ * The only place the measuring mode is chosen: Home (guided), Stop-and-Go or Continuous, and, for
+ * Stop-and-Go, what a tap measures (coverage, or coverage plus tests). It replaces the two rows of
+ * toggles the footer used to carry; a choice applies at once, the button only closes the dialog.
  */
 object SurveyModeDialog {
     /**
-     * [onMode] returns false when the mode cannot be used now (the dialog then goes back to the
+     * [onChoice] returns false when the mode cannot be used now (the dialog then goes back to the
      * previous one and the caller explains why).
      */
     @SuppressLint("InflateParams") // dialog content has no parent until the dialog attaches it
     fun show(
         activity: AppCompatActivity,
-        scanMode: SurveyScanMode,
+        choice: SurveyModeChoice,
         measure: PointMeasure,
         summary: CharSequence,
-        onMode: (SurveyScanMode) -> Boolean,
+        onChoice: (SurveyModeChoice) -> Boolean,
         onMeasure: (PointMeasure) -> Unit
     ) {
         val view = activity.layoutInflater.inflate(R.layout.dialog_survey_mode, null)
@@ -35,18 +38,26 @@ object SurveyModeDialog {
             visibility = if (summary.isBlank()) View.GONE else View.VISIBLE
         }
 
-        var current = scanMode
-        fun showMode(mode: SurveyScanMode) {
-            modes.check(if (mode == SurveyScanMode.CONTINUOUS) R.id.surveyModeContinuous else R.id.surveyModePoints)
-            section.visibility = if (mode == SurveyScanMode.STOP_AND_GO) View.VISIBLE else View.GONE
+        var current = choice
+        fun showMode(mode: SurveyModeChoice) {
+            modes.check(when (mode) {
+                SurveyModeChoice.HOME -> R.id.surveyModeHome
+                SurveyModeChoice.POINTS -> R.id.surveyModePoints
+                SurveyModeChoice.CONTINUOUS -> R.id.surveyModeContinuous
+            })
+            section.visibility = if (mode == SurveyModeChoice.POINTS) View.VISIBLE else View.GONE
         }
         showMode(current)
         measures.check(if (measure == PointMeasure.COVERAGE_AND_PERFORMANCE) R.id.surveyMeasurePerformance else R.id.surveyMeasureCoverage)
 
         modes.setOnCheckedChangeListener { _, checkedId ->
-            val wanted = if (checkedId == R.id.surveyModeContinuous) SurveyScanMode.CONTINUOUS else SurveyScanMode.STOP_AND_GO
+            val wanted = when (checkedId) {
+                R.id.surveyModeHome -> SurveyModeChoice.HOME
+                R.id.surveyModeContinuous -> SurveyModeChoice.CONTINUOUS
+                else -> SurveyModeChoice.POINTS
+            }
             if (wanted == current) return@setOnCheckedChangeListener
-            if (onMode(wanted)) current = wanted
+            if (onChoice(wanted)) current = wanted
             showMode(current)
         }
         measures.setOnCheckedChangeListener { _, checkedId ->

@@ -1,0 +1,211 @@
+package com.mpedreira.nimwifi
+
+import android.graphics.PointF
+import android.view.View
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.mpedreira.nimwifi.databinding.ActivitySurveyBinding
+import java.io.File
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * Home mode on the survey screen: what the footer, the plan and the dialogs show while it is on,
+ * and where the user's taps and button presses go. The decisions are in [HomeModeController]
+ * (tested on the JVM); this class only draws them and forwards the input.
+ */
+internal class SurveyHomeMode(
+    private val activity: AppCompatActivity,
+    private val binding: ActivitySurveyBinding,
+    private val viewModel: MainViewModel,
+    /** Starts the system's Wi-Fi scan access flow for the scan the controller just requested. */
+    private val ensureScanAccess: () -> Unit,
+    /** Redraws the plan after what home mode shows on it changed. */
+    private val rerender: () -> Unit,
+    /** Sets the footer controls again after home mode changed them. */
+    private val refreshControls: () -> Unit,
+    /** The network of the map in the guide settings, or empty. */
+    private val settingsSsid: () -> String,
+    private val rememberSsid: (String) -> Unit
+) {
+    private var controller: HomeModeController? = null
+    private var jobs = emptyList<Job>()
+    private var ui: HomeModeController.Ui? = null
+    private var lastStep: HomeStep? = null
+
+    val active: Boolean get() = controller?.active == true
+
+    /** The active ring, as the highlighted suggestion on the plan; null outside the measuring step. */
+    var ring: PointF? = null
+        private set
+
+    /** Zone for the next node, in plan pixels, drawn in the result step. */
+    var zone: List<PointF> = emptyList()
+        private set
+    var zoneCellPx = 0f
+        private set
+    var best: PointF? = null
+        private set
+
+    /** A floor was opened: pick up its session and start listening. */
+    fun attach(projectDirectory: File, floorId: String) {
+        jobs.forEach(Job::cancel)
+        val c = HomeModeController(viewModel, HomeSessionStore(projectDirectory), activity.lifecycleScope)
+        controller = c
+        c.open(floorId)
+        jobs = listOf(
+            activity.lifecycleScope.launch { viewModel.screenState.collect { c.onState(it) } },
+            activity.lifecycleScope.launch { c.ui.collect { render(it) } },
+            activity.lifecycleScope.launch { c.events.collect(::handle) }
+        )
+        render(c.ui.value)
+    }
+
+    fun enter() {
+        controller?.enter(settingsSsid())
+        viewModel.setScanMode(SurveyScanMode.STOP_AND_GO)
+    }
+
+    fun leave() {
+        controller?.leave()
+        ring = null
+        zone = emptyList()
+        best = null
+        refreshControls()
+        rerender()
+    }
+
+    // --- Input -------------------------------------------------------------------------------------
+
+    /** A tap on the plan, in plan pixels. Always consumed in home mode: a stray tap never measures. */
+    fun onTap(x: Float, y: Float) {
+        when (controller?.onTap(x, y)) {
+            HomeModeController.Tap.USE_THE_BUTTON -> Toast.makeText(activity, R.string.home_use_the_button, Toast.LENGTH_SHORT).show()
+            else -> Unit
+        }
+    }
+
+    fun onPrimary() {
+        if (controller?.onPrimary() == HomeModeController.Press.SCAN_STARTED) ensureScanAccess()
+    }
+
+    fun onDrop() {
+        controller?.dropActiveRing()
+    }
+
+    // --- What is shown -----------------------------------------------------------------------------
+
+    private fun render(next: HomeModeController.Ui?) {
+        ui = next
+        val view = next?.view
+        ring = view?.takeIf { next.session.step == HomeStep.MEASURE }?.activeRing?.let { PointF(it.x, it.y) }
+        val recommendation = view?.advice as? HomeRecommendation
+        val showZone = next != null && next.session.step == HomeStep.RESULT && recommendation != null
+        val scale = HomeBridge.scale(viewModel.screenState.value.metersPerUnit)
+        zone = if (showZone) recommendation!!.zone.map { HomeBridge.toPixel(it, viewModel.screenState.value.metersPerUnit).let { p -> PointF(p.x, p.y) } } else emptyList()
+        zoneCellPx = if (showZone) (recommendation!!.cellM / scale).toFloat() else 0f
+        best = if (showZone) recommendation!!.best?.let { HomeBridge.toPixel(it, viewModel.screenState.value.metersPerUnit).let { p -> PointF(p.x, p.y) } } else null
+        if (next != null && next.session.step == HomeStep.RESULT && lastStep != HomeStep.RESULT && recommendation != null) showResult(recommendation, next.view)
+        lastStep = next?.session?.step
+        refreshControls()
+        rerender()
+    }
+
+    /** The footer while home mode is on: one sentence, the main button of the step, and the drop button. */
+    fun applyFooter(state: SurveyScreenState) {
+        val current = ui
+        binding.homeDropButton.visibility = View.GONE
+        if (state.interaction is SurveyInteraction.StopAndGoScanning) {
+            binding.surveyStatusText.setText(R.string.scan_in_progress)
+            binding.continuousActionButton.visibility = View.INVISIBLE
+            return
+        }
+        if (current == null) {
+            binding.surveyStatusText.setText(R.string.home_status_mark_router)
+            binding.continuousActionButton.visibility = View.INVISIBLE
+            return
+        }
+        val view = current.view
+        binding.surveyStatusText.text = statusText(view).let {
+            if (view.approximate) activity.getString(R.string.home_status_approximate, it) else it
+        }
+        val label = when (view.primary) {
+            HomeAction.NONE -> null
+            HomeAction.SCAN_AT_NODE -> R.string.home_action_scan_here
+            HomeAction.MEASURE_HERE -> R.string.home_action_measure_here
+            HomeAction.SEE_RESULT -> R.string.home_action_see_result
+            HomeAction.I_PLACED_IT -> R.string.home_action_placed_it
+        }
+        binding.continuousActionButton.visibility = if (label != null) View.VISIBLE else View.INVISIBLE
+        label?.let(binding.continuousActionButton::setText)
+        binding.continuousActionButton.icon = null
+        binding.homeDropButton.visibility = if (current.session.step == HomeStep.MEASURE && view.activeRing != null) View.VISIBLE else View.GONE
+    }
+
+    private fun statusText(view: HomeView): String = when (view.status) {
+        HomeStatus.NEED_NETWORK -> activity.getString(R.string.home_status_need_network)
+        HomeStatus.MARK_ROUTER -> activity.getString(R.string.home_status_mark_router)
+        HomeStatus.SCAN_ROUTER -> activity.getString(R.string.home_status_scan_router)
+        HomeStatus.GO_TO_RING -> activity.getString(R.string.home_status_go_to_ring, minOf(view.measured + 1, view.target), view.target)
+        HomeStatus.NEED_MORE_SPOTS -> activity.getString(R.string.home_status_need_more)
+        HomeStatus.RESULT_READY -> activity.getString(R.string.home_status_result_ready)
+        HomeStatus.SHOWING_RESULT -> activity.getString(R.string.home_status_showing_result)
+        HomeStatus.MARK_NEW_NODE -> activity.getString(R.string.home_status_mark_new_node)
+        HomeStatus.SCAN_NEW_NODE -> activity.getString(R.string.home_status_scan_new_node)
+    }
+
+    // --- Events and dialogs --------------------------------------------------------------------------
+
+    private fun handle(event: HomeModeController.Event) {
+        when (event) {
+            is HomeModeController.Event.ChooseNetwork -> {
+                val items = event.choices.map {
+                    activity.getString(R.string.home_choose_network_item, it.ssid, it.bands.joinToString("/"), it.strongestDbm)
+                }.toTypedArray()
+                MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.home_choose_network_title)
+                    .setItems(items) { _, which ->
+                        val ssid = event.choices[which].ssid
+                        rememberSsid(ssid)
+                        controller?.networkChosen(ssid)
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+            HomeModeController.Event.NoRadios -> Toast.makeText(activity, R.string.home_no_radios, Toast.LENGTH_LONG).show()
+            is HomeModeController.Event.Refused -> Toast.makeText(activity, R.string.home_refused, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun confidence(c: Confidence) = activity.getString(
+        when (c) {
+            Confidence.GOOD -> R.string.home_confidence_good
+            Confidence.MEDIUM -> R.string.home_confidence_medium
+            Confidence.LOW -> R.string.home_confidence_low
+        }
+    )
+
+    private fun showResult(r: HomeRecommendation, view: HomeView) {
+        val lines = mutableListOf<String>()
+        when {
+            !r.needed -> lines += activity.getString(R.string.home_result_not_needed)
+            r.best == null -> lines += activity.getString(R.string.home_result_no_gain)
+            else -> r.bands.forEach {
+                lines += activity.getString(R.string.home_result_band, it.band, Math.round(it.coveredBeforePct).toInt(), Math.round(it.coveredAfterPct).toInt(), confidence(it.confidence))
+            }
+        }
+        r.notHeard.forEach { lines += activity.getString(R.string.home_result_not_heard, it) }
+        r.notReady.forEach { lines += activity.getString(R.string.home_result_not_ready, it.band) }
+        if (view.approximate) lines += activity.getString(R.string.home_result_approximate)
+        lines += ""
+        lines += activity.getString(R.string.home_result_estimate)
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.home_result_title)
+            .setMessage(lines.joinToString("\n"))
+            .setPositiveButton(R.string.home_result_close, null)
+            .setNeutralButton(R.string.home_result_more) { _, _ -> controller?.backToMeasure() }
+            .show()
+    }
+}

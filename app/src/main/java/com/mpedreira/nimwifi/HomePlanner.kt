@@ -167,6 +167,8 @@ data class HomeRecommendation(
     val zone: List<HomePoint>,
     /** What the model predicts the new node hears from the nodes in place at [best], dBm; null if none. */
     val linkDbm: Double? = null,
+    /** Side of one cell of the zone, metres: it grows on a big house so the grid stays small. */
+    val cellM: Double = 1.0,
     /** False when every planned band already covers the house: no extra node is needed. */
     val needed: Boolean,
     val bands: List<BandAdvice>,
@@ -270,7 +272,7 @@ object HomePlanner {
         }
 
         if (belowCount.values.all { it == 0 }) {
-            return HomeRecommendation(null, emptyList(), needed = false, bands = adviceAt(null), notReady = notReady, notHeard = notHeard)
+            return HomeRecommendation(null, emptyList(), cellM = effectiveCell(input.floor, p), needed = false, bands = adviceAt(null), notReady = notReady, notHeard = notHeard)
         }
 
         // A wireless node must hear a node in place well enough: checked on the chosen band, or on any.
@@ -293,13 +295,13 @@ object HomePlanner {
         }
         val bestTotal = scored.maxOfOrNull { it.second } ?: 0.0
         if (bestTotal <= 0.0) {
-            return HomeRecommendation(null, emptyList(), needed = true, bands = adviceAt(null), notReady = notReady, notHeard = notHeard)
+            return HomeRecommendation(null, emptyList(), cellM = effectiveCell(input.floor, p), needed = true, bands = adviceAt(null), notReady = notReady, notHeard = notHeard)
         }
         val top = scored.filter { it.second >= bestTotal - 1e-9 }
             .maxWithOrNull(compareBy<Triple<HomePoint, Double, Double>>({ it.third }, { -it.first.y }, { -it.first.x }))!!.first
         val zone = scored.filter { it.second >= bestTotal * p.zoneFraction }.map { it.first }
         val link = backhaulBands.maxOf { models.getValue(it).predictExisting(top.x, top.y) }
-        return HomeRecommendation(top, zone, linkDbm = link, needed = true, bands = adviceAt(top), notReady = notReady, notHeard = notHeard)
+        return HomeRecommendation(top, zone, linkDbm = link, cellM = effectiveCell(input.floor, p), needed = true, bands = adviceAt(top), notReady = notReady, notHeard = notHeard)
     }
 
     // --- Model ----------------------------------------------------------------------------------
@@ -456,9 +458,15 @@ object HomePlanner {
         return all.filter { c -> anchors.any { hypot(it.x - c.x, it.y - c.y) <= input.params.maxStepM } }
     }
 
-    private fun grid(floor: HomeFloor, p: HomeParams, margin: Double): List<HomePoint> {
+    /** The cell side actually used: [HomeParams.cellM], made larger on a big floor so the grid stays small. */
+    internal fun effectiveCell(floor: HomeFloor, p: HomeParams): Double {
         var cell = p.cellM
         while ((ceil(floor.widthM / cell) * ceil(floor.heightM / cell)) > p.maxCells) cell *= 1.25
+        return cell
+    }
+
+    private fun grid(floor: HomeFloor, p: HomeParams, margin: Double): List<HomePoint> {
+        val cell = effectiveCell(floor, p)
         val out = mutableListOf<HomePoint>()
         var y = cell / 2
         while (y < floor.heightM) {

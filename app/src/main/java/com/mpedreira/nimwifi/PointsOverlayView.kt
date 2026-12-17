@@ -113,6 +113,37 @@ class PointsOverlayView @JvmOverloads constructor(
         isAntiAlias = true
     }
 
+    // --- Home mode: the recommended zone for the next node and the best spot in it (floor-plan pixels) ---
+    private var homeZone: List<PointF> = emptyList()
+    private var homeZoneCellPx = 0f
+    private var homeBest: PointF? = null
+    private val homeZonePaint = Paint().apply {
+        color = HOME_ZONE_COLOR
+        style = Paint.Style.FILL
+        isAntiAlias = false
+    }
+    private val homeBestPaint = Paint().apply {
+        color = HOME_BEST_COLOR
+        style = Paint.Style.FILL_AND_STROKE
+        strokeWidth = 2f * density
+        isAntiAlias = true
+    }
+    private val homeBestHaloPaint = Paint().apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 5f * density
+        isAntiAlias = true
+    }
+
+    /** The zone where the next node may go (cell centres), its cell size and the best spot; empty hides it. */
+    fun setHomeZone(zone: List<PointF>, cellPx: Float, best: PointF?) {
+        if (zone == homeZone && cellPx == homeZoneCellPx && best == homeBest) return
+        homeZone = zone
+        homeZoneCellPx = cellPx
+        homeBest = best
+        invalidate()
+    }
+
     private var guideGrid: GuideGrid? = null
     private val gridPaint = Paint().apply {
         color = GRID_COLOR
@@ -292,6 +323,8 @@ class PointsOverlayView @JvmOverloads constructor(
         coverageJobs.begin()
         coverageBitmap = null
         guideGrid = null
+        homeZone = emptyList()
+        homeBest = null
         coverageKey = null
         coverageLayer = null
         pointMarkersSource = null
@@ -352,6 +385,18 @@ class PointsOverlayView @JvmOverloads constructor(
 
         // 0b. Survey-guide grid over the coverage, under points and routes
         guideGrid?.let { drawGuideGrid(canvas, it, currentMatrix) }
+
+        // 0c. Home mode: the zone for the next node, under the points
+        if (homeZone.isNotEmpty() && homeZoneCellPx > 0f) {
+            val half = homeZoneCellPx / 2f
+            for (c in homeZone) {
+                val a = transformPoint(c.x - half, c.y - half, currentMatrix)
+                val ax = a[0]
+                val ay = a[1]
+                val b = transformPoint(c.x + half, c.y + half, currentMatrix)
+                canvas.drawRect(minOf(ax, b[0]), minOf(ay, b[1]), maxOf(ax, b[0]), maxOf(ay, b[1]), homeZonePaint)
+            }
+        }
 
         // 1. Рисуем ЗАВЕРШЕННЫЕ треки (Зеленые)
         for (track in completedTracks) {
@@ -461,6 +506,23 @@ class PointsOverlayView @JvmOverloads constructor(
             }
         }
 
+        // 5b. Home mode: the best spot of the zone, a star
+        homeBest?.let { point ->
+            val t = transformPoint(point.x, point.y, currentMatrix)
+            val star = HOME_BEST_RADIUS_DP * density
+            val path = android.graphics.Path()
+            for (i in 0 until 10) {
+                val radius = if (i % 2 == 0) star else star * 0.45f
+                val angle = Math.PI / 5.0 * i - Math.PI / 2.0
+                val px = t[0] + (radius * Math.cos(angle)).toFloat()
+                val py = t[1] + (radius * Math.sin(angle)).toFloat()
+                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            }
+            path.close()
+            canvas.drawPath(path, homeBestHaloPaint)
+            canvas.drawPath(path, homeBestPaint)
+        }
+
         // 6. Next suggested point: ring with a cross (dashed when computed, solid when moved by hand)
         suggestion?.let { point ->
             val t = transformPoint(point.x, point.y, currentMatrix)
@@ -550,6 +612,10 @@ class PointsOverlayView @JvmOverloads constructor(
 
         const val MAX_COVERAGE_SIDE = 1_024
         const val SUGGESTION_RADIUS_DP = 18f
+        const val HOME_BEST_RADIUS_DP = 13f
+        /** Translucent, so the plan stays readable under the zone. */
+        val HOME_ZONE_COLOR = Color.argb(70, 27, 110, 32)
+        val HOME_BEST_COLOR = Color.rgb(27, 110, 32)
         val SUGGESTION_COLOR = Color.rgb(21, 101, 192)
         const val MIN_GRID_SPACING_DP = 12f
         val GRID_COLOR = Color.argb(120, 40, 40, 40)

@@ -18,6 +18,13 @@
             android:layout_height="wrap_content">
 
             <RadioButton
+                android:id="@+id/surveyModeHome"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/scan_mode_home" />
+
+            <RadioButton
                 android:id="@+id/surveyModePoints"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

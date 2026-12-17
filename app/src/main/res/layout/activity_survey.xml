@@ -191,6 +191,16 @@
                     app:iconGravity="textStart"
                     app:iconPadding="0dp" />
             </LinearLayout>
+
+            <!-- Home mode only: drops the active ring for good. Hidden in the other modes. -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/homeDropButton"
+                style="@style/Widget.NimWifi.Button.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/home_drop"
+                android:visibility="gone" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
