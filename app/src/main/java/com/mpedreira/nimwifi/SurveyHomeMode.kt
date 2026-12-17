@@ -85,6 +85,26 @@ internal class SurveyHomeMode(
         render(c.ui.value)
     }
 
+    /**
+     * Stops listening to the floor that is being left. Called before another floor's data is loaded,
+     * so the old session never reads the new floor's scans.
+     */
+    fun detach() {
+        jobs.forEach(Job::cancel)
+        jobs = emptyList()
+        controller = null
+        ui = null
+        ring = null
+        zone = emptyList()
+        best = null
+        area = emptyList()
+        limits = emptyList()
+        drawing = null
+        draft.clear()
+        draftPoints = emptyList()
+        lastStep = null
+    }
+
     fun enter() {
         controller?.enter(settingsSsid())
         viewModel.setScanMode(SurveyScanMode.STOP_AND_GO)

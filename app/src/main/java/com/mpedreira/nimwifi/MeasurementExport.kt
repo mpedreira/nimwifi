@@ -6,44 +6,50 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * What a project export holds when a floor has several dated measurements: one folder per
- * measurement inside the same zip, named `<project>-YYYYMMDDHHMM`, each with exactly what a
+ * What a project export holds when floors have dated measurements: one folder per moment in the
+ * project's history inside the same zip, named `<project>-YYYYMMDDHHMM`, each with exactly what a
  * single export contains (the ESX, `wiprober-performance.json` and the report). An Ekahau project
  * cannot hold the same floor twice, so each date is its own project file; analysis tools read the
- * folders as the versions of one plan.
+ * folders as the versions of one project.
  *
- * Pure: it only builds, for each measurement, the snapshot to export. Measurements belong to one
- * floor (the open one); the other floors go out in their live state in every folder.
+ * With several floors, every floor has its own history. The folders are the **moments** at which
+ * any floor got a new measurement, and in each one every floor shows the measurement that was in
+ * force then: its latest one started at or before that moment (a floor whose first measurement
+ * came later shows that first one). A floor that never used dated measurements is as it is.
+ *
+ * Pure: it only builds, for each moment, the snapshot to export.
  */
 object MeasurementExport {
-    data class Entry(val folder: String, val measurementId: String, val snapshot: ProjectExportSnapshot)
+    data class Entry(val folder: String, val snapshot: ProjectExportSnapshot)
+
+    /** The history of one floor: its index of measurements and how to read the data of one. */
+    class FloorHistory(val index: MeasurementIndex, val load: (measurementId: String) -> MeasurementData)
 
     fun entries(
         live: ProjectExportSnapshot,
-        floorId: String,
-        index: MeasurementIndex,
-        loadData: (String) -> MeasurementData,
+        histories: Map<String, FloorHistory>,
         timeZone: TimeZone = TimeZone.getDefault()
     ): List<Entry> {
         val stamp = SimpleDateFormat("yyyyMMddHHmm", Locale.ROOT).apply { this.timeZone = timeZone }
-        val used = mutableSetOf<String>()
-        return index.measurements.sortedBy { it.createdAt }.map { m ->
-            val data = loadData(m.id)
+        // Moments with the same minute are one folder: two floors measured in the same minute are one version.
+        val moments = histories.values.flatMap { h -> h.index.measurements.map { it.createdAt } }
+            .groupBy { stamp.format(Date(it)) }
+            .map { (label, times) -> label to times.max() }
+            .sortedBy { it.second }
+        return moments.map { (label, moment) ->
             val snapshot = live.copy(floors = live.floors.map { floor ->
-                if (floor.id != floorId) floor
-                else floor.copy(survey = floor.survey.copy(
+                val history = histories[floor.id] ?: return@map floor
+                val sorted = history.index.measurements.sortedBy { it.createdAt }
+                val inForce = sorted.lastOrNull { it.createdAt <= moment } ?: sorted.first()
+                val data = history.load(inForce.id)
+                floor.copy(survey = floor.survey.copy(
                     scanPoints = data.scanPoints,
                     continuousScanSessions = data.continuousScanSessions,
                     activeRuns = data.activeRuns,
                     plannedPoints = data.plannedPoints
                 ))
             })
-            val base = "${folderSafe(live.title)}-${stamp.format(Date(m.createdAt))}"
-            // Two measurements in the same minute must not share a folder.
-            var name = base
-            var n = 2
-            while (!used.add(name)) name = "$base-${n++}"
-            Entry(name, m.id, snapshot)
+            Entry("${folderSafe(live.title)}-$label", snapshot)
         }
     }
 

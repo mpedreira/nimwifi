@@ -803,7 +803,8 @@ class MainViewModel @JvmOverloads constructor(
             notes = state.notes.toList(),
             skippedSuggestions = state.skippedSuggestions.map { SkippedSuggestion(it.x, it.y) },
             activeRuns = state.activeRuns.toList(),
-            plannedPoints = state.plannedPoints.toList()
+            // The rings home mode suggests are derived from the readings every time: never saved, never exported.
+            plannedPoints = state.plannedPoints.filterNot(HomeFlow::isSuggestedRing)
         )
     }
 

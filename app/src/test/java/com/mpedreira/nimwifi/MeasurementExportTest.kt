@@ -20,47 +20,76 @@ class MeasurementExportTest {
             id, id, File(folder.root, "$id.png"), "plan-$id", "image-$id", false, null,
             ProjectSnapshot(MapInfo("$id.png", 100, 100), 0.05, points, emptyList(), emptyList())
         )
-        return ProjectExportSnapshot("p1", title, null, listOf(floor("floor-1", listOf(scan("live"))), floor("floor-2", listOf(scan("other floor")))))
+        return ProjectExportSnapshot("p1", title, null, listOf(floor("floor-1", listOf(scan("live-1"))), floor("floor-2", listOf(scan("live-2")))))
     }
 
-    private val index = MeasurementIndex(
-        activeId = "b",
-        measurements = listOf(
-            MeasurementMeta("b", "With node", createdAt = 1_765_988_160_000L), // 2025-12-17 16:16 UTC
-            MeasurementMeta("a", "First", createdAt = 1_764_600_000_000L) // 2025-12-01 14:40 UTC
+    private fun history(vararg measurements: Pair<String, Long>, data: Map<String, MeasurementData>) =
+        MeasurementExport.FloorHistory(
+            MeasurementIndex(activeId = measurements.last().first, measurements = measurements.map { (id, at) -> MeasurementMeta(id, createdAt = at) }),
+            data::getValue
         )
-    )
 
-    private val data = mapOf(
+    // 2025-12-01 14:40 UTC, 2025-12-10 09:00 UTC, 2025-12-17 16:16 UTC
+    private val dec1 = 1_764_600_000_000L
+    private val dec10 = 1_765_357_200_000L
+    private val dec17 = 1_765_988_160_000L
+
+    private val one = history("a" to dec1, "b" to dec17, data = mapOf(
         "a" to MeasurementData(scanPoints = listOf(scan("old"))),
-        "b" to MeasurementData(scanPoints = listOf(scan("live"), scan("new")))
-    )
+        "b" to MeasurementData(scanPoints = listOf(scan("live-1"), scan("new")))
+    ))
+
+    private fun points(e: MeasurementExport.Entry, floor: String) = e.snapshot.floors.first { it.id == floor }.survey.scanPoints.map { it.pointId }
 
     @Test
-    fun oneFolderPerMeasurementOldestFirstNamedWithTheDateAndTime() {
-        val entries = MeasurementExport.entries(project(), "floor-1", index, data::getValue, utc)
+    fun oneFolderPerMomentOldestFirstNamedWithTheDateAndTime() {
+        val entries = MeasurementExport.entries(project(), mapOf("floor-1" to one), utc)
         assertEquals(listOf("Casa-202512011440", "Casa-202512171616"), entries.map { it.folder })
-        assertEquals(listOf("a", "b"), entries.map { it.measurementId })
+        assertEquals(listOf("old"), points(entries[0], "floor-1"))
+        assertEquals(listOf("live-1", "new"), points(entries[1], "floor-1"))
     }
 
     @Test
-    fun eachFolderCarriesItsOwnMeasurementOfTheOpenFloorAndTheOtherFloorsAsTheyAre() {
-        val entries = MeasurementExport.entries(project(), "floor-1", index, data::getValue, utc)
-        val first = entries.first().snapshot.floors
-        assertEquals(listOf("old"), first.first { it.id == "floor-1" }.survey.scanPoints.map { it.pointId })
-        assertEquals(listOf("other floor"), first.first { it.id == "floor-2" }.survey.scanPoints.map { it.pointId })
-        assertEquals(listOf("live", "new"), entries.last().snapshot.floors.first { it.id == "floor-1" }.survey.scanPoints.map { it.pointId })
-        // The floor's own things are shared: scale and map.
-        assertEquals(0.05, first.first().survey.metersPerUnit!!, 0.0)
+    fun aFloorWithoutMeasurementsGoesOutAsItIsInEveryFolderAndKeepsItsScale() {
+        val entries = MeasurementExport.entries(project(), mapOf("floor-1" to one), utc)
+        assertEquals(listOf("live-2"), points(entries[0], "floor-2"))
+        assertEquals(listOf("live-2"), points(entries[1], "floor-2"))
+        assertEquals(0.05, entries[0].snapshot.floors.first().survey.metersPerUnit!!, 0.0)
     }
 
     @Test
-    fun twoMeasurementsInTheSameMinuteGetDifferentFoldersAndATitleCannotEscapeTheZip() {
-        val same = MeasurementIndex(activeId = "a", measurements = listOf(MeasurementMeta("a", createdAt = 1_765_988_160_000L), MeasurementMeta("b", createdAt = 1_765_988_165_000L)))
-        val names = MeasurementExport.entries(project("../Mi: casa?"), "floor-1", same, { MeasurementData() }, utc).map { it.folder }
-        assertEquals(2, names.toSet().size)
-        assertTrue(names.toString(), names.all { '/' !in it && '\\' !in it && ':' !in it && '?' !in it && !it.startsWith(".") })
-        assertEquals(listOf("_Mi_ casa_-202512171616", "_Mi_ casa_-202512171616-2"), names)
+    fun withTwoFloorsEveryFolderShowsEachFloorAsItWasAtThatMoment() {
+        val upstairs = history("u1" to dec10, "u2" to dec17 + 60_000L, data = mapOf(
+            "u1" to MeasurementData(scanPoints = listOf(scan("up-before"))),
+            "u2" to MeasurementData(scanPoints = listOf(scan("up-after")))
+        ))
+        val entries = MeasurementExport.entries(project(), mapOf("floor-1" to one, "floor-2" to upstairs), utc)
+        // Moments: floor 1 on 1 Dec, floor 2 on 10 Dec, floor 1 on 17 Dec 16:16 and floor 2 a minute later.
+        assertEquals(listOf("Casa-202512011440", "Casa-202512100900", "Casa-202512171616", "Casa-202512171617"), entries.map { it.folder })
+        // 1 Dec: floor 2 had no measurement yet: it shows its first one.
+        assertEquals(listOf("old") to listOf("up-before"), points(entries[0], "floor-1") to points(entries[0], "floor-2"))
+        // 10 Dec: floor 1 still its first, floor 2 its first.
+        assertEquals(listOf("old") to listOf("up-before"), points(entries[1], "floor-1") to points(entries[1], "floor-2"))
+        // 17 Dec 16:16: floor 1 got its new measurement, floor 2 still the old one.
+        assertEquals(listOf("live-1", "new") to listOf("up-before"), points(entries[2], "floor-1") to points(entries[2], "floor-2"))
+        // A minute later floor 2 changed too, and floor 1 stays as it was.
+        assertEquals(listOf("live-1", "new") to listOf("up-after"), points(entries[3], "floor-1") to points(entries[3], "floor-2"))
+    }
+
+    @Test
+    fun floorsMeasuredInTheSameMinuteAreOneVersionNotTwo() {
+        val a = history("a" to dec17, data = mapOf("a" to MeasurementData(scanPoints = listOf(scan("one")))))
+        val b = history("b" to dec17 + 20_000L, data = mapOf("b" to MeasurementData(scanPoints = listOf(scan("two")))))
+        val entries = MeasurementExport.entries(project(), mapOf("floor-1" to a, "floor-2" to b), utc)
+        assertEquals(listOf("Casa-202512171616"), entries.map { it.folder })
+        assertEquals(listOf("one") to listOf("two"), points(entries[0], "floor-1") to points(entries[0], "floor-2"))
+    }
+
+    @Test
+    fun aTitleCannotEscapeTheZip() {
+        val entries = MeasurementExport.entries(project("../Mi: casa?"), mapOf("floor-1" to one), utc)
+        assertTrue(entries.toString(), entries.all { e -> '/' !in e.folder && '\\' !in e.folder && ':' !in e.folder && '?' !in e.folder && !e.folder.startsWith(".") })
+        assertEquals("_Mi_ casa_-202512011440", entries.first().folder)
     }
 }
 

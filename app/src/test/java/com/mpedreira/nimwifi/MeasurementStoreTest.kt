@@ -243,6 +243,15 @@ class MeasurementViewModelTest {
     }
 
     @Test
+    fun theSavedFloorNeverCarriesTheSuggestedRingsOnlyThePointsThatAreTheUsers() {
+        val vm = vm()
+        val saved = vm.projectSnapshot()!!.plannedPoints.map { it.pointId }
+        assertEquals(listOf("p9", "home-ring-2-2"), saved) // the suggested ring is derived data: not saved, not exported, not left on another floor
+        // The live state still has it: the screen draws it.
+        assertTrue(vm.screenState.value.plannedPoints.any { it.pointId == "home-ring-1-1" })
+    }
+
+    @Test
     fun replacingTheDataKeepsTheFloorsNotesAndScaleAndClearsTheUndoHistory() {
         val vm = vm()
         val other = MeasurementData(plannedPoints = listOf(PlannedPoint("p1", "P1", 1f, 2f)))

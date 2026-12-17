@@ -84,7 +84,7 @@
     <string name="scan_mode_stop_and_go">Stop-and-Go</string>
     <string name="scan_mode_continuous">Continuous</string>
     <string name="scan_mode_home">Home</string>
-    <string name="home_status_mark_router">Tap the plan where the router is</string>
+    <string name="home_status_mark_router">Tap the plan where the router is (or a node already on this floor)</string>
     <string name="home_status_scan_router">Stand at the router and press Scan here</string>
     <string name="home_status_go_to_ring">Reading %1$d of %2$d · go to the ring and press Measure</string>
     <string name="home_status_need_more">Looking for where to measure…</string>

@@ -1166,15 +1166,19 @@ class SurveyActivity : AppCompatActivity() {
                         val service = EsxExportService(applicationContext)
                         // A floor with several dated measurements goes out as one zip with a folder for each.
                         val store = MeasurementStore(projectRepository.directoryOf(projectId))
-                        val live = MeasurementData(
-                            activeSnapshot.scanPoints, activeSnapshot.continuousScanSessions, activeSnapshot.activeRuns,
-                            activeSnapshot.plannedPoints.filterNot(HomeFlow::isSuggestedRing)
-                        )
-                        val index = if (bundle) store.indexIfAny(floorId, live) else null
-                        if (index != null && index.measurements.size > 1) {
+                        // Each floor has its own history of measurements; the floor that is open is read from the screen.
+                        val histories = projectSnapshot.floors.mapNotNull { floor ->
+                            val data = if (floor.id == floorId) MeasurementData(
+                                activeSnapshot.scanPoints, activeSnapshot.continuousScanSessions, activeSnapshot.activeRuns, activeSnapshot.plannedPoints
+                            ) else MeasurementData(floor.survey.scanPoints, floor.survey.continuousScanSessions, floor.survey.activeRuns, floor.survey.plannedPoints)
+                            store.indexIfAny(floor.id, data)?.let { index ->
+                                floor.id to MeasurementExport.FloorHistory(index) { id -> store.load(floor.id, id, data) }
+                            }
+                        }.toMap()
+                        if (bundle && histories.isNotEmpty() && histories.values.sumOf { it.index.measurements.size } > histories.size) {
                             service.exportMeasurements(
                                 destination,
-                                MeasurementExport.entries(projectSnapshot, floorId, index, { id -> store.load(floorId, id, live) }),
+                                MeasurementExport.entries(projectSnapshot, histories),
                                 reportSsid = surveyGuideStore.load().ssidFilter,
                                 reportProfile = surveyGuideStore.load().signal
                             )
@@ -1888,6 +1892,8 @@ class SurveyActivity : AppCompatActivity() {
             )
         }
         binding.mapImageView.maximumScale = 10.0f
+        // Another floor's data is about to replace this one: home mode lets go of the floor it was following.
+        homeMode.detach()
         viewModel.loadProject(
             mapInfo = floor.mapInfo,
             scale = floor.metersPerUnit,
