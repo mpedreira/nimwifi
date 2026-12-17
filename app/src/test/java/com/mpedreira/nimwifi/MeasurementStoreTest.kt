@@ -213,3 +213,43 @@ class MeasurementStoreTest {
         assertTrue("index.json" in names && names.count { it.endsWith(".json") } == 3)
     }
 }
+
+/** The view model side of a measurement switch: what is read, what is replaced, what is left alone. */
+class MeasurementViewModelTest {
+    private fun vm() = MainViewModel({ 1L }, { "id" }, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Unconfined)).apply {
+        loadProject(
+            MapInfo("m.png", 1000, 800), 0.05,
+            listOf(ScanPoint(10, 1f, 2f, emptyList(), pointId = "p1")), emptyList(),
+            listOf(AppNote("n1", "keep me", null, null, null, null, 5f, 5f, "pn1")),
+            plannedPoints = listOf(PlannedPoint("p9", "Hall", 3f, 4f), PlannedPoint("home-ring-1-1", "", 1f, 1f))
+        )
+    }
+
+    @Test
+    fun theHomeRingsAreNotPartOfAMeasurement() {
+        val data = vm().measurementData()
+        assertEquals(listOf("p9"), data.plannedPoints.map { it.pointId })
+        assertEquals(listOf("p1"), data.scanPoints.map { it.pointId })
+    }
+
+    @Test
+    fun replacingTheDataKeepsTheFloorsNotesAndScaleAndClearsTheUndoHistory() {
+        val vm = vm()
+        val other = MeasurementData(plannedPoints = listOf(PlannedPoint("p1", "P1", 1f, 2f)))
+        assertTrue(vm.replaceMeasurementData(other))
+        val s = vm.screenState.value
+        assertTrue(s.scanPoints.isEmpty())
+        assertEquals(listOf("p1"), s.plannedPoints.map { it.pointId })
+        assertEquals(listOf("n1"), s.notes.map { it.id })
+        assertEquals(0.05, s.metersPerUnit!!, 0.0)
+        assertTrue(s.actionHistory.isEmpty())
+    }
+
+    @Test
+    fun aSwitchIsRefusedWhileSomethingIsInProgress() {
+        val vm = vm()
+        vm.requestMeasureAtPoint("p9")
+        assertFalse(vm.replaceMeasurementData(MeasurementData()))
+        assertEquals(listOf("p1"), vm.screenState.value.scanPoints.map { it.pointId })
+    }
+}

@@ -451,6 +451,32 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     /**
+     * What this floor measures now, as a dated measurement holds it (see [MeasurementStore]). The
+     * suggested rings of home mode are derived, not measured, so they are left out.
+     */
+    fun measurementData(): MeasurementData {
+        val s = _screenState.value
+        return MeasurementData(s.scanPoints, s.continuousScanSessions, s.activeRuns, s.plannedPoints.filterNot { HomeFlow.isRing(it.pointId) })
+    }
+
+    /**
+     * Makes another measurement the live data of the floor. The Undo history belonged to the one
+     * left, so it goes; notes, scale and skipped guide cells are the floor's and stay. Only when
+     * nothing is in progress.
+     */
+    fun replaceMeasurementData(data: MeasurementData): Boolean {
+        if (_screenState.value.interaction !is SurveyInteraction.Idle) return false
+        _screenState.update {
+            it.copy(
+                scanPoints = data.scanPoints, continuousScanSessions = data.continuousScanSessions,
+                activeRuns = data.activeRuns, plannedPoints = data.plannedPoints,
+                actionHistory = emptyList(), pointMoves = emptyList(), movedSuggestion = null, lastUndoneAction = null
+            )
+        }
+        return true
+    }
+
+    /**
      * Home mode: replaces the suggested rings. They are derived data, not something the user did, so
      * there is no Undo entry; a ring never takes the place of a point that was already measured.
      */
