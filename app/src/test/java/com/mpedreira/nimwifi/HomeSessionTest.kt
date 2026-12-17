@@ -171,7 +171,7 @@ class HomeSessionTest {
             ssid = "Casa", step = HomeStep.MEASURE,
             nodes = listOf(HomeNodeMark("router", (1.5 / scale).toFloat(), (1.5 / scale).toFloat(), router.bssids.toList()))
         )
-        val scans = mutableListOf(scanPointAt(house, listOf(router), 1.5, 1.5, HomeFlow.ROUTER_POINT_ID, 1))
+        val scans = mutableListOf(scanPointAt(house, listOf(router), 1.5, 1.5, HomeFlow.NODE_PREFIX + "router", 1))
         val measuredIds = mutableListOf<String>()
         var view = HomeCoach.view(session, scans, map, scale)
         var at = 10L
@@ -201,7 +201,7 @@ class HomeSessionTest {
         val router = house.node("router", 1.5, 1.5)
         val map = MapInfo("m.png", (14.0 / scale).toInt(), (9.0 / scale).toInt())
         val session = HomeSession(ssid = "Casa", step = HomeStep.MEASURE, nodes = listOf(HomeNodeMark("router", 30f, 30f, router.bssids.toList())))
-        val scans = listOf(scanPointAt(house, listOf(router), 1.5, 1.5, HomeFlow.ROUTER_POINT_ID, 1))
+        val scans = listOf(scanPointAt(house, listOf(router), 1.5, 1.5, HomeFlow.NODE_PREFIX + "router", 1))
         val first = HomeCoach.view(session, scans, map, scale).activeRing!!
         val dropped = done(HomeFlow.drop(session, first.x, first.y))
         val after = HomeCoach.view(dropped, scans, map, scale)

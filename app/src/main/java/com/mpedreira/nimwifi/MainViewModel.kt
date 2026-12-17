@@ -450,6 +450,27 @@ class MainViewModel @JvmOverloads constructor(
         return true
     }
 
+    /**
+     * Home mode: replaces the suggested rings. They are derived data, not something the user did, so
+     * there is no Undo entry; a ring never takes the place of a point that was already measured.
+     */
+    fun replaceHomeRings(rings: List<PlannedPoint>) {
+        _screenState.update { s ->
+            val measured = s.scanPoints.mapNotNull { it.pointId }.toSet()
+            val next = s.plannedPoints.filterNot { HomeFlow.isRing(it.pointId) } + rings.filter { it.pointId !in measured }
+            if (next == s.plannedPoints) s else s.copy(plannedPoints = next)
+        }
+    }
+
+    /** Home mode: keeps one planned point where a node was marked, so it is scanned with the usual *Measure here*. */
+    fun setHomeNodePoint(pointId: String, x: Float, y: Float) {
+        _screenState.update { s ->
+            val next = s.plannedPoints.filterNot { HomeFlow.isNodePoint(it.pointId) && it.pointId != pointId } +
+                (if (s.plannedPoints.any { it.pointId == pointId }) emptyList() else listOf(PlannedPoint(pointId, "", x, y, batch = HomeFlow.RING_BATCH_PREFIX + "nodes")))
+            if (next == s.plannedPoints) s else s.copy(plannedPoints = next)
+        }
+    }
+
     fun requestContinuousStart(x: Float, y: Float): Boolean {
         val state = _screenState.value
         if (state.scanMode != SurveyScanMode.CONTINUOUS ||

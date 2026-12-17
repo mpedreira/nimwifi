@@ -1,0 +1,232 @@
+package com.mpedreira.nimwifi
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Home mode on top of the survey: keeps the session of a floor, recomputes what the screen shows
+ * whenever the data changes, and turns the user's actions (a tap on the plan, the main button) into
+ * the steps of [HomeFlow], reusing the survey's own *Measure here* for every scan.
+ *
+ * No Android types: the screen only reads [ui] and [events] and forwards taps and button presses.
+ */
+class HomeModeController(
+    private val viewModel: MainViewModel,
+    private val store: HomeSessionStore,
+    private val scope: CoroutineScope,
+    private val computeOn: CoroutineDispatcher = Dispatchers.Default,
+    private val params: HomeParams = HomeParams()
+) {
+    data class Ui(val session: HomeSession, val view: HomeView)
+
+    sealed interface Event {
+        /** The mesh's name is not known: the user picks it from what the router's scan heard. */
+        data class ChooseNetwork(val choices: List<HomeBridge.NetworkChoice>) : Event
+
+        /** A scan at a node heard none of the network's radios: nothing is learned, the user scans again. */
+        data object NoRadios : Event
+
+        /** An action was not allowed at this step. */
+        data class Refused(val reason: HomeRefusal) : Event
+    }
+
+    enum class Tap { PLACED_ROUTER, PLACED_NODE, USE_THE_BUTTON, IGNORED }
+
+    /** What pressing the main button needs from the screen. */
+    enum class Press { SCAN_STARTED, CHANGED_STEP, NOTHING }
+
+    private val _ui = MutableStateFlow<Ui?>(null)
+    val ui: StateFlow<Ui?> = _ui.asStateFlow()
+    private val _events = MutableSharedFlow<Event>(extraBufferCapacity = 8)
+    val events: SharedFlow<Event> = _events.asSharedFlow()
+
+    private var floorId: String? = null
+    private var session: HomeSession? = null
+    private var job: Job? = null
+    private var lastKey: Key? = null
+    private var askedNetworkFor: String? = null
+
+    private data class Key(val scans: List<ScanPoint>, val session: HomeSession?, val map: MapInfo?, val scale: Double?)
+
+    val active: Boolean get() = session?.active == true
+
+    /** A floor was opened: pick up its session, if home mode was on. */
+    fun open(floorId: String) {
+        this.floorId = floorId
+        session = store.load(floorId)
+        lastKey = null
+        askedNetworkFor = null
+        job?.cancel()
+        if (active) onState(viewModel.screenState.value) else _ui.value = null
+    }
+
+    /** Turns home mode on for the floor; [ssidHint] is the network already chosen in the settings, if any. */
+    fun enter(ssidHint: String = "") {
+        val current = session
+        session = (current ?: HomeSession(ssid = ssidHint)).copy(active = true).let { if (it.ssid.isBlank()) it.copy(ssid = ssidHint) else it }
+        persist()
+        lastKey = null
+        onState(viewModel.screenState.value)
+    }
+
+    /** Back to another mode: the session is kept, the rings and the screen are cleared. */
+    fun leave() {
+        session = session?.copy(active = false)
+        persist()
+        job?.cancel()
+        viewModel.replaceHomeRings(emptyList())
+        _ui.value = null
+    }
+
+    /** Called with every new screen state; recomputes only when something this mode reads has changed. */
+    fun onState(state: SurveyScreenState) {
+        if (!active) return
+        if (learn(state)) return
+        val key = Key(state.scanPoints, session, state.mapInfo, state.metersPerUnit)
+        val last = lastKey
+        if (last != null && (last.scans === key.scans || last.scans == key.scans) && last.session == key.session && last.map == key.map && last.scale == key.scale) return
+        lastKey = key
+        recompute(state)
+    }
+
+    // --- What the user does ----------------------------------------------------------------------
+
+    /** A tap on the plan, in floor-plan pixels. Only the router and new-node steps use it. */
+    fun onTap(x: Float, y: Float): Tap {
+        val s = session?.takeIf { it.active } ?: return Tap.IGNORED
+        return when (s.step) {
+            HomeStep.ROUTER -> apply(HomeFlow.markRouter(s, x, y))?.let { placeNode(it, "router"); Tap.PLACED_ROUTER } ?: Tap.IGNORED
+            HomeStep.NEW_NODE -> apply(HomeFlow.placeNode(s, x, y))?.let { placeNode(it, null); Tap.PLACED_NODE } ?: Tap.IGNORED
+            // Measuring is only done with the button: a stray tap never measures.
+            HomeStep.MEASURE, HomeStep.RESULT -> Tap.USE_THE_BUTTON
+        }
+    }
+
+    fun onPrimary(): Press {
+        val s = session?.takeIf { it.active } ?: return Press.NOTHING
+        val ui = _ui.value ?: return Press.NOTHING
+        return when (ui.view.primary) {
+            HomeAction.NONE -> Press.NOTHING
+            HomeAction.SCAN_AT_NODE -> {
+                val node = s.nodes.firstOrNull { !it.known } ?: return Press.NOTHING
+                val pointId = HomeFlow.nodePointId(node)
+                viewModel.setHomeNodePoint(pointId, node.x, node.y)
+                if (viewModel.requestMeasureAtPoint(pointId, PointMeasure.COVERAGE)) Press.SCAN_STARTED else Press.NOTHING
+            }
+            HomeAction.MEASURE_HERE -> {
+                val ring = ui.view.activeRing ?: return Press.NOTHING
+                if (viewModel.requestMeasureAtPoint(ring.pointId, PointMeasure.COVERAGE)) Press.SCAN_STARTED else Press.NOTHING
+            }
+            HomeAction.SEE_RESULT -> if (apply(HomeFlow.showResult(s, ready = true)) != null) Press.CHANGED_STEP else Press.NOTHING
+            HomeAction.I_PLACED_IT -> {
+                // The new node starts where the recommendation says; the user taps to correct it before scanning.
+                val best = (ui.view.advice as? HomeRecommendation)?.best
+                val map = viewModel.screenState.value
+                val at = best?.let { HomeBridge.toPixel(it, map.metersPerUnit) } ?: HomeSpot(s.nodes.first().x, s.nodes.first().y)
+                apply(HomeFlow.placeNode(s, at.x, at.y))?.let { placeNode(it, null); Press.CHANGED_STEP } ?: Press.NOTHING
+            }
+        }
+    }
+
+    /** *Can't measure here*: drops the active ring for good; the others are replanned. */
+    fun dropActiveRing(): Boolean {
+        val s = session ?: return false
+        val ring = _ui.value?.view?.activeRing ?: return false
+        return apply(HomeFlow.drop(s, ring.x, ring.y)) != null
+    }
+
+    fun backToMeasure(): Boolean = session?.let { apply(HomeFlow.backToMeasure(it)) } != null
+
+    /** The user chose the mesh's network from the router's scan. */
+    fun networkChosen(ssid: String) {
+        val s = session ?: return
+        session = s.copy(ssid = ssid)
+        persist()
+        askedNetworkFor = null
+        lastKey = null
+        onState(viewModel.screenState.value)
+    }
+
+    // --- Internals --------------------------------------------------------------------------------
+
+    private fun placeNode(s: HomeSession, id: String?) {
+        val node = (if (id != null) s.nodes.firstOrNull { it.id == id } else s.nodes.lastOrNull { !it.known }) ?: return
+        viewModel.setHomeNodePoint(HomeFlow.nodePointId(node), node.x, node.y)
+    }
+
+    /** Applies a move; a refusal is told to the screen and nothing changes. */
+    private fun apply(move: HomeMove): HomeSession? = when (move) {
+        is HomeMove.Done -> {
+            session = move.session
+            persist()
+            lastKey = null
+            onState(viewModel.screenState.value)
+            move.session
+        }
+        is HomeMove.Refused -> {
+            _events.tryEmit(Event.Refused(move.reason))
+            null
+        }
+    }
+
+    /**
+     * After a scan at the router (or the new node) the radios of the node are learned from it. The
+     * router's scan also tells the network when it is not known yet. Returns true if the session
+     * changed (the caller then has nothing more to do: [apply] already recomputed).
+     */
+    private fun learn(state: SurveyScreenState): Boolean {
+        val s = session?.takeIf { it.active } ?: return false
+        val node = when (s.step) {
+            HomeStep.ROUTER -> s.nodes.firstOrNull { !it.known }
+            HomeStep.NEW_NODE -> s.nodes.lastOrNull { !it.known }
+            else -> null
+        } ?: return false
+        val scan = state.scanPoints.lastOrNull { it.pointId == HomeFlow.nodePointId(node) && SsidCoverage.isValidScan(it) } ?: return false
+        if (s.step == HomeStep.ROUTER && (s.ssid.isBlank() || scan.wifiNetworks.none { it.ssid == s.ssid })) {
+            // Not known (or not heard here): the user picks it from what this scan heard, once per scan.
+            if (askedNetworkFor != scan.scanId) {
+                askedNetworkFor = scan.scanId
+                val choices = HomeBridge.networkChoices(scan)
+                if (choices.isEmpty()) _events.tryEmit(Event.NoRadios) else _events.tryEmit(Event.ChooseNetwork(choices))
+            }
+            return false
+        }
+        val radios = HomeBridge.radiosAt(scan, s.ssid)
+        if (radios.isEmpty()) {
+            if (askedNetworkFor != scan.scanId) {
+                askedNetworkFor = scan.scanId
+                _events.tryEmit(Event.NoRadios)
+            }
+            return false
+        }
+        val move = if (s.step == HomeStep.ROUTER) HomeFlow.routerLearned(s, s.ssid, radios) else HomeFlow.newNodeLearned(s, radios)
+        return apply(move) != null
+    }
+
+    private fun recompute(state: SurveyScreenState) {
+        val s = session ?: return
+        val map = state.mapInfo ?: return
+        job?.cancel()
+        job = scope.launch {
+            val view = withContext(computeOn) { HomeCoach.view(s, state.scanPoints, map, state.metersPerUnit, params) }
+            if (session != s) return@launch // something changed while computing: a newer pass owns the screen
+            viewModel.replaceHomeRings(if (s.step == HomeStep.MEASURE) view.rings else emptyList())
+            _ui.value = Ui(s, view)
+        }
+    }
+
+    private fun persist() {
+        val id = floorId ?: return
+        session?.let { store.save(id, it) }
+    }
+}

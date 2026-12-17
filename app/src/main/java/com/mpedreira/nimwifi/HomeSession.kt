@@ -58,12 +58,20 @@ sealed interface HomeMove {
 
 /** The steps and what each allows. Every function returns the new session or the reason it is not allowed. */
 object HomeFlow {
-    const val ROUTER_POINT_ID = "home-router"
-    const val NEW_NODE_POINT_ID = "home-node"
+    const val NODE_PREFIX = "home-node-"
     const val RING_PREFIX = "home-ring-"
     const val RING_BATCH_PREFIX = "home-"
 
     fun isRing(pointId: String) = pointId.startsWith(RING_PREFIX)
+
+    fun isNodePoint(pointId: String) = pointId.startsWith(NODE_PREFIX)
+
+    /**
+     * The point a node is scanned at. It carries the node's position, so moving a node before its
+     * radios are learned gives a new point (a scan keeps its point's first position: reusing the id
+     * would measure at the old place).
+     */
+    fun nodePointId(node: HomeNodeMark) = "$NODE_PREFIX${node.id}-${Math.round(node.x)}-${Math.round(node.y)}"
 
     /**
      * A ring's id comes from where it is, so it is stable between replans and a new ring can never
@@ -247,7 +255,7 @@ object HomeCoach {
             session.step == HomeStep.NEW_NODE -> return result(HomeStep.NEW_NODE, HomeStatus.SCAN_NEW_NODE)
         }
         if (session.ssid.isBlank()) return result(session.step, HomeStatus.NEED_NETWORK)
-        val readings = HomeBridge.readings(scanPoints.filterNot { it.pointId == HomeFlow.ROUTER_POINT_ID || it.pointId == HomeFlow.NEW_NODE_POINT_ID }, session.ssid, metersPerUnit)
+        val readings = HomeBridge.readings(scanPoints.filterNot { it.pointId?.let(HomeFlow::isNodePoint) == true }, session.ssid, metersPerUnit)
         val input = HomeInput(
             HomeBridge.floor(map, metersPerUnit, session), HomeBridge.nodes(known, metersPerUnit), readings, params,
             HomeBridge.blocked(session, metersPerUnit)

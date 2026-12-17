@@ -1,0 +1,191 @@
+package com.mpedreira.nimwifi
+
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** The home-mode controller driven the way the screen drives it, on the real view model and a simulated house. */
+class HomeModeControllerTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val scale = 0.05 // metres per pixel
+    private var clock = 1_000L
+    private var ids = 0
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val house = SimHouse(14.0, 9.0, listOf(SimWall(5.0, 0.0, 5.0, 6.0, 8.0), SimWall(9.5, 0.0, 9.5, 6.0, 9.0)), 2.5, 31)
+    private val router = house.node("router", 1.5, 1.5)
+    private val events = mutableListOf<HomeModeController.Event>()
+
+    private fun viewModel() = MainViewModel({ clock++ }, { "id-${ids++}" }, scope).apply {
+        loadProject(MapInfo("m.png", (14.0 / scale).toInt(), (9.0 / scale).toInt()), scale, emptyList(), emptyList(), emptyList())
+    }
+
+    private fun controller(vm: MainViewModel, dir: File = folder.root): HomeModeController {
+        val c = HomeModeController(vm, HomeSessionStore(dir), scope, computeOn = Dispatchers.Unconfined)
+        scope.launch { vm.screenState.collect { c.onState(it) } }
+        scope.launch { c.events.collect { events += it } }
+        c.open("floor-1")
+        return c
+    }
+
+    private fun networks(nodes: List<HomeNode>, xPx: Float, yPx: Float): List<WifiNetworkInfo> =
+        house.scan(nodes, xPx * scale, yPx * scale).signals.map {
+            WifiNetworkInfo("Casa", it.bssid, it.rssi, if (it.band == "6") 6_055 else 5_180, "WPA2", emptyList(), "")
+        }
+
+    /** Presses the main button and, if it started a scan, completes it the way the system would. */
+    private fun press(c: HomeModeController, vm: MainViewModel, nodes: List<HomeNode>): HomeModeController.Press {
+        val request = c.onPrimary()
+        if (request == HomeModeController.Press.SCAN_STARTED) {
+            val pending = vm.pendingScanRequest() as PendingScanRequest.StopAndGo
+            vm.grantPendingScanAccess()
+            vm.completeStopAndGoScan(networks(nodes, pending.coordinate.x, pending.coordinate.y))
+        }
+        return request
+    }
+
+    /** The user taps the router, scans there and picks the network. */
+    private fun setUpRouter(c: HomeModeController, vm: MainViewModel) {
+        assertEquals(HomeModeController.Tap.PLACED_ROUTER, c.onTap((1.5 / scale).toFloat(), (1.5 / scale).toFloat()))
+        assertEquals(HomeAction.SCAN_AT_NODE, c.ui.value!!.view.primary)
+        assertEquals(HomeModeController.Press.SCAN_STARTED, press(c, vm, listOf(router)))
+        val ask = events.filterIsInstance<HomeModeController.Event.ChooseNetwork>().single()
+        assertEquals("Casa", ask.choices.first().ssid)
+        c.networkChosen("Casa")
+    }
+
+    @Test
+    fun theRouterIsTappedScannedAndTheNetworkChosenThenMeasuringStartsWithRingsOnThePlan() {
+        val vm = viewModel()
+        val c = controller(vm)
+        assertNull(c.ui.value)
+        c.enter()
+        assertEquals(HomeStatus.MARK_ROUTER, c.ui.value!!.view.status)
+        assertEquals(HomeAction.NONE, c.ui.value!!.view.primary)
+        setUpRouter(c, vm)
+        val ui = c.ui.value!!
+        assertEquals(HomeStep.MEASURE, ui.session.step)
+        assertEquals("Casa", ui.session.ssid)
+        assertTrue(ui.session.nodes.single().known)
+        assertEquals(HomeAction.MEASURE_HERE, ui.view.primary)
+        // The rings are planned points on the plan, with ids that say they are rings.
+        val rings = vm.screenState.value.plannedPoints.filter { HomeFlow.isRing(it.pointId) }
+        assertTrue(rings.isNotEmpty())
+        assertEquals(ui.view.rings.map { it.pointId }.toSet(), rings.map { it.pointId }.toSet())
+    }
+
+    @Test
+    fun aTapWhileMeasuringNeverMeasuresAndTheButtonMeasuresAtTheActiveRing() {
+        val vm = viewModel()
+        val c = controller(vm)
+        c.enter()
+        setUpRouter(c, vm)
+        val scansBefore = vm.screenState.value.scanPoints.size
+        assertEquals(HomeModeController.Tap.USE_THE_BUTTON, c.onTap(200f, 100f))
+        assertEquals(scansBefore, vm.screenState.value.scanPoints.size)
+        val ring = c.ui.value!!.view.activeRing!!
+        assertEquals(HomeModeController.Press.SCAN_STARTED, press(c, vm, listOf(router)))
+        val measured = vm.screenState.value.scanPoints.last()
+        assertEquals(ring.pointId, measured.pointId) // the point keeps the ring's identity
+        assertEquals(scansBefore + 1, vm.screenState.value.scanPoints.size)
+        assertTrue(c.ui.value!!.view.rings.none { it.pointId == ring.pointId }) // and the ring is gone
+    }
+
+    @Test
+    fun followingTheRingsReachesTheResultAndThenTheNewNodeIsPlacedAndLearned() {
+        val vm = viewModel()
+        val c = controller(vm)
+        c.enter()
+        setUpRouter(c, vm)
+        var presses = 0
+        while (c.ui.value!!.view.primary == HomeAction.MEASURE_HERE && presses++ < 40) press(c, vm, listOf(router))
+        assertEquals(HomeAction.SEE_RESULT, c.ui.value!!.view.primary)
+        assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary())
+        assertEquals(HomeStatus.SHOWING_RESULT, c.ui.value!!.view.status)
+        assertTrue("no rings are left on the plan in the result", vm.screenState.value.plannedPoints.none { HomeFlow.isRing(it.pointId) })
+        val advice = c.ui.value!!.view.advice as HomeRecommendation
+        assertNotNull(advice.best)
+
+        // I placed it: the node starts at the recommended spot; a tap corrects it; the scan there learns its radios.
+        assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary())
+        assertEquals(HomeStep.NEW_NODE, c.ui.value!!.session.step)
+        assertEquals(HomeModeController.Tap.PLACED_NODE, c.onTap(150f, 100f))
+        val node = house.node("mesh", 150 * scale, 100 * scale)
+        assertEquals(HomeModeController.Press.SCAN_STARTED, press(c, vm, listOf(router, node)))
+        val after = c.ui.value!!
+        assertEquals(HomeStep.MEASURE, after.session.step)
+        assertEquals(listOf("router", "node-1"), after.session.nodes.map { it.id })
+        assertTrue(after.session.nodes.all { it.known })
+        // Its radios are the strongest ones at its own position: the new node's, not the router's.
+        assertTrue(after.session.nodes.last().bssids.all { it.startsWith("mesh-") })
+    }
+
+    @Test
+    fun droppingTheActiveRingNeverOffersItAgainAndSurvivesARestart() {
+        val vm = viewModel()
+        val c = controller(vm)
+        c.enter()
+        setUpRouter(c, vm)
+        val ring = c.ui.value!!.view.activeRing!!
+        assertTrue(c.dropActiveRing())
+        assertTrue(c.ui.value!!.view.rings.none { kotlin.math.hypot((it.x - ring.x).toDouble(), (it.y - ring.y).toDouble()) * scale < 1.5 })
+        assertEquals(1, c.ui.value!!.session.blocked.size)
+        // A new controller on the same project directory picks the session up where it was.
+        val reopened = controller(viewModel())
+        assertEquals(HomeStep.MEASURE, reopened.ui.value!!.session.step)
+        assertEquals(1, reopened.ui.value!!.session.blocked.size)
+        assertEquals("Casa", reopened.ui.value!!.session.ssid)
+    }
+
+    @Test
+    fun theNetworkInTheSettingsSkipsTheQuestionAndAScanThatHearsNothingLearnsNothing() {
+        val vm = viewModel()
+        val c = controller(vm)
+        c.enter("Casa")
+        c.onTap((1.5 / scale).toFloat(), (1.5 / scale).toFloat())
+        press(c, vm, listOf(router))
+        assertTrue("no question: the network was already known", events.none { it is HomeModeController.Event.ChooseNetwork })
+        assertEquals(HomeStep.MEASURE, c.ui.value!!.session.step)
+
+        // A scan at the new node that hears none of the network's radios: nothing is learned.
+        val vm2 = viewModel()
+        val dir = folder.newFolder()
+        val c2 = controller(vm2, dir)
+        c2.enter("Casa")
+        c2.onTap(40f, 40f)
+        val request = c2.onPrimary()
+        assertEquals(HomeModeController.Press.SCAN_STARTED, request)
+        vm2.grantPendingScanAccess()
+        vm2.completeStopAndGoScan(listOf(WifiNetworkInfo("Vecina", "zz:00", -50, 5_180, "WPA2", emptyList(), "")))
+        assertEquals(HomeStep.ROUTER, c2.ui.value!!.session.step)
+        assertTrue(events.any { it is HomeModeController.Event.ChooseNetwork || it is HomeModeController.Event.NoRadios })
+    }
+
+    @Test
+    fun leavingClearsTheRingsAndKeepsTheSessionForLater() {
+        val vm = viewModel()
+        val c = controller(vm)
+        c.enter()
+        setUpRouter(c, vm)
+        assertTrue(vm.screenState.value.plannedPoints.any { HomeFlow.isRing(it.pointId) })
+        c.leave()
+        assertNull(c.ui.value)
+        assertFalse(c.active)
+        assertTrue(vm.screenState.value.plannedPoints.none { HomeFlow.isRing(it.pointId) })
+        // Coming back resumes at the same step with the same router.
+        c.enter()
+        assertEquals(HomeStep.MEASURE, c.ui.value!!.session.step)
+        assertTrue(c.ui.value!!.session.nodes.single().known)
+    }
+}
