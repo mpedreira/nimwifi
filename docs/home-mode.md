@@ -45,6 +45,21 @@ Entry: a setting (*Home mode*, off by default) adds *Home* to the project hub; t
 
 A run with two nodes in place starts at step 4 (mark both nodes) and runs the same way.
 
+## Second mode: validate my mesh (before / after)
+
+Once a node is placed, this mode answers *did it help, and where did it get worse?* It uses measurements the app already knows how to take, and needs no planner:
+
+- **How the "before" exists.** Measuring again at a point keeps its `pointId` and leaves the earlier scan untouched (see `docs/point-templates.md`), so the app already holds, per point, the readings from before and after. The user can name a snapshot (*Before the new node*), else the previous valid scan of each point is the baseline. Points measured only once are listed as *not comparable*.
+- **Per point, per band (5 and 6 GHz):** change in the strongest signal; a **dead band of ±3 dB** counts as *same*, because two scans of the same spot differ by that much on their own; and whether it crossed the coverage threshold (*now covered* / *no longer covered*).
+- **Summary:** points improved / same / worse, coverage % before and after per band, the worst regressions first, and an interpolated change map where each area is shaded only as far as measured points support it (faded beyond ~3 m from any point).
+- **Which node serves each point.** With the nodes and their BSSIDs marked, the summary says which node is now the strongest at each point, so a new node that serves nothing is visible at once.
+- **Performance, optional.** Points measured with *coverage + performance* carry Mbps and latency; if both scans have them, the same table shows the change. Signal alone can stay equal while throughput improves, because the backhaul got better; the app says so instead of calling it "no change".
+- **Close the loop with the planner.** If the node was placed after a recommendation, the result also shows *predicted vs measured* coverage per band. That tells the user how far to trust the next recommendation, and is the only honest way to validate the model on a real house.
+
+**Why it can get worse.** A new node changes which AP the phone prefers and can steal a point from a stronger node that was further away; and the user holds the phone differently. The summary lists these as *worse*, never hides them, and warns that the comparison is only fair with the same phone, the same SSID and bands, and similar time of day.
+
+**Where it fits.** It is independent of the planner and the screens of home mode: the comparison is plain Kotlin over two lists of scan points (`MeshComparison`), testable on the JVM with the same simulated houses (place a node in the simulation, re-measure, and check the verdict). It can be built and shipped before the rest of home mode, behind the same setting.
+
 ## Screens
 
 **Step bar replaces the dock in home mode.** `stopAndGoModeButton`, `continuousModeButton`, `measurePerformanceButton`, `addNoteButton` are hidden. What remains: *Back*, one primary button whose label and enabled state follow the step, and *Undo*. The status line above says what the primary button does now.
@@ -109,6 +124,7 @@ Each step is shippable behind the setting, off by default.
 
 0. **Editable thresholds** (all modes) — **done**: custom profile with two global numbers in the settings, wired to the map, guide, report and export, with tests. Per-band values and the backhaul minimum come later (see *Thresholds*).
 1. **Model and planner, JVM only** — **done** (`HomePlanner.kt`, `HomePlannerTest.kt`, branch `modo-casa-planificador`): signal fit, residual interpolation, reading-position selection, placement, gates, and the simulated-house tests; no UI. See *What the simulated houses show*.
+1c. **Mesh validation logic** (`MeshComparison`, JVM only): per-point change with the ±3 dB dead band, coverage crossings, summary, which node serves each point, predicted vs measured. Independent of the planner; can go first.
 2. **Session state and step machine**: `HomeSession`, the step transitions and their guards, as pure state with tests. Still no UI.
 3. **Screens**: step bar replacing the dock, router and node marking, active-ring flow, result overlay (zone and before/after).
 4. **Verification and second run**: marking placed nodes, identifying a node's BSSIDs at its position, recalculation with two nodes.
