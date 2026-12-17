@@ -1,0 +1,260 @@
+package com.mpedreira.nimwifi
+
+import kotlin.math.hypot
+
+/*
+ * Home mode, the part between the screen and the planner (docs/home-mode.md): the session that
+ * survives a restart, the steps and what each step allows, the translation between the app
+ * (pixels, scans) and the planner (metres, readings), and what the screen should show now.
+ *
+ * Plain Kotlin, no Android types, tested on the JVM.
+ */
+
+enum class HomeStep {
+    /** Tap the main router, then scan there to learn its radios. */
+    ROUTER,
+
+    /** One ring at a time to measure. */
+    MEASURE,
+
+    /** The recommendation. */
+    RESULT,
+
+    /** The user says the new node is placed: tap where, scan there to learn its radios, then measure again. */
+    NEW_NODE
+}
+
+/** A node the user marked on the plan, in floor-plan pixels. It is *known* once its radios were learned from a scan. */
+@JsonModel
+data class HomeNodeMark(val id: String, val x: Float, val y: Float, val bssids: List<String> = emptyList()) {
+    val known: Boolean get() = bssids.isNotEmpty()
+}
+
+@JsonModel
+data class HomeSpot(val x: Float, val y: Float)
+
+@JsonModel
+data class HomeSession(
+    /** The mesh's network, chosen before starting (the same for every later point). */
+    val ssid: String = "",
+    val step: HomeStep = HomeStep.ROUTER,
+    val nodes: List<HomeNodeMark> = emptyList(),
+    /** Spots the user dropped (*can't measure here*), in pixels: never suggested again. */
+    val blocked: List<HomeSpot> = emptyList(),
+    /** House limits, optional: polygon and parts to leave out, in pixels. Null = guess it from the readings. */
+    val outline: List<HomeSpot>? = null,
+    val holes: List<List<HomeSpot>> = emptyList()
+)
+
+/** Why a step refuses an action; the screen turns it into a sentence (or simply keeps the button disabled). */
+enum class HomeRefusal { WRONG_STEP, NO_NETWORK, NO_ROUTER, ROUTER_NOT_SCANNED, NOTHING_TO_MEASURE, NOT_READY, NO_RADIOS }
+
+sealed interface HomeMove {
+    data class Done(val session: HomeSession) : HomeMove
+    data class Refused(val reason: HomeRefusal) : HomeMove
+}
+
+/** The steps and what each allows. Every function returns the new session or the reason it is not allowed. */
+object HomeFlow {
+    const val ROUTER_POINT_ID = "home-router"
+    const val NEW_NODE_POINT_ID = "home-node"
+    const val RING_PREFIX = "home-ring-"
+    const val RING_BATCH_PREFIX = "home-"
+
+    fun isRing(pointId: String) = pointId.startsWith(RING_PREFIX)
+
+    /**
+     * A ring's id comes from where it is, so it is stable between replans and a new ring can never
+     * reuse the id of a point already measured (the planner keeps new rings away from those).
+     */
+    fun ringId(at: HomeSpot) = "$RING_PREFIX${Math.round(at.x)}-${Math.round(at.y)}"
+
+    /** Taps on the plan in the router step place (or move) the router, until its radios are learned. */
+    fun markRouter(s: HomeSession, x: Float, y: Float): HomeMove {
+        if (s.ssid.isBlank()) return HomeMove.Refused(HomeRefusal.NO_NETWORK)
+        if (s.step != HomeStep.ROUTER) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
+        if (s.nodes.any { it.known }) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
+        return HomeMove.Done(s.copy(nodes = listOf(HomeNodeMark("router", x, y))))
+    }
+
+    /** The scan at the router told which radios of the network are its: now the measuring can start. */
+    fun routerLearned(s: HomeSession, bssids: List<String>): HomeMove {
+        if (s.step != HomeStep.ROUTER) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
+        if (s.nodes.isEmpty()) return HomeMove.Refused(HomeRefusal.NO_ROUTER)
+        if (bssids.isEmpty()) return HomeMove.Refused(HomeRefusal.NO_RADIOS)
+        return HomeMove.Done(s.copy(step = HomeStep.MEASURE, nodes = s.nodes.map { if (it.id == "router") it.copy(bssids = bssids) else it }))
+    }
+
+    /** The user can correct which radios belong to a node (the proposal is only the strongest ones). */
+    fun correctRadios(s: HomeSession, nodeId: String, bssids: List<String>): HomeMove {
+        if (s.nodes.none { it.id == nodeId }) return HomeMove.Refused(HomeRefusal.NO_ROUTER)
+        if (bssids.isEmpty()) return HomeMove.Refused(HomeRefusal.NO_RADIOS)
+        return HomeMove.Done(s.copy(nodes = s.nodes.map { if (it.id == nodeId) it.copy(bssids = bssids) else it }))
+    }
+
+    /** *Can't measure here*: the spot is dropped for good and the rest is replanned. Only while measuring. */
+    fun drop(s: HomeSession, x: Float, y: Float): HomeMove {
+        if (s.step != HomeStep.MEASURE) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
+        return HomeMove.Done(s.copy(blocked = s.blocked + HomeSpot(x, y)))
+    }
+
+    /** The result can be opened once the planner has something to say. */
+    fun showResult(s: HomeSession, ready: Boolean): HomeMove {
+        if (s.step != HomeStep.MEASURE) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
+        if (!ready) return HomeMove.Refused(HomeRefusal.NOT_READY)
+        return HomeMove.Done(s.copy(step = HomeStep.RESULT))
+    }
+
+    fun backToMeasure(s: HomeSession): HomeMove =
+        if (s.step == HomeStep.RESULT) HomeMove.Done(s.copy(step = HomeStep.MEASURE)) else HomeMove.Refused(HomeRefusal.WRONG_STEP)
+
+    /** *I placed it*: the user taps where the new node went; its radios are learned by scanning there. */
+    fun placeNode(s: HomeSession, x: Float, y: Float): HomeMove {
+        if (s.step != HomeStep.RESULT && s.step != HomeStep.NEW_NODE) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
+        val keep = s.nodes.filter { it.known }
+        return HomeMove.Done(s.copy(step = HomeStep.NEW_NODE, nodes = keep + HomeNodeMark("node-${keep.size}", x, y)))
+    }
+
+    /** The scan at the new node told its radios. The next run starts: measure again with two nodes in place. */
+    fun newNodeLearned(s: HomeSession, bssids: List<String>): HomeMove {
+        if (s.step != HomeStep.NEW_NODE) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
+        val pending = s.nodes.lastOrNull { !it.known } ?: return HomeMove.Refused(HomeRefusal.NO_ROUTER)
+        if (bssids.isEmpty()) return HomeMove.Refused(HomeRefusal.NO_RADIOS)
+        return HomeMove.Done(s.copy(step = HomeStep.MEASURE, blocked = emptyList(), nodes = s.nodes.map { if (it.id == pending.id) it.copy(bssids = bssids) else it }))
+    }
+
+    /** What the button of the step does, for the screen. */
+    fun primary(s: HomeSession, hasActiveRing: Boolean, resultReady: Boolean): HomeAction = when (s.step) {
+        HomeStep.ROUTER -> when {
+            s.ssid.isBlank() || s.nodes.isEmpty() -> HomeAction.NONE
+            else -> HomeAction.SCAN_AT_NODE
+        }
+        HomeStep.MEASURE -> when {
+            resultReady -> HomeAction.SEE_RESULT
+            hasActiveRing -> HomeAction.MEASURE_HERE
+            else -> HomeAction.NONE
+        }
+        HomeStep.RESULT -> HomeAction.I_PLACED_IT
+        HomeStep.NEW_NODE -> if (s.nodes.any { !it.known }) HomeAction.SCAN_AT_NODE else HomeAction.NONE
+    }
+}
+
+enum class HomeAction { NONE, SCAN_AT_NODE, MEASURE_HERE, SEE_RESULT, I_PLACED_IT }
+
+/** Translation between the app (pixels, scans) and the planner (metres, readings). */
+object HomeBridge {
+    /** Metres per pixel in force: the floor's own, or the assumed one when the scale was skipped. */
+    fun scale(metersPerUnit: Double?): Double = FloorScalePolicy.forExport(metersPerUnit)
+
+    /** True when the scale was skipped: distances are approximate and the screen says so. */
+    fun approximate(metersPerUnit: Double?): Boolean = !FloorScalePolicy.isConfirmed(metersPerUnit)
+
+    /** The last valid scan of each physical point, as readings of the chosen network, in metres. */
+    fun readings(scanPoints: List<ScanPoint>, ssid: String, metersPerUnit: Double?): List<HomeReading> {
+        val k = scale(metersPerUnit)
+        return scanPoints.filter(SsidCoverage::isValidScan)
+            .groupBy { it.pointId ?: "${it.x.toInt()},${it.y.toInt()}" }
+            .values.map { scans -> scans.maxBy { it.timestamp } }
+            .map { p ->
+                HomeReading(p.x * k, p.y * k, p.wifiNetworks.filter { it.ssid == ssid }.mapNotNull { n ->
+                    WifiBands.of(n.frequency)?.let { HomeSignal(n.bssid.lowercase(), it, n.level) }
+                })
+            }
+    }
+
+    fun nodes(marks: List<HomeNodeMark>, metersPerUnit: Double?): List<HomeNode> {
+        val k = scale(metersPerUnit)
+        return marks.filter { it.known }.map { HomeNode(it.id, it.x * k, it.y * k, it.bssids.map(String::lowercase).toSet()) }
+    }
+
+    fun floor(map: MapInfo, metersPerUnit: Double?, session: HomeSession): HomeFloor {
+        val k = scale(metersPerUnit)
+        fun poly(p: List<HomeSpot>) = p.map { HomePoint(it.x * k, it.y * k) }
+        return HomeFloor(map.width * k, map.height * k, session.outline?.let(::poly), session.holes.map(::poly))
+    }
+
+    fun blocked(session: HomeSession, metersPerUnit: Double?): List<HomePoint> {
+        val k = scale(metersPerUnit)
+        return session.blocked.map { HomePoint(it.x * k, it.y * k) }
+    }
+
+    fun toPixel(p: HomePoint, metersPerUnit: Double?): HomeSpot {
+        val k = scale(metersPerUnit)
+        return HomeSpot((p.x / k).toFloat(), (p.y / k).toFloat())
+    }
+
+    /** The radios of a node, learned from a scan taken at it: the strongest of the network in each band. */
+    fun radiosAt(scan: ScanPoint, ssid: String): List<String> =
+        scan.wifiNetworks.filter { it.ssid == ssid }
+            .mapNotNull { n -> WifiBands.of(n.frequency)?.let { it to n } }
+            .groupBy({ it.first }, { it.second })
+            .map { (_, networks) -> networks.maxBy { it.level }.bssid.lowercase() }
+            .sorted()
+}
+
+/** What the screen should show right now. */
+data class HomeView(
+    val step: HomeStep,
+    val primary: HomeAction,
+    val status: HomeStatus,
+    /** Rings still to measure, in the order to walk, in pixels. */
+    val rings: List<PlannedPoint>,
+    val activeRing: PlannedPoint?,
+    val measured: Int,
+    val target: Int,
+    val advice: HomeAdvice?,
+    /** The scale was skipped: show that distances are approximate. */
+    val approximate: Boolean
+)
+
+enum class HomeStatus { NEED_NETWORK, MARK_ROUTER, SCAN_ROUTER, GO_TO_RING, NEED_MORE_SPOTS, RESULT_READY, SHOWING_RESULT, MARK_NEW_NODE, SCAN_NEW_NODE }
+
+object HomeCoach {
+    /**
+     * Everything the screen needs from the current data. Suggestions are recomputed from the
+     * readings every time, so the rings always follow what has been measured and dropped.
+     */
+    fun view(
+        session: HomeSession,
+        scanPoints: List<ScanPoint>,
+        map: MapInfo,
+        metersPerUnit: Double?,
+        params: HomeParams = HomeParams()
+    ): HomeView {
+        val approximate = HomeBridge.approximate(metersPerUnit)
+        fun result(step: HomeStep, status: HomeStatus, advice: HomeAdvice? = null, rings: List<PlannedPoint> = emptyList(), measured: Int = 0, ready: Boolean = false) =
+            HomeView(step, HomeFlow.primary(session, rings.isNotEmpty(), ready), status, rings, rings.firstOrNull(), measured, params.targetReadings, advice, approximate)
+
+        if (session.ssid.isBlank()) return result(session.step, HomeStatus.NEED_NETWORK)
+        val known = session.nodes.filter { it.known }
+        when {
+            session.step == HomeStep.ROUTER && session.nodes.isEmpty() -> return result(HomeStep.ROUTER, HomeStatus.MARK_ROUTER)
+            session.step == HomeStep.ROUTER -> return result(HomeStep.ROUTER, HomeStatus.SCAN_ROUTER)
+            session.step == HomeStep.NEW_NODE && session.nodes.all { it.known } -> return result(HomeStep.NEW_NODE, HomeStatus.MARK_NEW_NODE)
+            session.step == HomeStep.NEW_NODE -> return result(HomeStep.NEW_NODE, HomeStatus.SCAN_NEW_NODE)
+        }
+        val readings = HomeBridge.readings(scanPoints.filterNot { it.pointId == HomeFlow.ROUTER_POINT_ID || it.pointId == HomeFlow.NEW_NODE_POINT_ID }, session.ssid, metersPerUnit)
+        val input = HomeInput(
+            HomeBridge.floor(map, metersPerUnit, session), HomeBridge.nodes(known, metersPerUnit), readings, params,
+            HomeBridge.blocked(session, metersPerUnit)
+        )
+        val advice = HomePlanner.advise(input)
+        val ready = advice is HomeRecommendation
+        if (session.step == HomeStep.RESULT) return result(HomeStep.RESULT, HomeStatus.SHOWING_RESULT, advice, measured = readings.size, ready = true)
+
+        val spots = if (advice is NeedMoreReadings) advice.suggestions else emptyList()
+        val rings = spots.map { s ->
+            val at = HomeBridge.toPixel(HomePoint(s.x, s.y), metersPerUnit)
+            PlannedPoint(HomeFlow.ringId(at), "", at.x, at.y, batch = HomeFlow.RING_BATCH_PREFIX + "rings")
+        }
+        val status = when {
+            ready -> HomeStatus.RESULT_READY
+            rings.isNotEmpty() -> HomeStatus.GO_TO_RING
+            else -> HomeStatus.NEED_MORE_SPOTS
+        }
+        return result(HomeStep.MEASURE, status, advice, rings, readings.size, ready)
+    }
+
+    /** Distance between two spots in pixels; used to keep a ring that the user moved a little where they put it. */
+    fun distance(a: HomeSpot, b: HomeSpot) = hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble())
+}
