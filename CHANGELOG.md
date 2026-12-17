@@ -2,6 +2,14 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
+## Unreleased
+
+### Added
+- **Custom signal thresholds**: besides the *Handheld*, *Voice* and *Data* presets, the survey-guide settings offer *Custom* with your own two numbers (weak below / second AP, dBm; `67` is read as `−67`, anything outside −100…−30 is refused). They drive the map colours, the guide, the report verdict and the exported `requirements` (`rssiThresholdDbm`, `secondaryThresholdDbm`, `signalProfile: "custom"`), so the report and `wifianalisys` see the values actually used. Local to the device, like the other guide settings.
+
+### Changed
+- The report no longer works out the second-AP threshold from the profile's name: it receives the number in force (with no number it uses the preset, as before).
+
 ## 4.4.1 — 2026-12-10
 
 The first build with the updater. `v4.4.0` was tagged with the Gradle change for the `SELF_UPDATE` switch left out of its commit, so it does not build; it was never released. Everything listed under 4.4.0 is in 4.4.1.

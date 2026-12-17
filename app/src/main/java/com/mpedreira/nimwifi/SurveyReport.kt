@@ -192,6 +192,8 @@ object SurveyReport {
         selection: RunSelection = RunSelection.LATEST_PER_POINT,
         weakDbm: Int = SsidCoverage.DEFAULT_WEAK_DBM,
         profile: String = SignalProfile.DEFAULT.id,
+        /** Second-AP threshold in force; null: the preset of [profile] (a custom profile must pass its own). */
+        secondaryDbm: Int? = null,
         /** Only this run (a pass), or only runs started inside [fromMs]..[toMs] (a campaign). */
         runId: String? = null,
         fromMs: Long? = null,
@@ -208,6 +210,7 @@ object SurveyReport {
         requirements = requirements?.takeUnless { it.isEmpty },
         apNames = apNames,
         profile = profile,
+        secondaryDbm = secondaryDbm ?: SignalProfile.of(profile).secondaryDbm,
         selectionDetail = listOfNotNull(runId?.let { "run $it" },
             if (fromMs != null || toMs != null) "runs from ${fromMs ?: "start"} to ${toMs ?: "end"}" else null).joinToString("; ").ifEmpty { null },
         title = snapshot.title,
@@ -231,7 +234,7 @@ object SurveyReport {
                 runs = survey.activeRuns.size,
                 remeasuredPoints = (survey.activeRuns.groupBy(ActiveRun::pointId).filterValues { it.size > 1 }.keys +
                     survey.scanPoints.filter(SsidCoverage::isValidScan).groupBy(ScanPoint::pointId).filterValues { it.size > 1 }.keys).size,
-                ssids = ssidsFor(survey, chosenSsid).map { ssid -> section(ssid, survey, runs, weakDbm, selection, SignalProfile.of(profile).secondaryDbm, events, requirements, floor.name, apLabels) },
+                ssids = ssidsFor(survey, chosenSsid).map { ssid -> section(ssid, survey, runs, weakDbm, selection, secondaryDbm ?: SignalProfile.of(profile).secondaryDbm, events, requirements, floor.name, apLabels) },
                 // Also without active tests: roaming events without any SSID are shown there once.
                 unknownAssociation = section(null, survey, runs, weakDbm, selection, events = events)
                     .takeIf { it.runs.isNotEmpty() || it.apChanges.isNotEmpty() || it.outages.isNotEmpty() },

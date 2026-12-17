@@ -343,6 +343,10 @@
     <string name="guide_profile_pda">Terminales de mano (PDA): −67 dBm, segundo AP −72 dBm</string>
     <string name="guide_profile_voice">Voz: −67 dBm, segundo AP −67 dBm</string>
     <string name="guide_profile_data">Datos: −70 dBm, segundo AP −75 dBm</string>
+    <string name="guide_profile_custom">Personalizado: tus propios umbrales (también en el informe)</string>
+    <string name="guide_custom_primary">Débil por debajo de (dBm)</string>
+    <string name="guide_custom_secondary">Segundo AP (dBm)</string>
+    <string name="guide_custom_invalid">Escribe un nivel entre %1$d y %2$d dBm</string>
     <string name="action_back">Atrás</string>
     <string name="config_screen_hint">Pruebas, scripts, roaming y credenciales de este móvil. Importa un wiprober-config.json, una grabación .har del navegador o un ZIP de configuración (config + ficheros .har). Los valores de las credenciales nunca se muestran ni se exportan.</string>
     <string name="config_export">Exportar</string>

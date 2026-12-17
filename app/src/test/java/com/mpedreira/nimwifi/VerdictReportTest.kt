@@ -108,4 +108,19 @@ class VerdictReportTest {
         val planned = ops.getAsJsonArray("points").map { it.asJsonObject }.single { it["pointId"].asString == "c" }
         assertTrue("null is written as null, not 0", planned.getAsJsonArray("checks").all { it.asJsonObject["value"].isJsonNull })
     }
+
+    @Test
+    fun aCustomProfileReachesTheVerdictAndTheJson() {
+        val custom = SignalProfile.of("custom") // not a preset: the numbers must travel explicitly
+        assertEquals(SignalProfile.DEFAULT, custom)
+        val thresholds = SurveyGuideSettings(profile = "custom", customPrimaryDbm = -60, customSecondaryDbm = -64).sanitized().signal
+        val model = SurveyReport.build(snapshot, t0, "Ops", weakDbm = thresholds.primaryDbm, profile = thresholds.id, secondaryDbm = thresholds.secondaryDbm)
+        assertEquals(-64, model.secondaryDbm)
+        val applied = PerformanceExport.build(null, "Site.esx", t0, snapshot, model).getAsJsonObject("requirements")
+        assertEquals(listOf(-60, -64, "custom"), listOf(applied["rssiThresholdDbm"].asInt, applied["secondaryThresholdDbm"].asInt, applied["signalProfile"].asString))
+        val ops = model.floors.single().ssids.single { it.ssid == "Ops" }.verdict!!
+        assertTrue(ops.scope, "AP más fuerte ≥ -60 dBm" in ops.scope && "segundo AP (≥ -64 dBm)" in ops.scope)
+        // Without the explicit second threshold the preset's applies, as before.
+        assertEquals(-72, SurveyReport.build(snapshot, t0, "Ops", weakDbm = -67).secondaryDbm)
+    }
 }

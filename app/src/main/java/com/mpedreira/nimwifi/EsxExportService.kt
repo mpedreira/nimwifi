@@ -43,7 +43,7 @@ class EsxExportService(
         snapshot: ProjectExportSnapshot,
         bundleEsxName: String? = null,
         reportSsid: String = "",
-        reportProfile: SignalProfile = SignalProfile.DEFAULT
+        reportProfile: SignalThresholds = SignalProfile.DEFAULT.thresholds
     ) {
         StagedExport.removeStale(appContext.cacheDir)
         val exportDirectory = File(appContext.cacheDir, "${StagedExport.STAGING_PREFIX}${System.nanoTime()}")
@@ -85,7 +85,7 @@ class EsxExportService(
                 // profile (none: no verdict, BSSIDs alone, as before).
                 val imported = runCatching { WiproberConfigStore(appContext).load() }.getOrNull()
                 val apNames = imported?.apDirectory ?: ApDirectory.EMPTY
-                val reportModel = SurveyReport.build(snapshot, now, reportSsid, weakDbm = reportProfile.primaryDbm, profile = reportProfile.id,
+                val reportModel = SurveyReport.build(snapshot, now, reportSsid, weakDbm = reportProfile.primaryDbm, profile = reportProfile.id, secondaryDbm = reportProfile.secondaryDbm,
                     planImages = planImages(snapshot), requirements = imported?.requirements, apNames = apNames, ouiRegistry = ouiRegistry())
                 val performance = PerformanceExport.build(report, bundleEsxName, now, snapshot, reportModel, apNames)
                 // RC4 · 5: the report is written block by block to a staged file and streamed into the ZIP.

@@ -17,10 +17,14 @@ data class SurveyGuideSettings(
      * the primary network is SSID + band. Empty = every band (as before).
      */
     val bandFilter: String = "",
-    /** Signal profile ([SignalProfile]) that decides when a point's signal is weak. */
-    val profile: String = SignalProfile.DEFAULT.id
+    /** Signal profile ([SignalProfile], or [SignalProfile.CUSTOM_ID]) that decides when a point's signal is weak. */
+    val profile: String = SignalProfile.DEFAULT.id,
+    /** Thresholds of the custom profile (dBm); both are needed for [SignalProfile.CUSTOM_ID] to apply. */
+    val customPrimaryDbm: Int? = null,
+    val customSecondaryDbm: Int? = null
 ) {
-    val signal: SignalProfile get() = SignalProfile.of(profile)
+    /** The thresholds in force: the custom ones when chosen and complete, else the preset's. */
+    val signal: SignalThresholds get() = SignalThresholds.of(profile, customPrimaryDbm, customSecondaryDbm)
 
     /** The primary network's band, or null for every band. */
     val band: String? get() = bandFilter.ifEmpty { null }
@@ -31,8 +35,13 @@ data class SurveyGuideSettings(
             ?: DEFAULT_RADIUS_METERS,
         ssidFilter = ssidFilter.trim(),
         bandFilter = bandFilter.trim().takeIf { it in WifiBands.ORDER && ssidFilter.isNotBlank() }.orEmpty(),
-        profile = SignalProfile.of(profile).id
-    )
+        // «custom» only survives with both numbers: otherwise the settings fall back to a preset, never to a half-set one.
+        customPrimaryDbm = customPrimaryDbm?.coerceIn(SignalThresholds.MIN_DBM, SignalThresholds.MAX_DBM),
+        customSecondaryDbm = customSecondaryDbm?.coerceIn(SignalThresholds.MIN_DBM, SignalThresholds.MAX_DBM)
+    ).let { clean ->
+        val custom = profile.trim().lowercase() == SignalProfile.CUSTOM_ID && clean.customPrimaryDbm != null && clean.customSecondaryDbm != null
+        clean.copy(profile = if (custom) SignalProfile.CUSTOM_ID else SignalProfile.of(profile).id)
+    }
 
     companion object {
         const val DEFAULT_SPACING_METERS = 10.0
@@ -50,9 +59,33 @@ enum class SignalProfile(val id: String, val primaryDbm: Int, val secondaryDbm: 
     VOICE("voz", -67, -67),
     DATA("datos", -70, -75);
 
+    val thresholds: SignalThresholds get() = SignalThresholds(id, primaryDbm, secondaryDbm)
+
     companion object {
         val DEFAULT = PDA
+
+        /** Id of the user-edited profile; it is not an entry because its numbers live in the settings. */
+        const val CUSTOM_ID = "custom"
+
         fun of(id: String?): SignalProfile = entries.firstOrNull { it.id == id?.trim()?.lowercase() } ?: DEFAULT
+    }
+}
+
+/**
+ * The signal thresholds actually in force: a preset's or the user's own. Everything that judges a
+ * point (map colours, guide, report verdict, export) reads these two numbers, never the preset
+ * by its id, so a custom profile reaches all of them.
+ */
+data class SignalThresholds(val id: String, val primaryDbm: Int, val secondaryDbm: Int) {
+    companion object {
+        /** Range accepted for an edited threshold: anything outside is not a Wi-Fi signal level. */
+        const val MIN_DBM = -100
+        const val MAX_DBM = -30
+
+        fun of(profile: String?, customPrimary: Int? = null, customSecondary: Int? = null): SignalThresholds =
+            if (profile?.trim()?.lowercase() == SignalProfile.CUSTOM_ID && customPrimary != null && customSecondary != null) {
+                SignalThresholds(SignalProfile.CUSTOM_ID, customPrimary, customSecondary)
+            } else SignalProfile.of(profile).thresholds
     }
 }
 

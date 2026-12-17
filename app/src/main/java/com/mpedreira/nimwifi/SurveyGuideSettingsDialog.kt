@@ -21,7 +21,9 @@ class SurveyGuideSettingsStore(context: Context) {
             coverageRadiusMeters = prefs.getFloat(RADIUS, defaults.coverageRadiusMeters.toFloat()).toDouble(),
             ssidFilter = prefs.getString(SSID, null) ?: defaults.ssidFilter,
             bandFilter = prefs.getString(BAND, null) ?: defaults.bandFilter,
-            profile = prefs.getString(PROFILE, null) ?: defaults.profile
+            profile = prefs.getString(PROFILE, null) ?: defaults.profile,
+            customPrimaryDbm = if (prefs.contains(CUSTOM_PRIMARY)) prefs.getInt(CUSTOM_PRIMARY, 0) else null,
+            customSecondaryDbm = if (prefs.contains(CUSTOM_SECONDARY)) prefs.getInt(CUSTOM_SECONDARY, 0) else null
         ).sanitized()
     }
 
@@ -34,6 +36,9 @@ class SurveyGuideSettingsStore(context: Context) {
             putString(SSID, clean.ssidFilter)
             putString(BAND, clean.bandFilter)
             putString(PROFILE, clean.profile)
+            // The custom numbers are kept while a preset is chosen, so going back to «Custom» finds them.
+            clean.customPrimaryDbm?.let { putInt(CUSTOM_PRIMARY, it) } ?: remove(CUSTOM_PRIMARY)
+            clean.customSecondaryDbm?.let { putInt(CUSTOM_SECONDARY, it) } ?: remove(CUSTOM_SECONDARY)
         }
     }
 
@@ -60,6 +65,8 @@ class SurveyGuideSettingsStore(context: Context) {
         const val SSID = "ssid_filter"
         const val BAND = "band_filter"
         const val PROFILE = "signal_profile"
+        const val CUSTOM_PRIMARY = "custom_primary_dbm"
+        const val CUSTOM_SECONDARY = "custom_secondary_dbm"
     }
 }
 
@@ -73,16 +80,29 @@ object SurveyGuideSettingsDialog {
         val radius = view.findViewById<TextInputEditText>(R.id.guideRadius)
         val ssid = view.findViewById<TextInputEditText>(R.id.guideSsid)
         val profiles = view.findViewById<android.widget.RadioGroup>(R.id.guideProfile)
+        val customPrimary = view.findViewById<TextInputEditText>(R.id.guideCustomPrimary)
+        val customSecondary = view.findViewById<TextInputEditText>(R.id.guideCustomSecondary)
         val profileButtons = mapOf(
-            SignalProfile.PDA to R.id.guideProfilePda, SignalProfile.VOICE to R.id.guideProfileVoice, SignalProfile.DATA to R.id.guideProfileData
+            SignalProfile.PDA.id to R.id.guideProfilePda, SignalProfile.VOICE.id to R.id.guideProfileVoice,
+            SignalProfile.DATA.id to R.id.guideProfileData, SignalProfile.CUSTOM_ID to R.id.guideProfileCustom
         )
+        fun customChosen() = profiles.checkedRadioButtonId == R.id.guideProfileCustom
+        fun syncCustomFields() {
+            customPrimary.isEnabled = customChosen()
+            customSecondary.isEnabled = customChosen()
+        }
+        profiles.setOnCheckedChangeListener { _, _ -> syncCustomFields() }
 
         fun fill(settings: SurveyGuideSettings) {
             enabled.isChecked = settings.enabled
             spacing.setText(meters(settings.spacingMeters))
             radius.setText(meters(settings.coverageRadiusMeters))
             ssid.setText(settings.ssidFilter)
-            profiles.check(profileButtons.getValue(settings.signal))
+            profiles.check(profileButtons.getValue(settings.signal.id))
+            // Before any custom value exists the fields start from the thresholds in force.
+            customPrimary.setText(dbm(settings.customPrimaryDbm ?: settings.signal.primaryDbm))
+            customSecondary.setText(dbm(settings.customSecondaryDbm ?: settings.signal.secondaryDbm))
+            syncCustomFields()
         }
 
         val current = store.load()
@@ -90,31 +110,50 @@ object SurveyGuideSettingsDialog {
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.guide_settings_title)
             .setView(view)
-            .setPositiveButton(R.string.action_ok) { _, _ ->
-                store.save(
-                    SurveyGuideSettings(
-                        enabled = enabled.isChecked,
-                        spacingMeters = parse(spacing) ?: current.spacingMeters,
-                        coverageRadiusMeters = parse(radius) ?: current.coverageRadiusMeters,
-                        ssidFilter = ssid.text?.toString().orEmpty(),
-                        profile = profileButtons.entries.firstOrNull { it.value == profiles.checkedRadioButtonId }?.key?.id
-                            ?: current.profile
-                    )
-                )
-                onSaved()
-            }
+            .setPositiveButton(R.string.action_ok, null)
             .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(R.string.throughput_restore_defaults, null)
             .show()
+        // OK stays open while the custom numbers are not valid dBm levels, and says why.
+        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val primary = parseDbm(customPrimary)
+            val secondary = parseDbm(customSecondary)
+            if (customChosen() && (primary == null || secondary == null)) {
+                val message = activity.getString(R.string.guide_custom_invalid, SignalThresholds.MIN_DBM, SignalThresholds.MAX_DBM)
+                (if (primary == null) customPrimary else customSecondary).error = message
+                return@setOnClickListener
+            }
+            store.save(
+                SurveyGuideSettings(
+                    enabled = enabled.isChecked,
+                    spacingMeters = parse(spacing) ?: current.spacingMeters,
+                    coverageRadiusMeters = parse(radius) ?: current.coverageRadiusMeters,
+                    ssidFilter = ssid.text?.toString().orEmpty(),
+                    profile = profileButtons.entries.firstOrNull { it.value == profiles.checkedRadioButtonId }?.key ?: current.profile,
+                    // Kept even with a preset chosen, but only when both are valid.
+                    customPrimaryDbm = primary.takeIf { secondary != null } ?: current.customPrimaryDbm,
+                    customSecondaryDbm = secondary.takeIf { primary != null } ?: current.customSecondaryDbm
+                )
+            )
+            dialog.dismiss()
+            onSaved()
+        }
         // Keep the dialog open: restoring defaults only refills the fields.
         dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
             fill(SurveyGuideSettings(ssidFilter = ssid.text?.toString().orEmpty()))
         }
     }
 
+    /** A signal level in dBm: "-67" or "67" (the sign is implied), within [SignalThresholds.MIN_DBM]..[SignalThresholds.MAX_DBM]. */
+    private fun parseDbm(field: TextInputEditText): Int? =
+        field.text?.toString()?.trim()?.toIntOrNull()?.let { if (it > 0) -it else it }
+            ?.takeIf { it in SignalThresholds.MIN_DBM..SignalThresholds.MAX_DBM }
+
     /** Accepts "7.5" and "7,5". */
     private fun parse(field: TextInputEditText): Double? =
         field.text?.toString()?.trim()?.replace(',', '.')?.toDoubleOrNull()
+
+    private fun dbm(value: Int): String = String.format(Locale.ROOT, "%d", value)
 
     private fun meters(value: Double): String =
         if (value % 1.0 == 0.0) String.format(Locale.ROOT, "%d", value.toLong()) else String.format(Locale.ROOT, "%.1f", value)

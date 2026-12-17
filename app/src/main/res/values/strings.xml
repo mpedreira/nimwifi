@@ -343,6 +343,10 @@
     <string name="guide_profile_pda">Handheld scanners: −67 dBm, second AP −72 dBm</string>
     <string name="guide_profile_voice">Voice: −67 dBm, second AP −67 dBm</string>
     <string name="guide_profile_data">Data: −70 dBm, second AP −75 dBm</string>
+    <string name="guide_profile_custom">Custom: your own thresholds (also used in the report)</string>
+    <string name="guide_custom_primary">Weak below (dBm)</string>
+    <string name="guide_custom_secondary">Second AP (dBm)</string>
+    <string name="guide_custom_invalid">Enter a level between %1$d and %2$d dBm</string>
     <string name="action_back">Back</string>
     <string name="config_screen_hint">Tests, scripts, roaming and credentials imported on this phone. Import a wiprober-config.json, a browser .har or a configuration ZIP (config + .har files). Credential values are never shown nor exported.</string>
     <string name="config_export">Export</string>

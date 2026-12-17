@@ -143,4 +143,25 @@ class SurveyGuideTest {
         assertEquals(SignalProfile.PDA, SignalProfile.of("unknown"))
         assertEquals("datos", SurveyGuideSettings(profile = " Datos ").sanitized().profile)
     }
+
+    @Test
+    fun aCustomProfileCarriesItsOwnThresholdsEverywhereTheSignalIsRead() {
+        val custom = SurveyGuideSettings(profile = "custom", customPrimaryDbm = -62, customSecondaryDbm = -70).sanitized()
+        assertEquals(SignalThresholds("custom", -62, -70), custom.signal)
+        // A preset is unchanged by the numbers kept for «custom».
+        val preset = custom.copy(profile = "voz").sanitized()
+        assertEquals(SignalThresholds("voz", -67, -67), preset.signal)
+        assertEquals(-62, preset.customPrimaryDbm)
+    }
+
+    @Test
+    fun aHalfSetOrUnknownCustomProfileFallsBackToAPresetAndLevelsAreBounded() {
+        val half = SurveyGuideSettings(profile = "custom", customPrimaryDbm = -62).sanitized()
+        assertEquals(SignalProfile.PDA.id, half.profile)
+        assertEquals(SignalProfile.PDA.thresholds, half.signal)
+        val wild = SurveyGuideSettings(profile = "custom", customPrimaryDbm = -300, customSecondaryDbm = 20).sanitized()
+        assertEquals(SignalThresholds("custom", SignalThresholds.MIN_DBM, SignalThresholds.MAX_DBM), wild.signal)
+        // «custom» is not a preset: reading it as one falls back to the default.
+        assertEquals(SignalProfile.DEFAULT, SignalProfile.of("custom"))
+    }
 }
