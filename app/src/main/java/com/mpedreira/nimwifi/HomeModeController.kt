@@ -45,6 +45,9 @@ class HomeModeController(
          */
         data class PlacedIt(val x: Float, val y: Float, val nodes: List<HomeNodeMark>) : Event
 
+        /** A node's radios were learned: the layout of the measurement in force is now this one. */
+        data class LayoutChanged(val nodes: List<HomeNodeMark>) : Event
+
         /** The check measuring is done: the screen compares the new measurement with [baselineId]. */
         data class ShowComparison(val baselineId: String) : Event
     }
@@ -240,7 +243,9 @@ class HomeModeController(
             return false
         }
         val move = if (s.step == HomeStep.ROUTER) HomeFlow.routerLearned(s, s.ssid, radios) else HomeFlow.newNodeLearned(s, radios)
-        return apply(move) != null
+        val learned = apply(move)
+        learned?.let { _events.tryEmit(Event.LayoutChanged(it.nodes.filter { n -> n.known })) }
+        return learned != null
     }
 
     private fun recompute(state: SurveyScreenState) {

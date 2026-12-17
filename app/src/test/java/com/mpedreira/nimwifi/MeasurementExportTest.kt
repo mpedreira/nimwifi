@@ -124,6 +124,24 @@ class MeasurementExportZipTest {
     }
 
     @Test
+    fun aMeasurementCanCarryExtraFilesNextToTheThreeUsualOnes() {
+        val e = folder.newFile("e.esx").apply { writeText("ESX") }
+        val r = folder.newFile("r.html").apply { writeText("<html/>") }
+        val home = PerformanceExport.FolderBundle("Casa-1", "Casa-1.esx", e, "{}".toByteArray(), r, mapOf(HomeExport.FILE_NAME to """{"format":"wiprober-home"}""".toByteArray()))
+        val plain = PerformanceExport.FolderBundle("Casa-0", "Casa-0.esx", e, "{}".toByteArray(), r)
+        val out = folder.newFile("x.zip")
+        out.outputStream().use { PerformanceExport.writeFolders(it, listOf(plain, home)) }
+        java.util.zip.ZipFile(out).use { zip ->
+            val names = zip.entries().asSequence().map { it.name }.toSet()
+            assertTrue("Casa-1/wiprober-home.json" in names)
+            assertTrue("a measurement without home data has no such file", "Casa-0/wiprober-home.json" !in names)
+            assertEquals("""{"format":"wiprober-home"}""", zip.getInputStream(zip.getEntry("Casa-1/wiprober-home.json")).readBytes().decodeToString())
+        }
+        assertTrue("Casa-1/wiprober-home.json" in PerformanceExport.entryNames(home))
+        assertEquals(3, PerformanceExport.entryNames(plain).size)
+    }
+
+    @Test
     fun repeatedFoldersAreRefusedSoNothingIsOverwritten() {
         val a = bundle("same", "A")
         val error = runCatching { PerformanceExport.writeFolders(java.io.ByteArrayOutputStream(), listOf(a, a)) }.exceptionOrNull()

@@ -77,4 +77,47 @@ object MeasurementReport {
 
     /** The bands of a comparison that can be shown, in display order. */
     fun bands(result: MeshComparisonResult): List<String> = result.bands.map { it.band }
+
+    // --- Evolution: the coverage of every measurement, to draw and to read -----------------------------
+
+    /**
+     * Share of the scans of the continuous routes of a measurement with enough signal in a band.
+     * Null when no route scan heard the band (nothing was measured: it is not a 0 %).
+     */
+    fun routeCoverage(data: MeasurementData, ssid: String, band: String, coverageMinDbm: Int): BandCoverage? {
+        val scans = data.continuousScanSessions.filterNot { it.importedFromEsx }.flatMap { it.scanResults }
+        val strongest = scans.map { scan ->
+            scan.wifiNetworks.filter { it.ssid == ssid && WifiBands.of(it.frequency) == band }.maxOfOrNull { it.level }
+        }
+        if (strongest.none { it != null }) return null
+        return BandCoverage(band, scans.size, strongest.count { it != null && it >= coverageMinDbm })
+    }
+
+    /** One line of the chart: a band measured by points or by routes, one value per measurement (null = not heard). */
+    data class Series(val band: String, val routes: Boolean, val values: List<Double?>) {
+        val name: String get() = "$band GHz" + if (routes) " ~" else ""
+    }
+
+    data class Evolution(val labels: List<String>, val points: List<Int>, val routeScans: List<Int>, val series: List<Series>)
+
+    /**
+     * The evolution of a plan: for each measurement, in order, the coverage by points and by routes per
+     * band. Bands nobody heard in any measurement have no line. [labels] are one short text per measurement.
+     */
+    fun evolution(
+        measurements: List<Pair<String, MeasurementData>>, ssid: String, metersPerUnit: Double?, coverageMinDbm: Int,
+        bands: List<String> = listOf(WifiBands.B5, WifiBands.B6)
+    ): Evolution {
+        val point = measurements.map { (_, d) -> summary(d, ssid, metersPerUnit, coverageMinDbm, bands) }
+        val routes = measurements.map { (_, d) -> bands.associateWith { routeCoverage(d, ssid, it, coverageMinDbm) } }
+        val series = buildList {
+            for (band in bands) {
+                val byPoints = point.map { s -> s.bands.firstOrNull { it.band == band }?.pct }
+                if (byPoints.any { it != null }) add(Series(band, false, byPoints))
+                val byRoutes = routes.map { it.getValue(band)?.pct }
+                if (byRoutes.any { it != null }) add(Series(band, true, byRoutes))
+            }
+        }
+        return Evolution(measurements.map { it.first }, point.map { it.points }, routes.map { r -> r.values.filterNotNull().maxOfOrNull { it.points } ?: 0 }, series)
+    }
 }

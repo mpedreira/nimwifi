@@ -20,7 +20,14 @@ import java.util.TimeZone
  * Pure: it only builds, for each moment, the snapshot to export.
  */
 object MeasurementExport {
-    data class Entry(val folder: String, val snapshot: ProjectExportSnapshot)
+    /**
+     * [inForce]: the measurement each floor shows in this folder (floors that never used dated
+     * measurements are not in it). [extras]: files to add beside the three usual ones, set by the caller.
+     */
+    data class Entry(
+        val folder: String, val snapshot: ProjectExportSnapshot,
+        val inForce: Map<String, MeasurementMeta> = emptyMap(), val extras: Map<String, ByteArray> = emptyMap()
+    )
 
     /** The history of one floor: its index of measurements and how to read the data of one. */
     class FloorHistory(val index: MeasurementIndex, val load: (measurementId: String) -> MeasurementData)
@@ -37,10 +44,11 @@ object MeasurementExport {
             .map { (label, times) -> label to times.max() }
             .sortedBy { it.second }
         return moments.map { (label, moment) ->
+            val chosen = mutableMapOf<String, MeasurementMeta>()
             val snapshot = live.copy(floors = live.floors.map { floor ->
                 val history = histories[floor.id] ?: return@map floor
                 val sorted = history.index.measurements.sortedBy { it.createdAt }
-                val inForce = sorted.lastOrNull { it.createdAt <= moment } ?: sorted.first()
+                val inForce = (sorted.lastOrNull { it.createdAt <= moment } ?: sorted.first()).also { chosen[floor.id] = it }
                 val data = history.load(inForce.id)
                 floor.copy(survey = floor.survey.copy(
                     scanPoints = data.scanPoints,
@@ -49,7 +57,7 @@ object MeasurementExport {
                     plannedPoints = data.plannedPoints
                 ))
             })
-            Entry("${folderSafe(live.title)}-$label", snapshot)
+            Entry("${folderSafe(live.title)}-$label", snapshot, chosen)
         }
     }
 

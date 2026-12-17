@@ -32,7 +32,9 @@ internal class SurveyHomeMode(
     /** Starts a new dated measurement with the given node layout and tells which one was left (the baseline). */
     private val startMeasurement: (name: String, nodes: List<MeasurementNode>, then: (baselineId: String?) -> Unit) -> Unit,
     /** Compares the measurement left (baseline) with the active one. */
-    private val showComparison: (baselineId: String) -> Unit
+    private val showComparison: (baselineId: String) -> Unit,
+    /** Saves the node layout with a measurement (null: the active one), so two dates can be explained. */
+    private val saveLayout: (measurementId: String?, nodes: List<MeasurementNode>) -> Unit
 ) {
     private var controller: HomeModeController? = null
     private var jobs = emptyList<Job>()
@@ -312,8 +314,13 @@ internal class SurveyHomeMode(
                 // The layout the measurement being left was taken with, so two dates can be explained.
                 val layout = event.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) }
                 startMeasurement(activity.getString(R.string.home_check_measurement_name), layout) { baseline ->
+                    // The measurement that was left was taken with these nodes (the new one is not in yet).
+                    if (baseline != null) saveLayout(baseline, layout)
                     if (baseline != null) controller?.checkStarted(baseline, event.x, event.y)
                 }
+            }
+            is HomeModeController.Event.LayoutChanged -> {
+                saveLayout(null, event.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) })
             }
             is HomeModeController.Event.ShowComparison -> showComparison(event.baselineId)
         }

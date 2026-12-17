@@ -43,7 +43,9 @@ class EsxExportService(
         snapshot: ProjectExportSnapshot,
         bundleEsxName: String? = null,
         reportSsid: String = "",
-        reportProfile: SignalThresholds = SignalProfile.DEFAULT.thresholds
+        reportProfile: SignalThresholds = SignalProfile.DEFAULT.thresholds,
+        /** Extra files of the bundle (name → bytes), e.g. what home mode adds. Only in a bundle. */
+        extraEntries: Map<String, ByteArray> = emptyMap()
     ) {
         StagedExport.removeStale(appContext.cacheDir)
         val exportDirectory = File(appContext.cacheDir, "${StagedExport.STAGING_PREFIX}${System.nanoTime()}")
@@ -97,11 +99,12 @@ class EsxExportService(
                         bundleEsxName,
                         completeArchive,
                         PerformanceExport.toBytes(performance),
-                        reportFile
+                        reportFile,
+                        extraEntries
                     )
                 }
                 reportFile.delete()
-                StagedExport.verifyZip(bundleArchive, setOf(bundleEsxName, PerformanceExport.FILE_NAME, SurveyReport.FILE_NAME), nestedEsx = bundleEsxName)
+                StagedExport.verifyZip(bundleArchive, setOf(bundleEsxName, PerformanceExport.FILE_NAME, SurveyReport.FILE_NAME) + extraEntries.keys, nestedEsx = bundleEsxName)
                 bundleArchive
             } else {
                 StagedExport.verifyZip(completeArchive, setOf(StagedExport.ESX_PROJECT_ENTRY))
@@ -159,7 +162,7 @@ class EsxExportService(
                 val performance = PerformanceExport.build(report, esxName, now, snapshot, reportModel, apNames)
                 val reportFile = File(partDirectory, SurveyReport.FILE_NAME)
                 reportFile.outputStream().buffered().writer(Charsets.UTF_8).use { SurveyReport.writeTo(reportModel, it) }
-                PerformanceExport.FolderBundle(entry.folder, esxName, completeArchive, PerformanceExport.toBytes(performance), reportFile)
+                PerformanceExport.FolderBundle(entry.folder, esxName, completeArchive, PerformanceExport.toBytes(performance), reportFile, entry.extras)
             }
             bundleArchive.outputStream().buffered().use { PerformanceExport.writeFolders(it, bundles) }
             bundles.forEach { b ->

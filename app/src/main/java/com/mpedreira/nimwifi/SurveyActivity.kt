@@ -139,7 +139,8 @@ class SurveyActivity : AppCompatActivity() {
             settingsSsid = { surveyGuideStore.load().ssidFilter },
             rememberSsid = { ssid -> surveyGuideStore.save(surveyGuideStore.load().copy(ssidFilter = ssid)) },
             startMeasurement = { name, nodes, then -> measurements.startNew(name, "", nodes, copyPoints = true, then = then) },
-            showComparison = { baseline -> measurements.compare(baseline) }
+            showComparison = { baseline -> measurements.compare(baseline) },
+            saveLayout = { id, nodes -> measurements.setLayout(id, nodes) }
         )
     }
 
@@ -1203,20 +1204,28 @@ class SurveyActivity : AppCompatActivity() {
                                 floor.id to MeasurementExport.FloorHistory(index) { id -> store.load(floor.id, id, data) }
                             }
                         }.toMap()
+                        // What only home mode knows goes in its own file beside the others; none if it was never used.
+                        val sessions = HomeSessionStore(projectRepository.directoryOf(projectId))
+                            .let { homeStore -> projectSnapshot.floors.associate { it.id to homeStore.load(it.id) } }
+                        fun homeFile(esxName: String, snapshot: ProjectExportSnapshot, inForce: Map<String, MeasurementMeta>): Map<String, ByteArray> =
+                            HomeExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { HomeExport.FloorInput(it, sessions[it.id], inForce[it.id]) })
+                                ?.let { mapOf(HomeExport.FILE_NAME to HomeExport.toBytes(it)) }.orEmpty()
                         if (bundle && histories.isNotEmpty() && histories.values.sumOf { it.index.measurements.size } > histories.size) {
                             service.exportMeasurements(
                                 destination,
-                                MeasurementExport.entries(projectSnapshot, histories),
+                                MeasurementExport.entries(projectSnapshot, histories).map { it.copy(extras = homeFile("${it.folder}.esx", it.snapshot, it.inForce)) },
                                 reportSsid = surveyGuideStore.load().ssidFilter,
                                 reportProfile = surveyGuideStore.load().signal
                             )
                         } else {
+                            val esxName = "${exportFileTitle()}.esx"
                             service.export(
                                 destination,
                                 projectSnapshot,
-                                bundleEsxName = if (bundle) "${exportFileTitle()}.esx" else null,
+                                bundleEsxName = if (bundle) esxName else null,
                                 reportSsid = surveyGuideStore.load().ssidFilter,
-                                reportProfile = surveyGuideStore.load().signal
+                                reportProfile = surveyGuideStore.load().signal,
+                                extraEntries = if (bundle) homeFile(esxName, projectSnapshot, histories.mapValues { it.value.index.active }) else emptyMap()
                             )
                         }
                     }

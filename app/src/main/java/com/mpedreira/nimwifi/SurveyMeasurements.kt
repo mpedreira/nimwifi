@@ -178,6 +178,17 @@ internal class SurveyMeasurements(
             .show()
     }
 
+    /** Saves the node layout with a measurement (null: the active one): it is what explains a change between two dates. */
+    fun setLayout(measurementId: String?, nodes: List<MeasurementNode>) {
+        val (s, floorId) = store() ?: return
+        val live = viewModel.measurementData()
+        activity.lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { s.update(floorId, measurementId ?: s.index(floorId, live).activeId, live, nodes = nodes) }
+            }
+        }
+    }
+
     // --- Evolution and comparison ------------------------------------------------------------------------
 
     private fun evolution() {

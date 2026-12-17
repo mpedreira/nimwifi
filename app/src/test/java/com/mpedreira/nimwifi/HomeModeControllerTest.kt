@@ -63,6 +63,10 @@ class HomeModeControllerTest {
         val ask = events.filterIsInstance<HomeModeController.Event.ChooseNetwork>().single()
         assertEquals("Casa", ask.choices.first().ssid)
         c.networkChosen("Casa")
+        // The layout of the measurement in force is told as soon as the router's radios are known.
+        val layout = events.filterIsInstance<HomeModeController.Event.LayoutChanged>().last()
+        assertEquals(listOf("router"), layout.nodes.map { it.id })
+        assertTrue(layout.nodes.single().known)
     }
 
     @Test

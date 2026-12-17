@@ -77,3 +77,47 @@ class ComparisonMarkersTest {
         assertTrue(MeasurementReport.markers(result, "2.4").isEmpty())
     }
 }
+
+class EvolutionTest {
+    private fun net(ssid: String, bssid: String, level: Int, freq: Int) = WifiNetworkInfo(ssid, bssid, level, freq, "WPA2", emptyList(), "")
+    private fun scan(id: String, vararg n: WifiNetworkInfo) = ScanPoint(1, 1f, 1f, n.toList(), pointId = id)
+    private fun route(vararg levels: Int?) = ContinuousScanSession(
+        "r", 1, 2, emptyList(),
+        levels.mapIndexed { i, l -> ScanResultWrapper(i.toLong(), 100, if (l == null) emptyList() else listOf(net("Casa", "x", l, 5_180))) }
+    )
+
+    @Test
+    fun routesCountTheirScansAndAnUnheardBandIsNotAZero() {
+        val data = MeasurementData(continuousScanSessions = listOf(route(-50, -60, -80, null)))
+        val c = MeasurementReport.routeCoverage(data, "Casa", "5", -67)!!
+        assertEquals(4, c.points) // the scan that heard nothing counts: it is in the route
+        assertEquals(2, c.covered)
+        assertEquals(50.0, c.pct, 0.0)
+        assertEquals(null, MeasurementReport.routeCoverage(data, "Casa", "6", -67))
+        assertEquals(null, MeasurementReport.routeCoverage(MeasurementData(), "Casa", "5", -67))
+    }
+
+    @Test
+    fun theEvolutionHasOneValuePerMeasurementForPointsAndForRoutes() {
+        val weak = MeasurementData(scanPoints = (1..4).map { scan("p$it", net("Casa", "r", -80, 5_180)) }, continuousScanSessions = listOf(route(-80, -80)))
+        val strong = MeasurementData(scanPoints = (1..4).map { scan("p$it", net("Casa", "r", -55, 5_180)) }, continuousScanSessions = listOf(route(-55, -80)))
+        val e = MeasurementReport.evolution(listOf("1 dic" to weak, "17 dic" to strong), "Casa", 0.05, -67)
+        assertEquals(listOf("1 dic", "17 dic"), e.labels)
+        assertEquals(listOf(4, 4), e.points)
+        val byPoints = e.series.single { it.band == "5" && !it.routes }
+        val byRoutes = e.series.single { it.band == "5" && it.routes }
+        assertEquals(listOf(0.0, 100.0), byPoints.values)
+        assertEquals(listOf(0.0, 50.0), byRoutes.values)
+        assertTrue(e.series.none { it.band == "6" }) // nobody heard 6 GHz: no line, not a flat zero
+        assertEquals("5 GHz", byPoints.name)
+        assertEquals("5 GHz ~", byRoutes.name)
+    }
+
+    @Test
+    fun aMeasurementWithoutARouteLeavesAGapInTheRouteLineNotAZero() {
+        val a = MeasurementData(scanPoints = listOf(scan("p", net("Casa", "r", -55, 5_180))), continuousScanSessions = listOf(route(-55)))
+        val b = MeasurementData(scanPoints = listOf(scan("p", net("Casa", "r", -55, 5_180))))
+        val e = MeasurementReport.evolution(listOf("a" to a, "b" to b), "Casa", 0.05, -67)
+        assertEquals(listOf(100.0, null), e.series.single { it.routes }.values)
+    }
+}

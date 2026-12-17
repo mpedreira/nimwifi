@@ -279,18 +279,23 @@ object PerformanceExport {
 
     /** Writes the export bundle: the ESX archive untouched plus the performance file and the readable report. */
     fun writeBundle(output: OutputStream, esxFileName: String, esxArchive: File, performanceJson: ByteArray, reportHtml: ByteArray? = null) =
-        writeEntries(output, esxFileName, esxArchive, performanceJson, reportHtml?.let { bytes -> { zip: OutputStream -> zip.write(bytes) } })
+        writeEntries(output, esxFileName, esxArchive, performanceJson, emptyMap(), reportHtml?.let { bytes -> { zip: OutputStream -> zip.write(bytes) } })
 
     /** RC4 · 5: the report streamed from a staged file, never held in memory whole. */
-    fun writeBundle(output: OutputStream, esxFileName: String, esxArchive: File, performanceJson: ByteArray, reportHtml: File) =
-        writeEntries(output, esxFileName, esxArchive, performanceJson) { zip: OutputStream -> reportHtml.inputStream().use { it.copyTo(zip, 64 * 1024) } }
+    fun writeBundle(output: OutputStream, esxFileName: String, esxArchive: File, performanceJson: ByteArray, reportHtml: File, extras: Map<String, ByteArray> = emptyMap()) =
+        writeEntries(output, esxFileName, esxArchive, performanceJson, extras) { zip: OutputStream -> reportHtml.inputStream().use { it.copyTo(zip, 64 * 1024) } }
 
     /** One measurement of a multi-measurement export: the same three files as a single export, in a folder. */
-    class FolderBundle(val folder: String, val esxFileName: String, val esxArchive: File, val performanceJson: ByteArray, val reportHtml: File)
+    class FolderBundle(
+        val folder: String, val esxFileName: String, val esxArchive: File, val performanceJson: ByteArray, val reportHtml: File,
+        /** Extra files of the measurement (name inside the folder → bytes). */
+        val extras: Map<String, ByteArray> = emptyMap()
+    )
 
     /** The names a verified bundle must hold, with the folder in front. */
     fun entryNames(bundle: FolderBundle): Set<String> =
-        setOf("${bundle.folder}/${bundle.esxFileName}", "${bundle.folder}/$FILE_NAME", "${bundle.folder}/${SurveyReport.FILE_NAME}")
+        setOf("${bundle.folder}/${bundle.esxFileName}", "${bundle.folder}/$FILE_NAME", "${bundle.folder}/${SurveyReport.FILE_NAME}") +
+            bundle.extras.keys.map { "${bundle.folder}/$it" }
 
     /**
      * Writes several measurements into one archive, one folder each (`<folder>/<name>.esx`,
@@ -309,11 +314,16 @@ object PerformanceExport {
                 zip.putNextEntry(ZipEntry("${b.folder}/${SurveyReport.FILE_NAME}"))
                 b.reportHtml.inputStream().use { it.copyTo(zip, 64 * 1024) }
                 zip.closeEntry()
+                for ((name, bytes) in b.extras) {
+                    zip.putNextEntry(ZipEntry("${b.folder}/$name"))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
             }
         }
     }
 
-    private fun writeEntries(output: OutputStream, esxFileName: String, esxArchive: File, performanceJson: ByteArray, writeReport: ((OutputStream) -> Unit)?) {
+    private fun writeEntries(output: OutputStream, esxFileName: String, esxArchive: File, performanceJson: ByteArray, extras: Map<String, ByteArray>, writeReport: ((OutputStream) -> Unit)?) {
         ZipOutputStream(output).use { zip ->
             zip.putNextEntry(ZipEntry(esxFileName))
             esxArchive.inputStream().use { it.copyTo(zip, 64 * 1024) }
@@ -324,6 +334,12 @@ object PerformanceExport {
             writeReport?.let { write ->
                 zip.putNextEntry(ZipEntry(SurveyReport.FILE_NAME))
                 write(zip)
+                zip.closeEntry()
+            }
+            // What only a mode knows (e.g. wiprober-home.json): its own file next to the others.
+            for ((name, bytes) in extras) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
                 zip.closeEntry()
             }
         }
