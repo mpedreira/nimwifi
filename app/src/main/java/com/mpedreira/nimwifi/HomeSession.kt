@@ -35,7 +35,9 @@ data class HomeSpot(val x: Float, val y: Float)
 
 @JsonModel
 data class HomeSession(
-    /** The mesh's network, chosen before starting (the same for every later point). */
+    /** Home mode is on for this floor; the data is kept when the user goes to another mode. */
+    val active: Boolean = true,
+    /** The mesh's network: the one in the guide settings if it is set, else learned from the scan at the router. */
     val ssid: String = "",
     val step: HomeStep = HomeStep.ROUTER,
     val nodes: List<HomeNodeMark> = emptyList(),
@@ -71,18 +73,21 @@ object HomeFlow {
 
     /** Taps on the plan in the router step place (or move) the router, until its radios are learned. */
     fun markRouter(s: HomeSession, x: Float, y: Float): HomeMove {
-        if (s.ssid.isBlank()) return HomeMove.Refused(HomeRefusal.NO_NETWORK)
         if (s.step != HomeStep.ROUTER) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
         if (s.nodes.any { it.known }) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
         return HomeMove.Done(s.copy(nodes = listOf(HomeNodeMark("router", x, y))))
     }
 
-    /** The scan at the router told which radios of the network are its: now the measuring can start. */
-    fun routerLearned(s: HomeSession, bssids: List<String>): HomeMove {
+    /**
+     * The scan at the router told the network and which of its radios are the router's: now the
+     * measuring can start. [ssid] is the network chosen (or confirmed) from that scan.
+     */
+    fun routerLearned(s: HomeSession, ssid: String, bssids: List<String>): HomeMove {
         if (s.step != HomeStep.ROUTER) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
         if (s.nodes.isEmpty()) return HomeMove.Refused(HomeRefusal.NO_ROUTER)
+        if (ssid.isBlank()) return HomeMove.Refused(HomeRefusal.NO_NETWORK)
         if (bssids.isEmpty()) return HomeMove.Refused(HomeRefusal.NO_RADIOS)
-        return HomeMove.Done(s.copy(step = HomeStep.MEASURE, nodes = s.nodes.map { if (it.id == "router") it.copy(bssids = bssids) else it }))
+        return HomeMove.Done(s.copy(ssid = ssid, step = HomeStep.MEASURE, nodes = s.nodes.map { if (it.id == "router") it.copy(bssids = bssids) else it }))
     }
 
     /** The user can correct which radios belong to a node (the proposal is only the strongest ones). */
@@ -125,10 +130,7 @@ object HomeFlow {
 
     /** What the button of the step does, for the screen. */
     fun primary(s: HomeSession, hasActiveRing: Boolean, resultReady: Boolean): HomeAction = when (s.step) {
-        HomeStep.ROUTER -> when {
-            s.ssid.isBlank() || s.nodes.isEmpty() -> HomeAction.NONE
-            else -> HomeAction.SCAN_AT_NODE
-        }
+        HomeStep.ROUTER -> if (s.nodes.isEmpty()) HomeAction.NONE else HomeAction.SCAN_AT_NODE
         HomeStep.MEASURE -> when {
             resultReady -> HomeAction.SEE_RESULT
             hasActiveRing -> HomeAction.MEASURE_HERE
@@ -183,6 +185,18 @@ object HomeBridge {
         return HomeSpot((p.x / k).toFloat(), (p.y / k).toFloat())
     }
 
+    /** A network heard at a spot: what the user picks from when the app does not know the mesh's name yet. */
+    data class NetworkChoice(val ssid: String, val bands: List<String>, val strongestDbm: Int)
+
+    /**
+     * The networks heard in a scan at the router, most likely the mesh first: one that spans several
+     * bands (a mesh shares its name across them) and is the strongest there.
+     */
+    fun networkChoices(scan: ScanPoint): List<NetworkChoice> =
+        scan.wifiNetworks.filter { it.ssid.isNotBlank() }.groupBy { it.ssid }
+            .map { (ssid, nets) -> NetworkChoice(ssid, nets.mapNotNull { WifiBands.of(it.frequency) }.distinct().sorted(), nets.maxOf { it.level }) }
+            .sortedWith(compareByDescending<NetworkChoice> { it.bands.size }.thenByDescending { it.strongestDbm }.thenBy { it.ssid })
+
     /** The radios of a node, learned from a scan taken at it: the strongest of the network in each band. */
     fun radiosAt(scan: ScanPoint, ssid: String): List<String> =
         scan.wifiNetworks.filter { it.ssid == ssid }
@@ -225,7 +239,6 @@ object HomeCoach {
         fun result(step: HomeStep, status: HomeStatus, advice: HomeAdvice? = null, rings: List<PlannedPoint> = emptyList(), measured: Int = 0, ready: Boolean = false) =
             HomeView(step, HomeFlow.primary(session, rings.isNotEmpty(), ready), status, rings, rings.firstOrNull(), measured, params.targetReadings, advice, approximate)
 
-        if (session.ssid.isBlank()) return result(session.step, HomeStatus.NEED_NETWORK)
         val known = session.nodes.filter { it.known }
         when {
             session.step == HomeStep.ROUTER && session.nodes.isEmpty() -> return result(HomeStep.ROUTER, HomeStatus.MARK_ROUTER)
@@ -233,6 +246,7 @@ object HomeCoach {
             session.step == HomeStep.NEW_NODE && session.nodes.all { it.known } -> return result(HomeStep.NEW_NODE, HomeStatus.MARK_NEW_NODE)
             session.step == HomeStep.NEW_NODE -> return result(HomeStep.NEW_NODE, HomeStatus.SCAN_NEW_NODE)
         }
+        if (session.ssid.isBlank()) return result(session.step, HomeStatus.NEED_NETWORK)
         val readings = HomeBridge.readings(scanPoints.filterNot { it.pointId == HomeFlow.ROUTER_POINT_ID || it.pointId == HomeFlow.NEW_NODE_POINT_ID }, session.ssid, metersPerUnit)
         val input = HomeInput(
             HomeBridge.floor(map, metersPerUnit, session), HomeBridge.nodes(known, metersPerUnit), readings, params,

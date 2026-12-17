@@ -11,22 +11,23 @@ class HomeSessionTest {
     private fun done(m: HomeMove) = (m as? HomeMove.Done)?.session ?: error("refused: $m")
     private fun refused(m: HomeMove) = (m as? HomeMove.Refused)?.reason ?: error("expected a refusal, got $m")
 
-    private val started = HomeSession(ssid = "Casa")
-    private val measuring = done(HomeFlow.routerLearned(done(HomeFlow.markRouter(started, 10f, 10f)), listOf("r-5", "r-6")))
+    private val started = HomeSession()
+    private val measuring = done(HomeFlow.routerLearned(done(HomeFlow.markRouter(started, 10f, 10f)), "Casa", listOf("r-5", "r-6")))
 
     // --- The steps and their guards -------------------------------------------------------------
 
     @Test
     fun theRouterIsMarkedMovedAndLearnedBeforeAnyMeasuring() {
-        assertEquals(HomeRefusal.NO_NETWORK, refused(HomeFlow.markRouter(HomeSession(), 1f, 1f)))
         val marked = done(HomeFlow.markRouter(started, 10f, 10f))
         assertEquals(HomeStep.ROUTER, marked.step)
         assertFalse(marked.nodes.single().known)
         // Until its radios are learned the router can still be moved by tapping elsewhere.
         assertEquals(20f, done(HomeFlow.markRouter(marked, 20f, 5f)).nodes.single().x)
-        assertEquals(HomeRefusal.NO_RADIOS, refused(HomeFlow.routerLearned(marked, emptyList())))
-        assertEquals(HomeRefusal.NO_ROUTER, refused(HomeFlow.routerLearned(started, listOf("r"))))
+        assertEquals(HomeRefusal.NO_RADIOS, refused(HomeFlow.routerLearned(marked, "Casa", emptyList())))
+        assertEquals(HomeRefusal.NO_NETWORK, refused(HomeFlow.routerLearned(marked, " ", listOf("r"))))
+        assertEquals(HomeRefusal.NO_ROUTER, refused(HomeFlow.routerLearned(started, "Casa", listOf("r"))))
         assertEquals(HomeStep.MEASURE, measuring.step)
+        assertEquals("Casa", measuring.ssid) // the network is learned together with the router
         assertTrue(measuring.nodes.single().known)
         // Once learned, tapping the plan does not move the router.
         assertEquals(HomeRefusal.WRONG_STEP, refused(HomeFlow.markRouter(measuring, 99f, 99f)))
@@ -69,7 +70,6 @@ class HomeSessionTest {
 
     @Test
     fun theButtonOfEachStepSaysWhatItDoes() {
-        assertEquals(HomeAction.NONE, HomeFlow.primary(HomeSession(), false, false)) // no network chosen
         assertEquals(HomeAction.NONE, HomeFlow.primary(started, false, false)) // router not marked
         assertEquals(HomeAction.SCAN_AT_NODE, HomeFlow.primary(done(HomeFlow.markRouter(started, 1f, 1f)), false, false))
         assertEquals(HomeAction.MEASURE_HERE, HomeFlow.primary(measuring, hasActiveRing = true, resultReady = false))
@@ -140,6 +140,19 @@ class HomeSessionTest {
         assertEquals(listOf("aa:05", "aa:06", "aa:24"), HomeBridge.radiosAt(scan, "Casa"))
     }
 
+    @Test
+    fun theMeshIsTheNetworkSpanningMostBandsAndStrongestAtTheRouter() {
+        val scan = ScanPoint(1, 0f, 0f, listOf(
+            net("Vecina", "v1", -30, 5_180), // strong but one band only
+            net("Casa", "c5", -38, 5_180), net("Casa", "c6", -42, 6_055), net("Casa", "c24", -35, 2_437),
+            net("Otra", "o5", -50, 5_180), net("Otra", "o6", -55, 6_055)
+        ))
+        val choices = HomeBridge.networkChoices(scan)
+        assertEquals(listOf("Casa", "Otra", "Vecina"), choices.map { it.ssid })
+        assertEquals(listOf("2.4", "5", "6"), choices.first().bands)
+        assertEquals(-35, choices.first().strongestDbm)
+    }
+
     // --- A whole run on a simulated house -----------------------------------------------------------------
 
     private val scale = 0.05 // metres per pixel
@@ -193,7 +206,6 @@ class HomeSessionTest {
         val dropped = done(HomeFlow.drop(session, first.x, first.y))
         val after = HomeCoach.view(dropped, scans, map, scale)
         assertTrue(after.rings.none { HomeCoach.distance(HomeSpot(it.x, it.y), HomeSpot(first.x, first.y)) * scale < 1.5 })
-        assertEquals(HomeStatus.NEED_NETWORK, HomeCoach.view(HomeSession(), scans, map, scale).status)
         assertEquals(HomeStatus.MARK_ROUTER, HomeCoach.view(started, scans, map, scale).status)
         assertEquals(HomeStatus.SCAN_ROUTER, HomeCoach.view(done(HomeFlow.markRouter(started, 5f, 5f)), scans, map, scale).status)
         assertNotEquals(HomeStatus.NEED_NETWORK, after.status)
