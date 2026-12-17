@@ -106,7 +106,7 @@ Suggestions are `PlannedPoint`s (with a batch id so *Undo* removes a whole sugge
 
 Each step is shippable behind the setting, off by default.
 
-0. **Editable thresholds** (all modes): custom profile values per band and the backhaul minimum in the settings, wired to the map, guide and report; tests that the report exports the values in force. Useful on its own and independent of home mode.
+0. **Editable thresholds** (all modes) — **done**: custom profile with two global numbers in the settings, wired to the map, guide, report and export, with tests. Per-band values and the backhaul minimum come later (see *Thresholds*).
 1. **Model and planner, JVM only**: signal fit, residual interpolation, reading-position selection, placement, gates, and the simulated-house tests. No UI.
 2. **Session state and step machine**: `HomeSession`, the step transitions and their guards, as pure state with tests. Still no UI.
 3. **Screens**: step bar replacing the dock, router and node marking, active-ring flow, result overlay (zone and before/after).
@@ -117,8 +117,8 @@ Each step is shippable behind the setting, off by default.
 
 Home mode adds no thresholds of its own. All signal thresholds become **editable defaults in the settings**, and the same values drive the map colours, the survey guide, the report verdicts and home mode:
 
-- **Coverage (primary) and second-AP (secondary) signal**, per band: today these come from the fixed `SignalProfile` enum (`pda` −67/−72, `voz`, `datos`). The profiles stay as presets; picking *Custom* lets the user edit the numbers, per band (2.4, 5, 6 GHz). The starting values for 5 and 6 GHz are the profile's, until validated.
-- **Backhaul minimum**, per band: new, used only by home mode.
+- **Coverage (primary) and second-AP signal**: from the fixed `SignalProfile` presets (`pda` −67/−72, `voz`, `datos`). **Done (step 0, branch `umbrales-editables`):** a *Custom* profile with two editable numbers, applied everywhere the signal is read through `SignalThresholds`. They are **global, not per band**: one pair for every band. Per-band values would need the report and `SsidCoverage` (which judge all bands of an SSID together) to take a threshold per band, and `Requirements.bands` already covers a stricter minimum for one band; home mode starts with the global pair and adds per-band values only if a real house shows 6 GHz needs its own.
+- **Backhaul minimum**: new, used only by home mode, so it is added with home mode, not before.
 - The exported `requirements.rssiThresholdDbm` / `secondaryThresholdDbm` already carry the values in force, so the report and `wifianalisys` (which warns when its thresholds differ from nimWifi's) stay consistent without a format change.
 - Stored with the other device-side survey-guide settings (`SurveyGuideSettings`, `SurveyGuideSettingsDialog`); they are not part of the project and not backed up, like the GPS and updater settings.
 
@@ -126,8 +126,8 @@ Starting values to validate with real houses:
 
 | Parameter | Start | Note |
 |---|---|---|
-| coverage / second AP | −67 / −72 dBm, 5 and 6 GHz | the `pda` profile, editable per band |
-| backhaul minimum | −62 dBm, 5 and 6 GHz | editable per band |
+| coverage / second AP | −67 / −72 dBm | the `pda` profile; editable (custom), one pair for all bands |
+| backhaul minimum | −62 dBm | added with home mode, editable |
 | grid cell | 1 m | reuse `SurveyGuide` limits |
 | min readings / bands / sectors | 8 / 3 / 4 | gates, per band |
 | confidence RMSE | 5 / 8 dB | *good* / *medium* / *low* |
