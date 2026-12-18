@@ -2,6 +2,21 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
+## Unreleased
+
+Not tried on a device yet.
+
+### Changed
+- **How to measure** is chosen on a **full-screen picker** with big buttons (Home, Stop-and-Go, Continuous) and, below, *Place the APs*, *House limits* and *Measurement settings*. Without the plan's scale the guided parts (Home, placing the APs, house limits) are disabled and say why, instead of leaving a half-working screen. The menu has *Add a kind of measurement…* to start another mode in the same layer: all three can live in one plan.
+- The left button of the footer is **New layer** (a new dated measurement of the same floor; you choose the mode again) and, while a layer is being measured, **Finish**: it closes the layer, saves and goes back to the projects. It replaces the mode chip. Same button in Stop-and-Go and Continuous.
+- The **suggested next point** of Stop-and-Go is **off by default** (turn it on in the measurement settings); the coverage layer stays.
+- The recommended spot for the next AP is bigger, labelled «AP» and **can be moved** with a long press; *I placed it* starts the node where you left it.
+- **Back** now cancels what is half done (calibration, a note, a route about to start, a comparison) before leaving, and the scale question can be dismissed with Back.
+
+### Added
+- **Photo (with note)** in the menu: camera first, then the usual note with text. Pictures are reduced to 1280 px and JPEG 70 so they only document.
+- **Default settings for projects** on the projects screen. A project reads the defaults for every option it has not changed; changing one in the project affects only that project.
+
 ## 5.0.0 — 2026-12-17
 
 A major version: **Home mode** to place the nodes of a mesh Wi-Fi, **dated measurements** of a plan, a much **simpler footer**, and a better **scale** step. Existing projects open unchanged: everything new is stored apart from `survey.json` and the manifest, the results format stays version 2 and only gains an optional file (`wiprober-home.json`). Not tried on a device yet: see the release notes.

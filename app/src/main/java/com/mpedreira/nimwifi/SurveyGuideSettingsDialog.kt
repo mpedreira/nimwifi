@@ -9,36 +9,64 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import java.util.Locale
 
-/** Per-device storage of [SurveyGuideSettings]. */
-class SurveyGuideSettingsStore(context: Context) {
+/**
+ * Per-device storage of [SurveyGuideSettings] and the other survey options.
+ *
+ * Two levels: the **defaults** (edited from the projects screen) and, when [projectId] is set, the
+ * project's own values. A project reads the default of every option it has not changed; changing
+ * one in the project writes only that option for that project, so later changes to the defaults
+ * still reach the options it never touched.
+ */
+class SurveyGuideSettingsStore(context: Context, projectId: String? = null) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** The project whose values are read and written; null = the defaults. Set when a project is opened. */
+    var projectId: String? = projectId
+
+    private fun scoped(key: String) = projectId?.let { "project/$it/$key" }
+
+    private fun bool(key: String, fallback: Boolean): Boolean =
+        scoped(key)?.takeIf(prefs::contains)?.let { prefs.getBoolean(it, fallback) } ?: prefs.getBoolean(key, fallback)
+
+    private fun float(key: String, fallback: Float): Float =
+        scoped(key)?.takeIf(prefs::contains)?.let { prefs.getFloat(it, fallback) } ?: prefs.getFloat(key, fallback)
+
+    private fun int(key: String): Int? =
+        scoped(key)?.takeIf(prefs::contains)?.let { prefs.getInt(it, 0) } ?: if (prefs.contains(key)) prefs.getInt(key, 0) else null
+
+    private fun string(key: String): String? =
+        scoped(key)?.takeIf(prefs::contains)?.let { prefs.getString(it, null) } ?: prefs.getString(key, null)
+
+    private fun putBool(key: String, v: Boolean) = prefs.edit { putBoolean(scoped(key) ?: key, v) }
 
     fun load(): SurveyGuideSettings {
         val defaults = SurveyGuideSettings()
         return SurveyGuideSettings(
-            enabled = prefs.getBoolean(ENABLED, defaults.enabled),
-            spacingMeters = prefs.getFloat(SPACING, defaults.spacingMeters.toFloat()).toDouble(),
-            coverageRadiusMeters = prefs.getFloat(RADIUS, defaults.coverageRadiusMeters.toFloat()).toDouble(),
-            ssidFilter = prefs.getString(SSID, null) ?: defaults.ssidFilter,
-            bandFilter = prefs.getString(BAND, null) ?: defaults.bandFilter,
-            profile = prefs.getString(PROFILE, null) ?: defaults.profile,
-            customPrimaryDbm = if (prefs.contains(CUSTOM_PRIMARY)) prefs.getInt(CUSTOM_PRIMARY, 0) else null,
-            customSecondaryDbm = if (prefs.contains(CUSTOM_SECONDARY)) prefs.getInt(CUSTOM_SECONDARY, 0) else null
+            enabled = bool(ENABLED, defaults.enabled),
+            suggestPoint = bool(SUGGEST, defaults.suggestPoint),
+            spacingMeters = float(SPACING, defaults.spacingMeters.toFloat()).toDouble(),
+            coverageRadiusMeters = float(RADIUS, defaults.coverageRadiusMeters.toFloat()).toDouble(),
+            ssidFilter = string(SSID) ?: defaults.ssidFilter,
+            bandFilter = string(BAND) ?: defaults.bandFilter,
+            profile = string(PROFILE) ?: defaults.profile,
+            customPrimaryDbm = int(CUSTOM_PRIMARY),
+            customSecondaryDbm = int(CUSTOM_SECONDARY)
         ).sanitized()
     }
 
     fun save(settings: SurveyGuideSettings) {
         val clean = settings.sanitized()
         prefs.edit {
-            putBoolean(ENABLED, clean.enabled)
-            putFloat(SPACING, clean.spacingMeters.toFloat())
-            putFloat(RADIUS, clean.coverageRadiusMeters.toFloat())
-            putString(SSID, clean.ssidFilter)
-            putString(BAND, clean.bandFilter)
-            putString(PROFILE, clean.profile)
+            putBoolean(scoped(ENABLED) ?: ENABLED, clean.enabled)
+            putBoolean(scoped(SUGGEST) ?: SUGGEST, clean.suggestPoint)
+            putFloat(scoped(SPACING) ?: SPACING, clean.spacingMeters.toFloat())
+            putFloat(scoped(RADIUS) ?: RADIUS, clean.coverageRadiusMeters.toFloat())
+            putString(scoped(SSID) ?: SSID, clean.ssidFilter)
+            putString(scoped(BAND) ?: BAND, clean.bandFilter)
+            putString(scoped(PROFILE) ?: PROFILE, clean.profile)
             // The custom numbers are kept while a preset is chosen, so going back to «Custom» finds them.
-            clean.customPrimaryDbm?.let { putInt(CUSTOM_PRIMARY, it) } ?: remove(CUSTOM_PRIMARY)
-            clean.customSecondaryDbm?.let { putInt(CUSTOM_SECONDARY, it) } ?: remove(CUSTOM_SECONDARY)
+            clean.customPrimaryDbm?.let { putInt(scoped(CUSTOM_PRIMARY) ?: CUSTOM_PRIMARY, it) } ?: remove(scoped(CUSTOM_PRIMARY) ?: CUSTOM_PRIMARY)
+            clean.customSecondaryDbm?.let { putInt(scoped(CUSTOM_SECONDARY) ?: CUSTOM_SECONDARY, it) } ?: remove(scoped(CUSTOM_SECONDARY) ?: CUSTOM_SECONDARY)
         }
     }
 
@@ -53,22 +81,27 @@ class SurveyGuideSettingsStore(context: Context) {
     fun setScaleAsked(projectId: String, floorId: String) = prefs.edit { putBoolean("scale_asked/$projectId/$floorId", true) }
 
     /** The confirmation before measuring starts; on by default, and the user can turn it off. */
-    fun askBeforeStarting(): Boolean = prefs.getBoolean(ASK_BEFORE_START, true)
+    fun askBeforeStarting(): Boolean = bool(ASK_BEFORE_START, true)
 
-    fun setAskBeforeStarting(value: Boolean) = prefs.edit { putBoolean(ASK_BEFORE_START, value) }
+    fun setAskBeforeStarting(value: Boolean) = putBool(ASK_BEFORE_START, value)
 
     /** Map points coloured by the report's verdict instead of the signal (the coverage layer stays by signal). */
-    fun pointsByVerdict(): Boolean = prefs.getBoolean(POINTS_BY_VERDICT, false)
+    fun pointsByVerdict(): Boolean = bool(POINTS_BY_VERDICT, false)
 
-    fun setPointsByVerdict(value: Boolean) = prefs.edit { putBoolean(POINTS_BY_VERDICT, value) }
+    fun setPointsByVerdict(value: Boolean) = putBool(POINTS_BY_VERDICT, value)
 
     /**
      * Whether the phone's position is read and recorded (GPS). Off until the user turns it on: no
      * coordinates are read without their say-so, on top of the location permission.
      */
-    fun recordGps(): Boolean = prefs.getBoolean(RECORD_GPS, false)
+    fun recordGps(): Boolean = bool(RECORD_GPS, false)
 
-    fun setRecordGps(value: Boolean) = prefs.edit { putBoolean(RECORD_GPS, value) }
+    fun setRecordGps(value: Boolean) = putBool(RECORD_GPS, value)
+
+    /** The layer in progress on a floor: set when a mode is chosen, cleared by *Finish*. */
+    fun layerActive(projectId: String, floorId: String): Boolean = prefs.getBoolean("layer_active/$projectId/$floorId", false)
+
+    fun setLayerActive(projectId: String, floorId: String, value: Boolean) = prefs.edit { putBoolean("layer_active/$projectId/$floorId", value) }
 
     private companion object {
         const val POINTS_BY_VERDICT = "points_by_verdict"
@@ -76,6 +109,7 @@ class SurveyGuideSettingsStore(context: Context) {
         const val RECORD_GPS = "record_gps"
         const val PREFS = "survey_guide_settings"
         const val ENABLED = "enabled"
+        const val SUGGEST = "suggest_point"
         const val SPACING = "spacing_m"
         const val RADIUS = "radius_m"
         const val SSID = "ssid_filter"
@@ -92,6 +126,7 @@ object SurveyGuideSettingsDialog {
     fun show(activity: AppCompatActivity, store: SurveyGuideSettingsStore, onSaved: () -> Unit) {
         val view = activity.layoutInflater.inflate(R.layout.dialog_survey_guide_settings, null)
         val enabled = view.findViewById<CheckBox>(R.id.guideEnabled)
+        val suggest = view.findViewById<CheckBox>(R.id.guideSuggest)
         val askBeforeStart = view.findViewById<CheckBox>(R.id.guideAskBeforeStart)
         askBeforeStart.isChecked = store.askBeforeStarting()
         val spacing = view.findViewById<TextInputEditText>(R.id.guideSpacing)
@@ -113,6 +148,7 @@ object SurveyGuideSettingsDialog {
 
         fun fill(settings: SurveyGuideSettings) {
             enabled.isChecked = settings.enabled
+            suggest.isChecked = settings.suggestPoint
             spacing.setText(meters(settings.spacingMeters))
             radius.setText(meters(settings.coverageRadiusMeters))
             ssid.setText(settings.ssidFilter)
@@ -145,6 +181,7 @@ object SurveyGuideSettingsDialog {
             store.save(
                 SurveyGuideSettings(
                     enabled = enabled.isChecked,
+                    suggestPoint = suggest.isChecked,
                     spacingMeters = parse(spacing) ?: current.spacingMeters,
                     coverageRadiusMeters = parse(radius) ?: current.coverageRadiusMeters,
                     ssidFilter = ssid.text?.toString().orEmpty(),

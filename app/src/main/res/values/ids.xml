@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The buttons of the full-screen mode picker, built in code (SurveyModePicker). -->
+    <item name="surveyModeHome" type="id" />
+    <item name="surveyModePoints" type="id" />
+    <item name="surveyModeContinuous" type="id" />
+</resources>

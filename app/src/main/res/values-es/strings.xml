@@ -691,4 +691,15 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="update_opt_in_title">¿Buscar actualizaciones automáticamente?</string>
     <string name="update_opt_in_message">Cuando arranque nimWifi, como mucho una vez al día y con Wi-Fi sin límite de datos, preguntará a GitHub (github.com/mpedreira/nimwifi) si hay una release más nueva. GitHub ve la IP del teléfono y esa petición; nimWifi no envía nada sobre ti, tus proyectos ni esta app. Si hay una versión nueva, te pregunta antes de descargar nada, comprueba el archivo con su SHA-256 publicado y con el certificado de firma de la app, y Android te pide confirmar la instalación. Puedes desactivarlo cuando quieras. Una configuración importada no puede activarlo.</string>
     <string name="update_opt_in_turn_on">Activar</string>
+    <string name="guide_suggest">Sugerir el siguiente punto en el plano</string>
+    <string name="layer_new">Nueva capa</string>
+    <string name="layer_finish">Finalizar</string>
+    <string name="action_modes">Añadir tipo de medición…</string>
+    <string name="action_photo">Foto (con nota)</string>
+    <string name="picker_home">Casa (guiado)</string>
+    <string name="picker_place_aps">Ubicar APs</string>
+    <string name="picker_settings">Ajustes de medición</string>
+    <string name="picker_needs_scale">Marca antes la escala del plano (menú ⋮ → Escala) para usar los modos guiados: Casa, ubicar APs y los límites de la casa.</string>
+    <string name="btn_project_defaults">Configuración por defecto de los proyectos</string>
+    <string name="home_best_moved">Punto recomendado movido</string>
 </resources>

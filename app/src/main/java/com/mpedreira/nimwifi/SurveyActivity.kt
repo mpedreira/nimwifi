@@ -70,6 +70,8 @@ class SurveyActivity : AppCompatActivity() {
     private var lastTouchX: Float = 0f
     private var lastTouchY: Float = 0f
     private var tempPhotoUriForNote: Uri? = null
+    /** The note being created was started with *Photo*: the camera opens as soon as its dialog is shown. */
+    private var photoFirst = false
     private var activeNoteDialogPreview: ImageView? = null
     private var currentMapUri: Uri? = null
     private var currentFloorPlanId: String? = null
@@ -88,22 +90,89 @@ class SurveyActivity : AppCompatActivity() {
     /** What the floor holds (points, routes, notes; pending/measured counts): shown in the mode dialog, no longer in the footer. */
     private var surveySummary: CharSequence = ""
 
-    /** The first time a floor is opened: how to measure, and the confirmation before starting. */
+    /** The first time a floor is opened: the scale, then how to measure, and the confirmation before starting. */
     private val startFlow: SurveyStartFlow by lazy {
         SurveyStartFlow(
             this, surveyGuideStore,
-            hasScaleNow = { (viewModel.screenState.value.metersPerUnit ?: 0.0) > 0.0 },
-            calibrate = { viewModel.enterCalibrationMode() }
-        ) { choice ->
-            when (choice) {
-                SurveyModeChoice.HOME -> { homeMode.enter(); updateModeChip(); true }
-                SurveyModeChoice.POINTS -> { if (homeMode.active) homeMode.leave(); viewModel.setScanMode(SurveyScanMode.STOP_AND_GO); updateModeChip(); true }
-                SurveyModeChoice.CONTINUOUS -> {
-                    if (androidCoordinator.isScanThrottlingEnabled()) { showThrottlingBlockDialog(); false }
-                    else { if (homeMode.active) homeMode.leave(); viewModel.setScanMode(SurveyScanMode.CONTINUOUS); updateModeChip(); true }
-                }
+            hasScaleNow = { hasScale() },
+            calibrate = { viewModel.enterCalibrationMode() },
+            showPicker = { showModePicker() }
+        )
+    }
+
+    private fun hasScale(): Boolean = (viewModel.screenState.value.metersPerUnit ?: 0.0) > 0.0
+
+    /** Puts the screen in [choice]; false when it cannot be used now (the reason is shown). */
+    private fun applyMode(choice: SurveyModeChoice): Boolean {
+        when (choice) {
+            SurveyModeChoice.HOME -> {
+                if (!hasScale()) { Toast.makeText(this, R.string.picker_needs_scale, Toast.LENGTH_LONG).show(); return false }
+                homeMode.enter()
+            }
+            SurveyModeChoice.POINTS -> {
+                if (homeMode.active) homeMode.leave()
+                viewModel.setScanMode(SurveyScanMode.STOP_AND_GO)
+                Toast.makeText(this, R.string.scan_hint_stop_and_go, Toast.LENGTH_SHORT).show()
+            }
+            SurveyModeChoice.CONTINUOUS -> {
+                if (androidCoordinator.isScanThrottlingEnabled()) { showThrottlingBlockDialog(); return false }
+                if (homeMode.active) homeMode.leave()
+                viewModel.setScanMode(SurveyScanMode.CONTINUOUS)
+                Toast.makeText(this, R.string.scan_hint_continuous, Toast.LENGTH_SHORT).show()
             }
         }
+        setLayerActive(true)
+        startFlow.chosen(choice)
+        updateModeChip()
+        return true
+    }
+
+    private fun setLayerActive(value: Boolean) {
+        val p = currentProjectId ?: return
+        val f = currentFloorId ?: return
+        surveyGuideStore.setLayerActive(p, f, value)
+    }
+
+    private fun layerActive(): Boolean {
+        val p = currentProjectId ?: return false
+        val f = currentFloorId ?: return false
+        return surveyGuideStore.layerActive(p, f)
+    }
+
+    /** The full-screen choice of how to measure; also reached from the menu to add another kind of measurement. */
+    private fun showModePicker() {
+        val state = viewModel.screenState.value
+        SurveyModePicker.show(
+            this, hasScale(), state.measureAction, surveySummary,
+            SurveyModePicker.Actions(
+                onMode = ::applyMode,
+                onPlaceAps = { applyMode(SurveyModeChoice.HOME) },
+                onLimits = { if (applyMode(SurveyModeChoice.HOME)) homeMode.showLimits() },
+                onSettings = { SurveyGuideSettingsDialog.show(this, surveyGuideStore) { renderSurveyGuide(viewModel.screenState.value, surveyGuideStore.load()) } },
+                onMeasure = viewModel::setMeasureAction
+            )
+        )
+    }
+
+    /** *New layer*: a new dated measurement of this floor (if it already holds data), then how to measure it. */
+    private fun newLayer() {
+        val state = viewModel.screenState.value
+        if (state.interaction !is SurveyInteraction.Idle) return
+        val hasData = state.scanPoints.isNotEmpty() || state.continuousScanSessions.isNotEmpty()
+        if (hasData) measurements.askNew { showModePicker() } else showModePicker()
+    }
+
+    /** *Finish*: the layer is closed and saved, and the user goes back to the projects. */
+    private fun finishLayer() {
+        val state = viewModel.screenState.value
+        if (state.isTracking) viewModel.stopContinuousTrack(lastTouchX, lastTouchY)
+        else if (state.interaction !is SurveyInteraction.Idle) {
+            Toast.makeText(this, R.string.floor_switch_busy, Toast.LENGTH_SHORT).show()
+            return
+        }
+        setLayerActive(false)
+        if (homeMode.active) homeMode.leave()
+        finish() // onStop saves the project
     }
 
     /** Dated measurements of the open floor: list, new, switch, compare, evolution. */
@@ -162,6 +231,7 @@ class SurveyActivity : AppCompatActivity() {
             return
         }
         currentProjectId = projectId
+        surveyGuideStore.projectId = projectId // the options of this project, over the defaults
         currentProjectTitle = savedInstanceState?.getString(STATE_PROJECT_TITLE).orEmpty()
         currentFloorId = savedInstanceState?.getString(STATE_CURRENT_FLOOR_ID)
         val restoredIds = savedInstanceState?.getStringArrayList(STATE_FLOOR_IDS).orEmpty()
@@ -186,7 +256,15 @@ class SurveyActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this) {
             val blockingProjectOperation = binding.projectOperationOverlay.visibility == View.VISIBLE &&
                 binding.projectOperationProgress.visibility == View.VISIBLE
-            if (!blockingProjectOperation && canChangeFloor()) finish()
+            if (blockingProjectOperation) return@addCallback
+            // Back undoes what is half done before it leaves: a comparison, a calibration, a note, a route about to start.
+            if (compareView.active) return@addCallback compareView.close()
+            when (viewModel.screenState.value.interaction) {
+                is SurveyInteraction.Calibration -> { viewModel.clearCalibration(); binding.pointsOverlay.setCalibrationLine(emptyList()); startFlow.calibrationEnded() }
+                SurveyInteraction.NotePlacement -> viewModel.finishNotePlacement()
+                SurveyInteraction.AwaitingContinuousStart -> viewModel.cancelContinuousStart()
+                else -> if (canChangeFloor()) finish()
+            }
         }
         setupObservers()
         setupBackgroundObservers()
@@ -255,12 +333,17 @@ class SurveyActivity : AppCompatActivity() {
 
                 override fun onPictureCaptured(success: Boolean) {
                     if (success) {
-                        activeNoteDialogPreview?.apply {
-                            load(tempPhotoUriForNote) {
-                                size(NOTE_PREVIEW_MAX_SIZE_PX)
-                                crossfade(false)
+                        val taken = tempPhotoUriForNote
+                        lifecycleScope.launch {
+                            // The camera's file is reduced before anything else sees it: it is documentation, not art.
+                            if (taken != null) withContext(Dispatchers.IO) { PhotoShrink.shrink(contentResolver, taken) }
+                            activeNoteDialogPreview?.apply {
+                                load(tempPhotoUriForNote) {
+                                    size(NOTE_PREVIEW_MAX_SIZE_PX)
+                                    crossfade(false)
+                                }
+                                visibility = View.VISIBLE
                             }
-                            visibility = View.VISIBLE
                         }
                     } else {
                         tempPhotoUriForNote = null
@@ -376,7 +459,7 @@ class SurveyActivity : AppCompatActivity() {
                         noteCount
                     )
 
-                    updateModeChip(state)
+                    updateModeChip()
 
                     if (!previous.isTracking && state.isTracking) startTrackingStatusTicker()
                     if (previous.isTracking && !state.isTracking) trackingStatusJob?.cancel()
@@ -443,6 +526,15 @@ class SurveyActivity : AppCompatActivity() {
                 }
                 R.id.action_note -> {
                     viewModel.beginNotePlacement()
+                    true
+                }
+                R.id.action_modes -> {
+                    showModePicker()
+                    true
+                }
+                R.id.action_photo -> {
+                    // Same note (text + picture), but the camera opens first.
+                    photoFirst = viewModel.beginNotePlacement()
                     true
                 }
                 R.id.action_export_esx -> {
@@ -541,39 +633,13 @@ class SurveyActivity : AppCompatActivity() {
             currentProjectId?.let(::loadProject)
         }
 
+        // The left button of the footer: *New layer* when nothing is being measured, *Finish* while a layer is.
         binding.modeChipButton.setOnClickListener {
             if (compareView.active) {
                 compareView.cycleBand()
                 return@setOnClickListener
             }
-            val state = viewModel.screenState.value
-            SurveyModeDialog.show(
-                this, currentModeChoice(state), state.measureAction, surveySummary,
-                onChoice = onChoice@{ choice ->
-                    when (choice) {
-                        SurveyModeChoice.HOME -> {
-                            homeMode.enter()
-                        }
-                        SurveyModeChoice.POINTS -> {
-                            if (homeMode.active) homeMode.leave()
-                            viewModel.setScanMode(SurveyScanMode.STOP_AND_GO)
-                            Toast.makeText(this, R.string.scan_hint_stop_and_go, Toast.LENGTH_SHORT).show()
-                        }
-                        SurveyModeChoice.CONTINUOUS -> {
-                            if (androidCoordinator.isScanThrottlingEnabled()) {
-                                showThrottlingBlockDialog()
-                                return@onChoice false
-                            }
-                            if (homeMode.active) homeMode.leave()
-                            viewModel.setScanMode(SurveyScanMode.CONTINUOUS)
-                            Toast.makeText(this, R.string.scan_hint_continuous, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    updateModeChip()
-                    true
-                },
-                onMeasure = viewModel::setMeasureAction
-            )
+            if (layerActive()) finishLayer() else newLayer()
         }
         binding.homeDropButton.setOnClickListener { if (compareView.active) compareView.close() else homeMode.onDrop() }
 
@@ -667,6 +733,14 @@ class SurveyActivity : AppCompatActivity() {
         }
         binding.mapImageView.setOnLongClickListener {
             val state = viewModel.screenState.value
+            if (homeMode.active && state.interaction is SurveyInteraction.Idle) {
+                // In Home mode a long press moves the recommended spot of the next node.
+                val at = getOriginalImageCoordinates(binding.mapImageView, lastMapDownX, lastMapDownY) ?: return@setOnLongClickListener false
+                if (!homeMode.moveBest(at[0], at[1])) return@setOnLongClickListener false
+                binding.mapImageView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                Toast.makeText(this, R.string.home_best_moved, Toast.LENGTH_SHORT).show()
+                return@setOnLongClickListener true
+            }
             if (!guideActive(state) || state.interaction !is SurveyInteraction.Idle) return@setOnLongClickListener false
             val coords = getOriginalImageCoordinates(binding.mapImageView, lastMapDownX, lastMapDownY)
                 ?: return@setOnLongClickListener false
@@ -954,7 +1028,7 @@ class SurveyActivity : AppCompatActivity() {
     /** Stop-and-Go on a calibrated floor with the guide enabled. */
     private fun guideActive(state: SurveyScreenState): Boolean =
         state.hasMap && state.scanMode == SurveyScanMode.STOP_AND_GO && !homeMode.active &&
-            surveyGuideStore.load().enabled && (state.metersPerUnit ?: 0.0) > 0.0
+            surveyGuideStore.load().enabled && surveyGuideStore.load().suggestPoint && (state.metersPerUnit ?: 0.0) > 0.0
 
     /** Coverage gradient, next suggested point, Skip button and the "calibrate first" hint. */
 
@@ -974,14 +1048,14 @@ class SurveyActivity : AppCompatActivity() {
             // RC4 · 4: another floor or network discards the layer at once; new points of the same one keep it until redrawn.
             layer = listOf(currentFloorId, map?.fileName, network)
         )
-        val suggestion = if (showGuide) mapDerivations.suggestion(state, settings) else null
+        val suggestion = if (showGuide && settings.suggestPoint) mapDerivations.suggestion(state, settings) else null
         currentSuggestion = suggestion
         // In home mode the highlighted spot is the active ring, and the zone for the next node is drawn.
         binding.pointsOverlay.setSuggestion(
             if (homeOn) homeMode.activeRingAt(state) else suggestion?.let { android.graphics.PointF(it.x, it.y) },
             moved = !homeOn && state.movedSuggestion != null
         )
-        binding.pointsOverlay.setHomeZone(if (homeOn) homeMode.zone else emptyList(), homeMode.zoneCellPx, if (homeOn) homeMode.best else null)
+        binding.pointsOverlay.setHomeZone(if (homeOn) homeMode.zone else emptyList(), homeMode.zoneCellPx, if (homeOn) homeMode.shownBest else null)
         binding.pointsOverlay.setHomeArea(if (homeOn) homeMode.area else emptyList(), homeMode.areaCellPx)
         binding.pointsOverlay.setHomeLimits(if (homeOn) homeMode.limits else emptyList(), if (homeOn) homeMode.draftPoints else emptyList())
         binding.skipSuggestionButton.isVisible = suggestion != null && state.interaction is SurveyInteraction.Idle
@@ -1042,6 +1116,8 @@ class SurveyActivity : AppCompatActivity() {
         binding.surveyToolbar.menu.findItem(R.id.action_house_limits)?.isEnabled = hasMap && idle && homeMode.active
         binding.surveyToolbar.menu.findItem(R.id.action_scale)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_note)?.isEnabled = hasMap && idle
+        binding.surveyToolbar.menu.findItem(R.id.action_photo)?.isEnabled = hasMap && idle
+        binding.surveyToolbar.menu.findItem(R.id.action_modes)?.isEnabled = hasMap && idle
         binding.modeChipButton.isEnabled = hasMap && idle
         binding.floorDropdown.isEnabled = hasMap && idle
         binding.continuousActionButton.isEnabled = hasMap && continuousActionAvailable
@@ -1305,18 +1381,12 @@ class SurveyActivity : AppCompatActivity() {
         binding.projectOperationErrorActions.visibility = View.GONE
     }
 
-    /** The chip of the footer: the mode in force, Home included. */
-    private fun updateModeChip(state: SurveyScreenState = viewModel.screenState.value) {
-        if (compareView.active) return // the chip is the band of the comparison while it is open
-        val label = getString(
-            when (currentModeChoice(state)) {
-                SurveyModeChoice.HOME -> R.string.scan_mode_home
-                SurveyModeChoice.POINTS -> R.string.scan_mode_stop_and_go
-                SurveyModeChoice.CONTINUOUS -> R.string.scan_mode_continuous
-            }
-        )
-        binding.modeChipButton.text = getString(R.string.mode_chip_format, label)
-        binding.modeChipButton.contentDescription = getString(R.string.cd_mode_chip, label)
+    /** The left button of the footer: *New layer* or *Finish* (the mode in force is told by the footer itself). */
+    private fun updateModeChip() {
+        if (compareView.active) return // the button is the band of the comparison while it is open
+        val finish = layerActive()
+        binding.modeChipButton.setText(if (finish) R.string.layer_finish else R.string.layer_new)
+        binding.modeChipButton.contentDescription = getString(if (finish) R.string.layer_finish else R.string.layer_new)
     }
 
     private fun currentModeChoice(state: SurveyScreenState): SurveyModeChoice = when {
@@ -1647,6 +1717,17 @@ class SurveyActivity : AppCompatActivity() {
         }
         dialog.setOnDismissListener { activeNoteDialogPreview = null }
         dialog.show()
+        if (photoFirst) {
+            photoFirst = false
+            takeNotePhoto()
+        }
+    }
+
+    private fun takeNotePhoto() {
+        val photoFile = File.createTempFile("note_photo_", ".jpg", cacheDir)
+        val photoUri = FileProvider.getUriForFile(this, "${applicationContext.packageName}.provider", photoFile)
+        tempPhotoUriForNote = photoUri
+        androidCoordinator.takePicture(photoUri)
     }
 
     private fun showImageSourceChooser() {
@@ -1658,12 +1739,7 @@ class SurveyActivity : AppCompatActivity() {
             .setTitle(R.string.image_source_title)
             .setItems(options) { _, which ->
                 when (which) {
-                    0 -> {
-                        val photoFile = File.createTempFile("note_photo_", ".jpg", cacheDir)
-                        val photoUri = FileProvider.getUriForFile(this, "${applicationContext.packageName}.provider", photoFile)
-                        tempPhotoUriForNote = photoUri
-                        androidCoordinator.takePicture(photoUri)
-                    }
+                    0 -> takeNotePhoto()
                     1 -> androidCoordinator.selectNoteImage()
                 }
             }

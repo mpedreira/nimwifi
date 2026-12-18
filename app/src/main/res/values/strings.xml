@@ -691,4 +691,15 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="update_opt_in_title">Check for updates automatically?</string>
     <string name="update_opt_in_message">When nimWifi starts, at most once a day and on Wi-Fi without data limits, it will ask GitHub (github.com/mpedreira/nimwifi) whether there is a newer release. GitHub sees the phone\'s IP address and that request; nimWifi sends nothing about you, your projects or this app. If there is a newer version, it asks you before downloading anything, checks the file against its published SHA-256 and the app\'s signing certificate, and Android asks you to confirm the installation. You can turn this off at any time. An imported configuration cannot turn it on.</string>
     <string name="update_opt_in_turn_on">Turn on</string>
+    <string name="guide_suggest">Suggest the next point on the plan</string>
+    <string name="layer_new">New layer</string>
+    <string name="layer_finish">Finish</string>
+    <string name="action_modes">Add a kind of measurement…</string>
+    <string name="action_photo">Photo (with note)</string>
+    <string name="picker_home">Home (guided)</string>
+    <string name="picker_place_aps">Place the APs</string>
+    <string name="picker_settings">Measurement settings</string>
+    <string name="picker_needs_scale">Set the plan\'s scale first (⋮ menu → Scale) to use the guided modes: Home, placing the APs and the house limits.</string>
+    <string name="btn_project_defaults">Default settings for projects</string>
+    <string name="home_best_moved">Recommended spot moved</string>
 </resources>

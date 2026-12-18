@@ -76,7 +76,7 @@ class ScanPermissionRecoveryInstrumentedTest {
                     ready
                 }
                 if (continuous) {
-                    // The mode is chosen in the dialog the footer chip opens.
+                    // «New layer» opens the full-screen picker; a mode is confirmed once before it starts.
                     onView(withId(R.id.modeChipButton)).perform(click())
                     onView(withId(R.id.surveyModeContinuous)).inRoot(isDialog()).perform(click())
                     onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())

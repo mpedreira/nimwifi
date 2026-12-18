@@ -123,9 +123,9 @@ class StageZeroUxInstrumentedTest {
                     activity.getString(R.string.scan_hint_stop_and_go),
                     activity.findViewById<android.widget.TextView>(R.id.surveyStatusText).text
                 )
-                // The footer holds one sentence and three controls; the floor summary lives in the mode dialog.
+                // The footer holds one sentence and three controls; the left one is «New layer» until a mode is chosen.
                 assertEquals(
-                    activity.getString(R.string.mode_chip_format, activity.getString(R.string.scan_mode_stop_and_go)),
+                    activity.getString(R.string.layer_new),
                     activity.findViewById<com.google.android.material.button.MaterialButton>(R.id.modeChipButton).text
                 )
                 assertEquals(

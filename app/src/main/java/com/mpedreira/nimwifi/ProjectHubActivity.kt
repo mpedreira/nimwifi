@@ -117,6 +117,10 @@ class ProjectHubActivity : AppCompatActivity() {
         binding.newProjectButton.setOnClickListener {
             if (!isBusy) selectMapLauncher.launch(SelectFileActivity.intent(this, FileChoice.FLOOR_PLAN))
         }
+        // The defaults every project starts from; a project can change its own later.
+        binding.projectDefaultsButton.setOnClickListener {
+            SurveyGuideSettingsDialog.show(this, SurveyGuideSettingsStore(applicationContext)) {}
+        }
         binding.openEsxButton.setOnClickListener {
             if (!isBusy) openEsxLauncher.launch(SelectFileActivity.intent(this, FileChoice.PROJECT_FILE))
         }

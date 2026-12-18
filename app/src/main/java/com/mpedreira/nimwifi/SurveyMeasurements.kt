@@ -87,7 +87,8 @@ internal class SurveyMeasurements(
 
     // --- New, switch, rename, delete -------------------------------------------------------------------
 
-    private fun askNew() {
+    /** Asks the name and note of a new dated measurement of the floor; [then] runs once it exists. */
+    fun askNew(then: () -> Unit = {}) {
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             val pad = (20 * activity.resources.displayMetrics.density).toInt()
@@ -101,7 +102,7 @@ internal class SurveyMeasurements(
             .setTitle(R.string.measurements_new_title)
             .setView(box)
             .setPositiveButton(R.string.measurements_create) { _, _ ->
-                startNew(name.text.toString(), note.text.toString(), emptyList(), copy.isChecked)
+                startNew(name.text.toString(), note.text.toString(), emptyList(), copy.isChecked) { then() }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

@@ -68,6 +68,23 @@ internal class SurveyHomeMode(
     var best: PointF? = null
         private set
 
+    /** Where the user dragged the recommended spot to; it replaces [best] until the recommendation changes. */
+    private var bestMoved: PointF? = null
+    private var bestMovedFor: PointF? = null
+
+    /** The spot shown and used by *I placed it*: the user's, if they moved it, else the recommended one. */
+    val shownBest: PointF? get() = bestMoved?.takeIf { bestMovedFor == best } ?: best
+
+    /** Moves the recommended spot ([x],[y] in plan pixels). False when there is nothing recommended to move. */
+    fun moveBest(x: Float, y: Float): Boolean {
+        if (best == null) return false
+        bestMoved = PointF(x, y)
+        bestMovedFor = best
+        controller?.recommendedSpot = HomeSpot(x, y)
+        rerender()
+        return true
+    }
+
     /** What was taken to be the house (result step), the limits drawn, and the polygon being drawn. */
     var area: List<PointF> = emptyList()
         private set
@@ -224,7 +241,9 @@ internal class SurveyHomeMode(
         areaCellPx = if (showZone) view!!.areaCellPx else 0f
         zone = if (showZone) recommendation!!.zone.map { HomeBridge.toPixel(it, viewModel.screenState.value.metersPerUnit).let { p -> PointF(p.x, p.y) } } else emptyList()
         zoneCellPx = if (showZone) (recommendation!!.cellM / scale).toFloat() else 0f
-        best = if (showZone) recommendation!!.best?.let { HomeBridge.toPixel(it, viewModel.screenState.value.metersPerUnit).let { p -> PointF(p.x, p.y) } } else null
+        val computed = if (showZone) recommendation!!.best?.let { HomeBridge.toPixel(it, viewModel.screenState.value.metersPerUnit).let { p -> PointF(p.x, p.y) } } else null
+        if (computed != best) controller?.recommendedSpot = null // a new recommendation replaces the user's move
+        best = computed
         if (next != null && next.session.step == HomeStep.RESULT && lastStep != HomeStep.RESULT && recommendation != null) showResult(recommendation, next.view)
         lastStep = next?.session?.step
         refreshControls()

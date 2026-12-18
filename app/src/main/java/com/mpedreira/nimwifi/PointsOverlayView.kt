@@ -128,10 +128,22 @@ class PointsOverlayView @JvmOverloads constructor(
         strokeWidth = 2f * density
         isAntiAlias = true
     }
+    private val homeBestHaloFill = Paint().apply {
+        color = Color.WHITE
+        style = Paint.Style.FILL
+        isAntiAlias = true
+    }
+    private val homeBestText = Paint().apply {
+        color = HOME_BEST_COLOR
+        textAlign = Paint.Align.CENTER
+        textSize = 9f * density
+        isFakeBoldText = true
+        isAntiAlias = true
+    }
     private val homeBestHaloPaint = Paint().apply {
         color = Color.WHITE
         style = Paint.Style.STROKE
-        strokeWidth = 5f * density
+        strokeWidth = 6f * density
         isAntiAlias = true
     }
 
@@ -629,6 +641,9 @@ class PointsOverlayView @JvmOverloads constructor(
             path.close()
             canvas.drawPath(path, homeBestHaloPaint)
             canvas.drawPath(path, homeBestPaint)
+            // «AP» on a white disc in the middle: readable over any plan.
+            canvas.drawCircle(t[0], t[1], star * 0.42f, homeBestHaloFill)
+            canvas.drawText("AP", t[0], t[1] - (homeBestText.ascent() + homeBestText.descent()) / 2f, homeBestText)
         }
 
         // 6. Next suggested point: ring with a cross (dashed when computed, solid when moved by hand)
@@ -720,7 +735,7 @@ class PointsOverlayView @JvmOverloads constructor(
 
         const val MAX_COVERAGE_SIDE = 1_024
         const val SUGGESTION_RADIUS_DP = 18f
-        const val HOME_BEST_RADIUS_DP = 13f
+        const val HOME_BEST_RADIUS_DP = 22f
         /** Translucent, so the plan stays readable under the zone. */
         val HOME_ZONE_COLOR = Color.argb(70, 27, 110, 32)
         val HOME_AREA_COLOR = Color.argb(34, 90, 90, 90)

@@ -57,10 +57,18 @@
             android:text="@string/btn_open_esx"
             app:icon="@android:drawable/ic_menu_upload" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/projectDefaultsButton"
+            style="@style/Widget.NimWifi.Button.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/btn_project_defaults" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="56dp"
+            android:layout_marginTop="40dp"
             android:text="@string/recent_projects_title"
             android:textAppearance="?attr/textAppearanceTitleLarge" />
 

@@ -63,6 +63,9 @@ class HomeModeController(
     val events: SharedFlow<Event> = _events.asSharedFlow()
 
     private var floorId: String? = null
+
+    /** Where the user dragged the recommended spot to (plan pixels); *I placed it* starts the node there. Cleared on every new recommendation. */
+    var recommendedSpot: HomeSpot? = null
     private var session: HomeSession? = null
     private var job: Job? = null
     private var lastKey: Key? = null
@@ -144,7 +147,7 @@ class HomeModeController(
                 // The new node starts where the recommendation says; the user taps to correct it before scanning.
                 val best = (ui.view.advice as? HomeRecommendation)?.best
                 val map = viewModel.screenState.value
-                val at = best?.let { HomeBridge.toPixel(it, map.metersPerUnit) } ?: HomeSpot(s.nodes.first().x, s.nodes.first().y)
+                val at = recommendedSpot ?: best?.let { HomeBridge.toPixel(it, map.metersPerUnit) } ?: HomeSpot(s.nodes.first().x, s.nodes.first().y)
                 _events.tryEmit(Event.PlacedIt(at.x, at.y, s.nodes.filter { it.known }))
                 Press.CHANGED_STEP
             }

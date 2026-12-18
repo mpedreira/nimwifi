@@ -18,8 +18,8 @@ internal class SurveyStartFlow(
     private val hasScaleNow: () -> Boolean,
     /** Starts the scale calibration on the plan. */
     private val calibrate: () -> Unit,
-    /** Applies the mode chosen; false when it cannot be used now. */
-    private val choose: (SurveyModeChoice) -> Boolean
+    /** Shows the full-screen choice of how to measure. */
+    private val showPicker: () -> Unit
 ) {
     private var projectId = ""
     private var floorId = ""
@@ -54,28 +54,22 @@ internal class SurveyStartFlow(
                 store.setScaleAsked(projectId, floorId)
                 askMode(false)
             }
-            .setCancelable(false)
+            // Back is allowed: it counts as «later», so nobody is trapped in the question.
+            .setOnCancelListener { store.setScaleAsked(projectId, floorId); askMode(false) }
             .show()
     }
 
     private fun askMode(hasScale: Boolean) {
         if (store.modeChosen(projectId, floorId)) return
-        val options = listOf(
-            SurveyModeChoice.HOME to R.string.start_mode_home,
-            SurveyModeChoice.POINTS to R.string.start_mode_points,
-            SurveyModeChoice.CONTINUOUS to R.string.start_mode_continuous
-        )
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.start_mode_title)
-            .setMessage(if (hasScale) null else activity.getString(R.string.start_scale_missing))
-            .setItems(options.map { activity.getString(it.second) }.toTypedArray()) { _, which ->
-                val choice = options[which].first
-                if (!choose(choice)) return@setItems
-                store.setModeChosen(projectId, floorId)
-                if (store.askBeforeStarting()) confirm(choice)
-            }
-            // Dismissing is not choosing: it is asked again the next time the floor is opened.
-            .show()
+        // Dismissing is not choosing: it is asked again the next time the floor is opened.
+        showPicker()
+    }
+
+    /** A mode was chosen (from the picker, at any time): remembered, and confirmed once unless turned off. */
+    fun chosen(choice: SurveyModeChoice) {
+        if (projectId.isEmpty()) return
+        store.setModeChosen(projectId, floorId)
+        if (store.askBeforeStarting()) confirm(choice)
     }
 
     private fun confirm(choice: SurveyModeChoice) {

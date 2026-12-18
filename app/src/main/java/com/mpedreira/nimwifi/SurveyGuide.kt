@@ -8,6 +8,8 @@ import kotlin.math.roundToInt
 /** Device-side settings of the survey guide: next-point grid and coverage drawing. */
 data class SurveyGuideSettings(
     val enabled: Boolean = true,
+    /** The suggested next point on the plan. Off by default: it proved chaotic; it can be turned on in the settings. */
+    val suggestPoint: Boolean = false,
     val spacingMeters: Double = DEFAULT_SPACING_METERS,
     val coverageRadiusMeters: Double = DEFAULT_RADIUS_METERS,
     /** Only networks with this SSID count for the coverage colour; empty = every network. */
