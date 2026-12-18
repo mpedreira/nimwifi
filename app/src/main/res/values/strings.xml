@@ -750,4 +750,14 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="config_internet_enabled">Internet speed tests</string>
     <string name="config_iperf_no_server">iPerf3 server: not set</string>
     <string name="config_iperf_server">iPerf3 server: %1$s:%2$d (servers, duration, expected network: edit)</string>
+    <string name="layer_dropdown_label">Layer (dated measurement)</string>
+    <string name="layer_delete">Delete</string>
+    <string name="layer_delete_only">It is the only layer of this floor: it cannot be deleted.</string>
+    <string name="layer_delete_confirm">Delete the layer %1$s? Its %2$d points and %3$d routes are lost. This cannot be undone.</string>
+    <string name="compare_choose_floor">Compare: which floor?</string>
+    <string name="project_compare">Compare measurements…</string>
+    <string name="config_measure_performance">Also run the performance tests at each Stop-and-Go point (the ones turned on below)</string>
+    <string name="config_internet_server">Internet test server: %1$s</string>
+    <string name="config_internet_choose">Choose</string>
+    <string name="config_internet_custom">your own URLs</string>
 </resources>

@@ -182,6 +182,7 @@ class ConfigurationActivity : AppCompatActivity() {
                 .setOnCancelListener { render() }
                 .show()
         })
+        content.addView(switchRow(getString(R.string.config_measure_performance), guideStore.measureWithPerformance()) { guideStore.setMeasureWithPerformance(it) })
         content.addView(row(getString(R.string.config_guide_spacing, meters(guide.spacingMeters)), getString(R.string.config_edit) to { editMeters(R.string.guide_spacing_label, guide.spacingMeters) { guideStore.save(guideStore.load().copy(spacingMeters = it)) } }))
         content.addView(row(getString(R.string.config_guide_radius, meters(guide.coverageRadiusMeters)), getString(R.string.config_edit) to { editMeters(R.string.guide_radius_label, guide.coverageRadiusMeters) { guideStore.save(guideStore.load().copy(coverageRadiusMeters = it)) } }))
         content.addView(row(getString(R.string.config_guide_ssid, guide.ssidFilter.ifBlank { getString(R.string.config_guide_ssid_any) }), getString(R.string.config_edit) to { editGuideSsid(guide.ssidFilter) }))
@@ -198,11 +199,14 @@ class ConfigurationActivity : AppCompatActivity() {
             // Without a server there is nothing to run: ask for it right away.
             if (on && throughputStore.load().iperfHost.isBlank()) ThroughputSettingsDialog.show(this, throughputStore) { render() }
         })
-        content.addView(switchRow(getString(R.string.config_internet_enabled), t.internetEnabled) { throughputStore.save(throughputStore.load().copy(internetEnabled = it)) })
         content.addView(row(
             if (t.iperfHost.isBlank()) getString(R.string.config_iperf_no_server) else getString(R.string.config_iperf_server, t.iperfHost, t.iperfPort),
             getString(R.string.config_edit) to { ThroughputSettingsDialog.show(this, throughputStore) { render() } }
         ))
+        content.addView(switchRow(getString(R.string.config_internet_enabled), t.internetEnabled) { throughputStore.save(throughputStore.load().copy(internetEnabled = it)) })
+        // Where the Internet test goes: the LibreSpeed servers (a city and an operator), or your own URLs.
+        val server = t.internetServer?.label ?: getString(R.string.config_internet_custom)
+        content.addView(row(getString(R.string.config_internet_server, server), getString(R.string.config_internet_choose) to { ThroughputSettingsDialog.show(this, throughputStore) { render() } }))
     }
 
     private fun meters(value: Double) = if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale.ROOT, "%.1f", value)

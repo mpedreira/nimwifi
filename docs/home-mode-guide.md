@@ -15,7 +15,7 @@ reports **6 GHz** lets the app plan 5 and 6 GHz together; without it, 6 GHz is l
 - In a layer you can use **any mix of modes**. Measuring in Stop-and-Go and then in Continuous goes into the same layer.
 - The **APs you place** belong to the floor, not to a layer: they are the same in all of them.
 
-The left button of the footer is **New layer** while nothing is being measured, and **Finish** while a layer is. *Finish*
+Under the floor selector there is the list of **layers** of the floor (pick one to put it on the plan), **New layer** and **Delete** (any layer, the one on the plan too; the last one of a floor cannot be deleted). The left button of the footer is **Finish** while a layer is being measured: it
 closes and saves the layer and takes you back to the projects. *New layer* starts a new dated measurement of the
 same floor (the points of the previous one come back as pending, at the same places, so you measure the same
 spots) and asks how you want to measure it.
@@ -82,7 +82,7 @@ the APs are placed with *Place the APs*.
 
 ## Compare measurements
 
-Menu → **Compare measurements…** (needs two or more measurements of the plan, **from any mode**): choose the earlier
+Menu → **Compare measurements…** (also in the menu of each project on the projects screen; needs two or more measurements of the plan, **from any mode**): choose the earlier
 and the later one. It is drawn on the plan: **green where the signal improved, red where it got worse**, faded away from
 the measured points (the app never invents what it did not measure). Each point shows its change written on it: `+9`, `−7`,
 `·` (same), `✕` (no longer heard). Tap a point to read its dBm; the chip chooses the band; **Details** gives the text.

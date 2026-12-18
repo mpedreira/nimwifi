@@ -750,4 +750,14 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="config_internet_enabled">Pruebas de velocidad a Internet</string>
     <string name="config_iperf_no_server">Servidor iPerf3: sin configurar</string>
     <string name="config_iperf_server">Servidor iPerf3: %1$s:%2$d (servidores, duración, red esperada: editar)</string>
+    <string name="layer_dropdown_label">Capa (medición con fecha)</string>
+    <string name="layer_delete">Eliminar</string>
+    <string name="layer_delete_only">Es la única capa de esta planta: no se puede eliminar.</string>
+    <string name="layer_delete_confirm">¿Eliminar la capa %1$s? Se pierden sus %2$d puntos y %3$d rutas. No se puede deshacer.</string>
+    <string name="compare_choose_floor">Comparar: ¿qué planta?</string>
+    <string name="project_compare">Comparar mediciones…</string>
+    <string name="config_measure_performance">Ejecutar también las pruebas de rendimiento en cada punto de Stop-and-Go (las activadas abajo)</string>
+    <string name="config_internet_server">Servidor de la prueba a Internet: %1$s</string>
+    <string name="config_internet_choose">Elegir</string>
+    <string name="config_internet_custom">tus propias URL</string>
 </resources>

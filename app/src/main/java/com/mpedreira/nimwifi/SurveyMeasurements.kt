@@ -146,6 +146,59 @@ internal class SurveyMeasurements(
 
     private fun switchTo(id: String) = switch { s, floorId, live -> s.switchTo(floorId, live, id) }
 
+    /** Makes the layer [id] the one on the plan (the one on the plan is archived first). */
+    fun activate(id: String) = switchTo(id)
+
+    /** The layers of the floor, newest first, and the one on the plan. Null if they cannot be read. */
+    fun layers(then: (items: List<MeasurementMeta>, activeId: String) -> Unit) {
+        val (s, floorId) = store() ?: return
+        val live = viewModel.measurementData()
+        activity.lifecycleScope.launch {
+            val index = withContext(Dispatchers.IO) { runCatching { s.index(floorId, live) }.getOrNull() } ?: return@launch
+            then(index.measurements.sortedByDescending { it.createdAt }, index.activeId)
+        }
+    }
+
+    /** The text shown for a layer in the list: its name or date, and the date. */
+    fun layerLabel(m: MeasurementMeta): String = label(m) + " · " + dates.format(Date(m.createdAt))
+
+    /**
+     * Deletes the layer [id] after asking. The one on the plan can be deleted too: another one (the most
+     * recent that is left) is put on the plan first. The only layer of a floor cannot be deleted.
+     */
+    fun deleteLayer(id: String, done: () -> Unit = {}) {
+        val (s, floorId) = store() ?: return
+        val live = viewModel.measurementData()
+        activity.lifecycleScope.launch {
+            val index = withContext(Dispatchers.IO) { runCatching { s.index(floorId, live) }.getOrNull() } ?: return@launch error(null)
+            val target = index.measurements.firstOrNull { it.id == id } ?: return@launch
+            if (index.measurements.size < 2) return@launch Toast.makeText(activity, R.string.layer_delete_only, Toast.LENGTH_LONG).show()
+            val points = if (id == index.activeId) live else runCatching { withContext(Dispatchers.IO) { s.load(floorId, id, live) } }.getOrNull() ?: live
+            val n = points.scanPoints.mapNotNull { it.pointId }.distinct().size
+            MaterialAlertDialogBuilder(activity)
+                .setMessage(activity.getString(R.string.layer_delete_confirm, label(target), n, points.continuousScanSessions.size))
+                .setPositiveButton(R.string.measurements_delete) { _, _ ->
+                    if (id != index.activeId) {
+                        activity.lifecycleScope.launch {
+                            withContext(Dispatchers.IO) { runCatching { s.delete(floorId, id, viewModel.measurementData()) } }
+                            done()
+                        }
+                    } else {
+                        val other = index.measurements.filter { it.id != id }.maxBy { it.createdAt }
+                        // Put another layer on the plan, then the old one (now archived) can go.
+                        switch(then = {
+                            activity.lifecycleScope.launch {
+                                withContext(Dispatchers.IO) { runCatching { s.delete(floorId, id, viewModel.measurementData()) } }
+                                done()
+                            }
+                        }) { st, f, l -> st.switchTo(f, l, other.id) }
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
     /**
      * Archive the live data, put the other one in its place, save it, and only then confirm. If the
      * process dies in between, [MeasurementStore.reconcile] settles it on the next open.

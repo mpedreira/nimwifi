@@ -15,7 +15,7 @@ informe de **6 GHz** permite planificar 5 y 6 GHz juntos; sin él, 6 GHz se deja
 - En una capa puedes usar **cualquier mezcla de modos**. Medir en Stop-and-Go y luego en Continuo va a la misma capa.
 - Los **APs que ubicas** pertenecen a la planta, no a la capa: son los mismos en todas.
 
-El botón de la izquierda del pie es **Nueva capa** mientras no se mide nada, y **Finalizar** mientras se mide una. *Finalizar* cierra y
+Bajo el selector de planta está la lista de **capas** de la planta (elige una para ponerla en el plano), **Nueva capa** y **Eliminar** (cualquier capa, también la del plano; la última de una planta no se puede eliminar). El botón de la izquierda del pie es **Finalizar** mientras se mide una capa: cierra y
 guarda la capa y te lleva a los proyectos. *Nueva capa* empieza una nueva medición con fecha de la misma planta (los puntos de la
 anterior vuelven como pendientes, en el mismo sitio, para que midas los mismos puntos) y te pregunta cómo quieres medirla.
 
@@ -73,7 +73,7 @@ Casa mide donde la app lo pide y recomienda **dónde debe ir el siguiente AP**. 
 
 ## Comparar mediciones
 
-Menú → **Comparar mediciones…** (necesita dos o más mediciones del plano, **de cualquier modo**): elige la anterior y la posterior. Se dibuja en el
+Menú → **Comparar mediciones…** (también en el menú de cada proyecto de la pantalla de proyectos; necesita dos o más mediciones del plano, **de cualquier modo**): elige la anterior y la posterior. Se dibuja en el
 plano: **verde donde la señal mejoró, rojo donde empeoró**, difuminado lejos de los puntos medidos (la app nunca inventa lo que no midió). Cada punto
 lleva su cambio escrito: `+9`, `−7`, `·` (igual), `✕` (ya no se oye). Toca un punto para leer sus dBm; el chip elige la banda; **Detalles** da el texto.
 Los cambios de menos de 5 dB cuentan como *igual*: dos escaneos de un mismo sitio difieren tanto por sí solos.

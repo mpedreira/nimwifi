@@ -2,6 +2,14 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
+## Unreleased
+
+### Changed
+- **Layers under the floor selector**: a list with the layer on the plan (pick another to switch), **New layer** and **Delete** right there. *New layer* is no longer in the footer, which keeps only **Finish** while a layer is being measured. Any layer can be deleted, the one on the plan too (another one is put on the plan first; the only layer of a floor cannot be deleted), after saying how many points and routes are lost.
+- **Compare measurements** is also in the menu of each project on the projects screen (it asks the floor if there are several).
+- **Stop-and-Go no longer asks at each point.** A point still to be measured (the copies from the previous layer, planned points) is measured at once, the way the settings say; the menu only appears on points already measured. Whether *Measure here* also runs the performance tests is now an option in the settings (*Also run the performance tests at each Stop-and-Go point*), also in the picker, and per project over the defaults.
+- The Internet test server (the LibreSpeed list) is shown and chosen in the *Performance tests* section of the settings: it was only reachable through the old menu entry.
+
 ## 5.2.0 — 2026-12-18
 
 A minor version: **one full-screen settings screen** for the options of measuring and the performance tests. Results format unchanged. **Not tried on a device yet**: see the release notes.

@@ -97,7 +97,14 @@ class SurveyGuideSettingsStore(context: Context, projectId: String? = null) {
 
     fun setLayerActive(projectId: String, floorId: String, value: Boolean) = prefs.edit { putBoolean("layer_active/$projectId/$floorId", value) }
 
+    /** Whether *Measure here* also runs the throughput tests (iPerf3 / Internet), or coverage only. Coverage only by default. */
+    fun measureWithPerformance(): Boolean = bool(MEASURE_PERF, false)
+
+    fun setMeasureWithPerformance(value: Boolean) = putBool(MEASURE_PERF, value)
+
     private companion object {
+        const val MEASURE_PERF = "measure_performance"
+
         const val POINTS_BY_VERDICT = "points_by_verdict"
         const val ASK_BEFORE_START = "ask_before_start"
         const val RECORD_GPS = "record_gps"

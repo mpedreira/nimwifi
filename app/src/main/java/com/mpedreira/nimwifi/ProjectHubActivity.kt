@@ -319,10 +319,12 @@ class ProjectHubActivity : AppCompatActivity() {
 
     private fun showProjectActions(anchor: View, project: ProjectSummary) {
         PopupMenu(this, anchor).apply {
-            menu.add(0, MENU_BACKUP, 0, R.string.backup_project)
-            menu.add(0, MENU_DELETE, 1, R.string.delete_project)
+            menu.add(0, MENU_COMPARE, 0, R.string.project_compare)
+            menu.add(0, MENU_BACKUP, 1, R.string.backup_project)
+            menu.add(0, MENU_DELETE, 2, R.string.delete_project)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
+                    MENU_COMPARE -> openSurvey(project.id, compare = true)
                     MENU_BACKUP -> {
                         pendingBackup = project
                         backupLauncher.launch("${project.title.replace(Regex("[\\\\/:*?\"<>|]"), "_")}.nimwifi-backup.zip")
@@ -359,10 +361,11 @@ class ProjectHubActivity : AppCompatActivity() {
         }
     }
 
-    private fun openSurvey(projectId: String) {
+    private fun openSurvey(projectId: String, compare: Boolean = false) {
         startActivity(
             Intent(this, SurveyActivity::class.java)
                 .putExtra(SurveyActivity.EXTRA_PROJECT_ID, projectId)
+                .putExtra(SurveyActivity.EXTRA_COMPARE, compare)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
         )
     }
@@ -401,6 +404,7 @@ class ProjectHubActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "ProjectHub"
+        private const val MENU_COMPARE = 3
         private const val MENU_BACKUP = 1
         private const val MENU_DELETE = 2
         private const val ESX_MIME_TYPE = "application/vnd.ekahau.esx"

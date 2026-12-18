@@ -84,6 +84,7 @@ class SurveyActivity : AppCompatActivity() {
     /** The configuration screen may change the guide (SSID, profile): redraw on return. */
     private val configurationLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         syncOptionChecks()
+        applyMeasureOption()
         renderMap(viewModel.screenState.value)
     }
     private var trackingStatusJob: Job? = null
@@ -124,6 +125,28 @@ class SurveyActivity : AppCompatActivity() {
     private fun syncOptionChecks() {
         binding.surveyToolbar.menu.findItem(R.id.action_record_gps)?.isChecked = surveyGuideStore.recordGps()
         binding.surveyToolbar.menu.findItem(R.id.action_points_by_verdict)?.isChecked = surveyGuideStore.pointsByVerdict()
+    }
+
+    /** What *Measure here* does comes from the settings (coverage, or coverage and the performance tests). */
+    private fun applyMeasureOption() {
+        viewModel.setMeasureAction(if (surveyGuideStore.measureWithPerformance()) PointMeasure.COVERAGE_AND_PERFORMANCE else PointMeasure.COVERAGE)
+    }
+
+    /** Opened from the projects screen to compare: asks the floor if there are several, then the two measurements. */
+    private var compareOnLoad = false
+
+    private fun startCompareFlow() {
+        if (availableFloors.size < 2) return measurements.chooseComparison()
+        val names = availableFloors.map { it.name }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.compare_choose_floor)
+            .setItems(names) { _, which ->
+                val floor = availableFloors[which]
+                if (floor.id == currentFloorId) measurements.chooseComparison()
+                else { compareOnLoad = true; switchFloor(floor.id) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun hasScale(): Boolean = (viewModel.screenState.value.metersPerUnit ?: 0.0) > 0.0
@@ -186,7 +209,7 @@ class SurveyActivity : AppCompatActivity() {
                 // The limits are drawn on the plan: they do not need the router, so Home opens straight to them.
                 onLimits = { if (applyMode(SurveyModeChoice.HOME, needsRouter = false) && homeMode.active) homeMode.showLimits() },
                 onSettings = ::openConfiguration,
-                onMeasure = viewModel::setMeasureAction
+                onMeasure = { m -> surveyGuideStore.setMeasureWithPerformance(m == PointMeasure.COVERAGE_AND_PERFORMANCE); viewModel.setMeasureAction(m) }
             )
         )
     }
@@ -221,9 +244,14 @@ class SurveyActivity : AppCompatActivity() {
             network = { homeMode.network() ?: mapSsid(viewModel.screenState.value) },
             coverageMinDbm = { surveyGuideStore.load().signal.primaryDbm },
             showBusy = ::showProjectOperationProgress, hideBusy = ::hideProjectOperation,
-            onSwitched = { renderMap(viewModel.screenState.value); updateButtonStates(); updateSurveyModeUi(); updateModeChip() },
+            onSwitched = { renderMap(viewModel.screenState.value); updateButtonStates(); updateSurveyModeUi(); updateModeChip(); layerBar.refresh() },
             onCompared = { before, after, result, text -> compareView.show(before, after, result, text) }
         )
+    }
+
+    /** The layers under the floor selector: the one on the plan, new, delete. */
+    private val layerBar: SurveyLayerBar by lazy {
+        SurveyLayerBar(this, binding, measurements, newLayer = ::newLayer, changed = { renderMap(viewModel.screenState.value); updateButtonStates(); updateModeChip() })
     }
 
     /** A comparison of two measurements drawn on the plan. */
@@ -283,6 +311,7 @@ class SurveyActivity : AppCompatActivity() {
             return
         }
         currentProjectId = projectId
+        compareOnLoad = intent.getBooleanExtra(EXTRA_COMPARE, false)
         surveyGuideStore.projectId = projectId // the options of this project, over the defaults
         currentProjectTitle = savedInstanceState?.getString(STATE_PROJECT_TITLE).orEmpty()
         currentFloorId = savedInstanceState?.getString(STATE_CURRENT_FLOOR_ID)
@@ -696,7 +725,7 @@ class SurveyActivity : AppCompatActivity() {
                 compareView.cycleBand()
                 return@setOnClickListener
             }
-            if (layerActive()) finishLayer() else newLayer()
+            if (layerActive()) finishLayer()
         }
         binding.homeDropButton.setOnClickListener { if (compareView.active) compareView.close() else homeMode.onDrop() }
 
@@ -772,7 +801,12 @@ class SurveyActivity : AppCompatActivity() {
                         }
                     } else {
                         val existing = existingPointAt(state, x, y, originalCoords)
-                        if (existing != null && state.interaction is SurveyInteraction.Idle) {
+                        val pending = existing != null && state.plannedPoints.any { it.pointId == existing } && state.scanPoints.none { it.pointId == existing }
+                        if (pending && state.interaction is SurveyInteraction.Idle) {
+                            // A point still to be measured (a copy from the previous layer, a planned one): it is measured
+                            // at once the way the settings say, with no question. Only measured points offer the menu.
+                            if (prepareForScan() && viewModel.requestMeasureAtPoint(existing!!, state.measureAction)) androidCoordinator.ensureWifiScanAccess()
+                        } else if (existing != null && state.interaction is SurveyInteraction.Idle) {
                             showPointActions(state, existing, originalCoords[0], originalCoords[1])
                         } else if (prepareForScan()) {
                             // A tap on the suggestion measures exactly at the suggested point.
@@ -1194,6 +1228,7 @@ class SurveyActivity : AppCompatActivity() {
         binding.surveyToolbar.menu.findItem(R.id.action_compare)?.isEnabled = hasMap && idle && !compareView.active
         binding.surveyToolbar.menu.findItem(R.id.action_modes)?.isEnabled = hasMap && idle
         binding.modeChipButton.isEnabled = hasMap && idle
+        layerBar.setEnabled(hasMap && idle && !compareView.active)
         binding.floorDropdown.isEnabled = hasMap && idle
         binding.continuousActionButton.isEnabled = hasMap && continuousActionAvailable
         binding.surveyDock.alpha = if (hasMap) 1f else 0.6f
@@ -1461,12 +1496,13 @@ class SurveyActivity : AppCompatActivity() {
         binding.projectOperationErrorActions.visibility = View.GONE
     }
 
-    /** The left button of the footer: *New layer* or *Finish* (the mode in force is told by the footer itself). */
+    /** The left button of the footer: *Finish*, only while a layer is being measured (*New layer* is under the floor selector). */
     private fun updateModeChip() {
         if (compareView.active) return // the button is the band of the comparison while it is open
-        val finish = layerActive()
-        binding.modeChipButton.setText(if (finish) R.string.layer_finish else R.string.layer_new)
-        binding.modeChipButton.contentDescription = getString(if (finish) R.string.layer_finish else R.string.layer_new)
+        val active = layerActive()
+        binding.modeChipButton.visibility = if (active) View.VISIBLE else View.INVISIBLE
+        binding.modeChipButton.setText(R.string.layer_finish)
+        binding.modeChipButton.contentDescription = getString(R.string.layer_finish)
     }
 
     private fun currentModeChoice(state: SurveyScreenState): SurveyModeChoice = when {
@@ -2149,8 +2185,11 @@ class SurveyActivity : AppCompatActivity() {
         )
         homeMode.attach(projectRepository.directoryOf(project.id), floor.id)
         apMode.attach(projectRepository.directoryOf(project.id), floor.id)
+        layerBar.refresh()
+        applyMeasureOption()
         updateModeChip()
-        if (!intent.getBooleanExtra(EXTRA_SKIP_MODE_PROMPT, false)) {
+        if (compareOnLoad) { compareOnLoad = false; startCompareFlow() }
+        if (!intent.getBooleanExtra(EXTRA_SKIP_MODE_PROMPT, false) && !compareOnLoad) {
             startFlow.maybeAsk(project.id, floor.id, hasScale = (floor.metersPerUnit ?: 0.0) > 0.0, alreadyInHome = homeMode.active)
         }
         binding.mapImageView.post(::syncOverlayTransform)
@@ -2193,6 +2232,7 @@ class SurveyActivity : AppCompatActivity() {
         if (projectId != null && floorId != null) {
             homeMode.attach(projectRepository.directoryOf(projectId), floorId)
             apMode.attach(projectRepository.directoryOf(projectId), floorId)
+            layerBar.refresh()
         }
         updateModeChip()
         return true
@@ -2364,6 +2404,8 @@ class SurveyActivity : AppCompatActivity() {
         const val EXTRA_PROJECT_ID = "project_id"
         /** Tests that open the screen on a prepared project skip the first-time mode question. */
         const val EXTRA_SKIP_MODE_PROMPT = "skip_mode_prompt"
+        /** Opened from the projects screen to compare two measurements. */
+        const val EXTRA_COMPARE = "compare"
         private const val SAVE_DEBOUNCE_MILLIS = 750L
         private const val SUGGESTION_TOUCH_RADIUS_DP = 32f
         private const val SCAN_RETRY_DELAY_MILLIS = 1_000L
