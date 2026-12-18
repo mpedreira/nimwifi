@@ -2,7 +2,9 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
-## Unreleased
+## 5.3.0 — 2026-12-18
+
+A minor version: **layers** listed under the floor selector (new and delete there), **compare from the projects screen**, Stop-and-Go without a question at each point and the Internet test server shown in the settings. Results format unchanged. **Not tried on a device yet**: see the release notes.
 
 ### Changed
 - **Layers under the floor selector**: a list with the layer on the plan (pick another to switch), **New layer** and **Delete** right there. *New layer* is no longer in the footer, which keeps only **Finish** while a layer is being measured. Any layer can be deleted, the one on the plan too (another one is put on the plan first; the only layer of a floor cannot be deleted), after saying how many points and routes are lost.
