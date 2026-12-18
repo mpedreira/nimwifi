@@ -117,6 +117,22 @@ class PointsOverlayView @JvmOverloads constructor(
     private var homeZone: List<PointF> = emptyList()
     private var homeZoneCellPx = 0f
     private var homeBest: PointF? = null
+
+    /** An access point the user placed ([SurveyApMode]); [moving] highlights the one that waits for its new place. */
+    data class ApDot(val at: PointF, val name: String, val router: Boolean, val moving: Boolean)
+
+    private var apDots: List<ApDot> = emptyList()
+    private val apFill = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
+    private val apRing = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3f * density; isAntiAlias = true }
+    private val apText = Paint().apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 9f * density; isFakeBoldText = true; isAntiAlias = true }
+    private val apName = Paint().apply { color = Color.BLACK; textAlign = Paint.Align.CENTER; textSize = 11f * density; isAntiAlias = true; setShadowLayer(3f * density, 0f, 0f, Color.WHITE) }
+
+    /** The APs placed on the plan; empty hides them. */
+    fun setAps(dots: List<ApDot>) {
+        if (dots == apDots) return
+        apDots = dots
+        invalidate()
+    }
     private val homeZonePaint = Paint().apply {
         color = HOME_ZONE_COLOR
         style = Paint.Style.FILL
@@ -624,6 +640,17 @@ class PointsOverlayView @JvmOverloads constructor(
             canvas.drawCircle(t[0], t[1], r, changeDotPaint)
             canvas.drawCircle(t[0], t[1], r, changeRingPaint)
             canvas.drawText(m.label, t[0], t[1] - (changeTextPaint.ascent() + changeTextPaint.descent()) / 2f, changeTextPaint)
+        }
+
+        // 5a'. The APs the user placed: a rounded badge «AP» (dark for the router) with its name below
+        for (ap in apDots) {
+            val t = transformPoint(ap.at.x, ap.at.y, currentMatrix)
+            val r = 15f * density
+            apFill.color = if (ap.moving) Color.rgb(230, 120, 0) else if (ap.router) Color.rgb(20, 30, 60) else Color.rgb(25, 90, 200)
+            canvas.drawRoundRect(t[0] - r, t[1] - r, t[0] + r, t[1] + r, 5f * density, 5f * density, apFill)
+            canvas.drawRoundRect(t[0] - r, t[1] - r, t[0] + r, t[1] + r, 5f * density, 5f * density, apRing)
+            canvas.drawText("AP", t[0], t[1] - (apText.ascent() + apText.descent()) / 2f, apText)
+            canvas.drawText(ap.name, t[0], t[1] + r + 12f * density, apName)
         }
 
         // 5b. Home mode: the best spot of the zone, a star

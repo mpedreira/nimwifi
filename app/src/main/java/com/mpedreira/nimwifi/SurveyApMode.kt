@@ -1,0 +1,166 @@
+package com.mpedreira.nimwifi
+
+import android.graphics.PointF
+import android.view.View
+import android.widget.EditText
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.mpedreira.nimwifi.databinding.ActivitySurveyBinding
+import java.io.File
+
+/**
+ * *Place the APs*: put on the plan every access point of the site (1 to 3 in a house, dozens in a
+ * big building). The placement belongs to the floor and is shared by all its dated measurements and
+ * all modes; it is exported (`wiprober-aps.json`) and the analysis names and draws them.
+ *
+ * Taps add an AP, tapping one edits it (rename, router, move, radios, delete). Nothing is measured.
+ * The layout is saved at every change; the decisions are in [ApLayoutOps] (tested on the JVM).
+ */
+internal class SurveyApMode(
+    private val activity: AppCompatActivity,
+    private val binding: ActivitySurveyBinding,
+    private val viewModel: MainViewModel,
+    /** Redraws the plan with the APs and sets the footer again. */
+    private val rerender: () -> Unit,
+    /** The tap radius, in plan pixels, for the current zoom. */
+    private val touchRadiusPx: (x: Float, y: Float) -> Float
+) {
+    private var store: ApLayoutStore? = null
+    private var floorId: String? = null
+
+    var layout: ApLayout = ApLayout()
+        private set
+    var active = false
+        private set
+
+    /** The AP waiting for the next tap to be moved there, if any. */
+    private var moving: String? = null
+
+    fun attach(projectDirectory: File, floorId: String) {
+        store = ApLayoutStore(projectDirectory)
+        this.floorId = floorId
+        layout = store?.load(floorId) ?: ApLayout()
+        active = false
+        moving = null
+    }
+
+    fun detach() {
+        store = null
+        floorId = null
+        layout = ApLayout()
+        active = false
+        moving = null
+    }
+
+    fun enter() {
+        active = true
+        moving = null
+        rerender()
+    }
+
+    fun exit() {
+        active = false
+        moving = null
+        rerender()
+    }
+
+    /** What the plan draws: every AP, the one being moved highlighted by name. */
+    fun dots(): List<PointsOverlayView.ApDot> =
+        layout.aps.map { PointsOverlayView.ApDot(PointF(it.x, it.y), it.name, it.router, it.id == moving) }
+
+    fun applyFooter() {
+        binding.homeDropButton.visibility = View.GONE
+        binding.surveyStatusText.text = activity.getString(
+            if (moving != null) R.string.aps_status_moving else R.string.aps_status, layout.aps.size
+        )
+        binding.continuousActionButton.visibility = View.VISIBLE
+        binding.continuousActionButton.setText(R.string.aps_done)
+        binding.continuousActionButton.icon = null
+    }
+
+    /** A tap on the plan, in plan pixels. */
+    fun onTap(x: Float, y: Float) {
+        moving?.let { id ->
+            change(ApLayoutOps.move(layout, id, x, y))
+            moving = null
+            return
+        }
+        val hit = ApLayoutOps.nearest(layout, x, y, touchRadiusPx(x, y))
+        if (hit != null) return edit(hit)
+        if (layout.aps.size >= ApLayoutOps.MAX_APS) {
+            Toast.makeText(activity, activity.getString(R.string.aps_too_many, ApLayoutOps.MAX_APS), Toast.LENGTH_SHORT).show()
+            return
+        }
+        // The first AP placed is taken for the router (it can be changed); the name can be edited by tapping it.
+        change(ApLayoutOps.add(layout, x, y, router = layout.aps.isEmpty()))
+    }
+
+    /** Adds an AP from outside (Home's *I placed it*): the recommended spot becomes an AP of the floor. */
+    fun addAt(x: Float, y: Float) = change(ApLayoutOps.add(layout, x, y))
+
+    private fun change(next: ApLayout) {
+        layout = next
+        val id = floorId
+        if (id != null) runCatching { store?.save(id, next) }.onFailure {
+            Toast.makeText(activity, R.string.aps_save_failed, Toast.LENGTH_LONG).show()
+        }
+        rerender()
+    }
+
+    private fun edit(ap: ApMark) {
+        val actions = listOf(
+            activity.getString(R.string.aps_rename) to { rename(ap) },
+            activity.getString(if (ap.router) R.string.aps_not_router else R.string.aps_make_router) to { change(ApLayoutOps.setRouter(layout, ap.id, !ap.router)) },
+            activity.getString(R.string.aps_move) to { moving = ap.id; rerender() },
+            activity.getString(R.string.aps_radios, ap.bssids.size) to { chooseRadios(ap) },
+            activity.getString(R.string.aps_delete) to { change(ApLayoutOps.remove(layout, ap.id)) }
+        )
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(ap.name)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun rename(ap: ApMark) {
+        val input = EditText(activity).apply { setText(ap.name); setSelection(text.length); setSingleLine() }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.aps_rename)
+            .setView(input)
+            .setPositiveButton(R.string.action_ok) { _, _ ->
+                val next = ApLayoutOps.rename(layout, ap.id, input.text.toString())
+                if (next == layout) Toast.makeText(activity, R.string.aps_name_taken, Toast.LENGTH_SHORT).show() else change(next)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** The radios heard at the measured point closest to the AP, strongest first: the user ticks the AP's own. */
+    private fun chooseRadios(ap: ApMark) {
+        val scans = viewModel.screenState.value.scanPoints
+        val nearest = scans.minByOrNull { Math.hypot((it.x - ap.x).toDouble(), (it.y - ap.y).toDouble()) }
+        val heard = nearest?.wifiNetworks.orEmpty().sortedByDescending { it.level }.distinctBy { it.bssid.lowercase() }.take(MAX_CHOICES)
+        if (heard.isEmpty()) {
+            Toast.makeText(activity, R.string.aps_no_scans, Toast.LENGTH_LONG).show()
+            return
+        }
+        val labels = heard.map { "${it.ssid.ifBlank { "·" }} · ${it.bssid} · ${it.level} dBm" }.toTypedArray()
+        val checked = BooleanArray(heard.size) { heard[it].bssid.lowercase() in ap.bssids }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.aps_radios_title)
+            .setMultiChoiceItems(labels, checked) { _, which, on -> checked[which] = on }
+            .setPositiveButton(R.string.action_ok) { _, _ ->
+                // Radios heard here that were not offered (weaker ones) are kept as they were.
+                val offered = heard.map { it.bssid.lowercase() }.toSet()
+                val picked = heard.filterIndexed { i, _ -> checked[i] }.map { it.bssid.lowercase() }
+                change(ApLayoutOps.setBssids(layout, ap.id, ap.bssids.filter { it !in offered } + picked))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private companion object {
+        const val MAX_CHOICES = 25
+    }
+}

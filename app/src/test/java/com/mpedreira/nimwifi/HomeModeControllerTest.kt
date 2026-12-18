@@ -31,8 +31,11 @@ class HomeModeControllerTest {
         loadProject(MapInfo("m.png", (14.0 / scale).toInt(), (9.0 / scale).toInt()), scale, emptyList(), emptyList(), emptyList())
     }
 
+    /** Where *Place the APs* put the router: Home places nothing itself. */
+    private var routerAt: HomeSpot? = null
+
     private fun controller(vm: MainViewModel, dir: File = folder.root): HomeModeController {
-        val c = HomeModeController(vm, HomeSessionStore(dir), scope, computeOn = Dispatchers.Unconfined)
+        val c = HomeModeController(vm, HomeSessionStore(dir), scope, computeOn = Dispatchers.Unconfined, routerSpot = { routerAt })
         scope.launch { vm.screenState.collect { c.onState(it) } }
         scope.launch { c.events.collect { events += it } }
         c.open("floor-1")
@@ -57,7 +60,9 @@ class HomeModeControllerTest {
 
     /** The user taps the router, scans there and picks the network. */
     private fun setUpRouter(c: HomeModeController, vm: MainViewModel) {
-        assertEquals(HomeModeController.Tap.PLACED_ROUTER, c.onTap((1.5 / scale).toFloat(), (1.5 / scale).toFloat()))
+        routerAt = HomeSpot((1.5 / scale).toFloat(), (1.5 / scale).toFloat())
+        c.onState(vm.screenState.value)
+        assertEquals("a tap in Home places nothing: the APs are placed apart", HomeModeController.Tap.PLACE_APS, c.onTap(5f, 5f))
         assertEquals(HomeAction.SCAN_AT_NODE, c.ui.value!!.view.primary)
         assertEquals(HomeModeController.Press.SCAN_STARTED, press(c, vm, listOf(router)))
         val ask = events.filterIsInstance<HomeModeController.Event.ChooseNetwork>().single()
@@ -132,8 +137,8 @@ class HomeModeControllerTest {
         c.checkStarted(switch.index.pending!!.fromId, placed.x, placed.y)
         assertEquals(HomeStep.NEW_NODE, c.ui.value!!.session.step)
         assertTrue(c.ui.value!!.session.checking)
-        assertEquals(HomeModeController.Tap.PLACED_NODE, c.onTap(150f, 100f)) // a tap corrects where the node went
-        val node = house.node("mesh", 150 * scale, 100 * scale)
+        assertEquals(HomeModeController.Tap.PLACE_APS, c.onTap(150f, 100f)) // a tap no longer moves the node
+        val node = house.node("mesh", placed.x * scale, placed.y * scale)
         assertEquals(HomeModeController.Press.SCAN_STARTED, press(c, vm, listOf(router, node)))
         val after = c.ui.value!!
         assertEquals(HomeStep.MEASURE, after.session.step)
@@ -184,7 +189,8 @@ class HomeModeControllerTest {
         val vm = viewModel()
         val c = controller(vm)
         c.enter("Casa")
-        c.onTap((1.5 / scale).toFloat(), (1.5 / scale).toFloat())
+        routerAt = HomeSpot((1.5 / scale).toFloat(), (1.5 / scale).toFloat())
+        c.onState(vm.screenState.value)
         press(c, vm, listOf(router))
         assertTrue("no question: the network was already known", events.none { it is HomeModeController.Event.ChooseNetwork })
         assertEquals(HomeStep.MEASURE, c.ui.value!!.session.step)
@@ -194,7 +200,8 @@ class HomeModeControllerTest {
         val dir = folder.newFolder()
         val c2 = controller(vm2, dir)
         c2.enter("Casa")
-        c2.onTap(40f, 40f)
+        routerAt = HomeSpot(40f, 40f)
+        c2.onState(vm2.screenState.value)
         val request = c2.onPrimary()
         assertEquals(HomeModeController.Press.SCAN_STARTED, request)
         vm2.grantPendingScanAccess()

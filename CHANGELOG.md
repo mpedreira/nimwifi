@@ -10,10 +10,12 @@ Not tried on a device yet.
 - **How to measure** is chosen on a **full-screen picker** with big buttons (Home, Stop-and-Go, Continuous) and, below, *Place the APs*, *House limits* and *Measurement settings*. Without the plan's scale the guided parts (Home, placing the APs, house limits) are disabled and say why, instead of leaving a half-working screen. The menu has *Add a kind of measurement…* to start another mode in the same layer: all three can live in one plan.
 - The left button of the footer is **New layer** (a new dated measurement of the same floor; you choose the mode again) and, while a layer is being measured, **Finish**: it closes the layer, saves and goes back to the projects. It replaces the mode chip. Same button in Stop-and-Go and Continuous.
 - The **suggested next point** of Stop-and-Go is **off by default** (turn it on in the measurement settings); the coverage layer stays.
+- **Home mode no longer places anything**: the router is the one placed with *Place the APs*, and Home only measures and **recommends where the next AP goes** (*I placed it* adds it to the APs of the floor). A tap on the plan in Home just says so.
 - The recommended spot for the next AP is bigger, labelled «AP» and **can be moved** with a long press; *I placed it* starts the node where you left it.
 - **Back** now cancels what is half done (calibration, a note, a route about to start, a comparison) before leaving, and the scale question can be dismissed with Back.
 
 ### Added
+- **Place the APs**: its own option in the picker for putting every access point of the site on the plan (1 to 3 in a house, dozens in a big building; up to 200). The APs belong to the **floor**: they are the same in every dated measurement and every mode. Tap to add, tap an AP to rename it, mark the router, move it, tick its radios (from what was heard near it) or delete it. They are drawn on the plan in every mode and exported in `wiprober-aps.json` beside each measurement (format in [docs/wiprober-performance.md](docs/wiprober-performance.md)).
 - **Photo (with note)** in the menu: camera first, then the usual note with text. Pictures are reduced to 1280 px and JPEG 70 so they only document.
 - **Default settings for projects** on the projects screen. A project reads the defaults for every option it has not changed; changing one in the project affects only that project.
 

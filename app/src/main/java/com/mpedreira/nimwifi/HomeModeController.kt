@@ -25,7 +25,9 @@ class HomeModeController(
     private val store: HomeSessionStore,
     private val scope: CoroutineScope,
     private val computeOn: CoroutineDispatcher = Dispatchers.Default,
-    private val params: HomeParams = HomeParams()
+    private val params: HomeParams = HomeParams(),
+    /** Where the router was placed with *Place the APs* (plan pixels), or null: Home no longer places anything itself. */
+    private val routerSpot: () -> HomeSpot? = { null }
 ) {
     data class Ui(val session: HomeSession, val view: HomeView)
 
@@ -52,7 +54,7 @@ class HomeModeController(
         data class ShowComparison(val baselineId: String) : Event
     }
 
-    enum class Tap { PLACED_ROUTER, PLACED_NODE, USE_THE_BUTTON, IGNORED }
+    enum class Tap { PLACE_APS, USE_THE_BUTTON, IGNORED }
 
     /** What pressing the main button needs from the screen. */
     enum class Press { SCAN_STARTED, CHANGED_STEP, NOTHING }
@@ -106,6 +108,7 @@ class HomeModeController(
     /** Called with every new screen state; recomputes only when something this mode reads has changed. */
     fun onState(state: SurveyScreenState) {
         if (!active) return
+        if (followRouter()) return
         if (learn(state)) return
         val key = Key(state.scanPoints, session, state.mapInfo, state.metersPerUnit, state.plannedPoints.filter { it.batch?.startsWith(HomeCoach.CHECK_BATCH_PREFIX) == true })
         val last = lastKey
@@ -120,8 +123,8 @@ class HomeModeController(
     fun onTap(x: Float, y: Float): Tap {
         val s = session?.takeIf { it.active } ?: return Tap.IGNORED
         return when (s.step) {
-            HomeStep.ROUTER -> apply(HomeFlow.markRouter(s, x, y))?.let { placeNode(it, "router"); Tap.PLACED_ROUTER } ?: Tap.IGNORED
-            HomeStep.NEW_NODE -> apply(HomeFlow.placeNode(s, x, y))?.let { placeNode(it, null); Tap.PLACED_NODE } ?: Tap.IGNORED
+            // The APs are placed in *Place the APs*, not here: a tap only says so.
+            HomeStep.ROUTER, HomeStep.NEW_NODE -> Tap.PLACE_APS
             // Measuring is only done with the button: a stray tap never measures.
             HomeStep.MEASURE, HomeStep.RESULT -> Tap.USE_THE_BUTTON
         }
@@ -191,6 +194,20 @@ class HomeModeController(
         askedNetworkFor = null
         lastKey = null
         onState(viewModel.screenState.value)
+    }
+
+    /**
+     * Until the router's radios are learned, the router is the one placed with *Place the APs*: if it
+     * is there, or moved, the session follows it. Returns true when the session changed.
+     */
+    private fun followRouter(): Boolean {
+        val s = session?.takeIf { it.active && it.step == HomeStep.ROUTER && it.nodes.none { n -> n.known } } ?: return false
+        val spot = routerSpot() ?: return false
+        val current = s.nodes.firstOrNull()
+        if (current != null && current.x == spot.x && current.y == spot.y) return false
+        val moved = apply(HomeFlow.markRouter(s, spot.x, spot.y)) ?: return false
+        placeNode(moved, "router")
+        return true
     }
 
     // --- Internals --------------------------------------------------------------------------------

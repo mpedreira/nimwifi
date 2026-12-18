@@ -34,7 +34,11 @@ internal class SurveyHomeMode(
     /** Compares the measurement left (baseline) with the active one. */
     private val showComparison: (baselineId: String) -> Unit,
     /** Saves the node layout with a measurement (null: the active one), so two dates can be explained. */
-    private val saveLayout: (measurementId: String?, nodes: List<MeasurementNode>) -> Unit
+    private val saveLayout: (measurementId: String?, nodes: List<MeasurementNode>) -> Unit,
+    /** The router placed with *Place the APs*, in plan pixels. */
+    private val routerSpot: () -> HomeSpot?,
+    /** Adds the AP the user was told to place to the floor's APs (*I placed it*). */
+    private val addAp: (x: Float, y: Float) -> Unit
 ) {
     private var controller: HomeModeController? = null
     private var jobs = emptyList<Job>()
@@ -103,7 +107,7 @@ internal class SurveyHomeMode(
     /** A floor was opened: pick up its session and start listening. */
     fun attach(projectDirectory: File, floorId: String) {
         jobs.forEach(Job::cancel)
-        val c = HomeModeController(viewModel, HomeSessionStore(projectDirectory), activity.lifecycleScope)
+        val c = HomeModeController(viewModel, HomeSessionStore(projectDirectory), activity.lifecycleScope, routerSpot = routerSpot)
         controller = c
         c.open(floorId)
         jobs = listOf(
@@ -159,6 +163,7 @@ internal class SurveyHomeMode(
         }
         when (controller?.onTap(x, y)) {
             HomeModeController.Tap.USE_THE_BUTTON -> Toast.makeText(activity, R.string.home_use_the_button, Toast.LENGTH_SHORT).show()
+            HomeModeController.Tap.PLACE_APS -> Toast.makeText(activity, R.string.home_place_aps_hint, Toast.LENGTH_LONG).show()
             else -> Unit
         }
     }
@@ -332,6 +337,7 @@ internal class SurveyHomeMode(
             is HomeModeController.Event.PlacedIt -> {
                 // The layout the measurement being left was taken with, so two dates can be explained.
                 val layout = event.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) }
+                addAp(event.x, event.y)
                 startMeasurement(activity.getString(R.string.home_check_measurement_name), layout) { baseline ->
                     // The measurement that was left was taken with these nodes (the new one is not in yet).
                     if (baseline != null) saveLayout(baseline, layout)

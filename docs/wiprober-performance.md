@@ -471,6 +471,24 @@ A project whose floors have dated measurements (menu → *Measurements…*) expo
 
 [wifianalisys](https://github.com/mpedreira/wifianalisys) reads this layout: its normal analysis uses the latest folder, and `--evolucion` tabulates the coverage of every folder.
 
+## `wiprober-aps.json` (placed APs, optional)
+
+Written beside the ESX of every measurement when the floor has APs placed with *Place the APs*. The APs belong to the floor, so every dated measurement carries the same ones. A project that never placed any exports exactly as before.
+
+```json
+{
+  "format": "wiprober-aps", "version": 1, "generatedAt": "2026-12-18T10:00:00Z", "esxFile": "Casa.esx",
+  "floors": [{
+    "floorPlanId": "plan-1", "floorName": "Planta 1",
+    "scale": { "metersPerUnit": 0.05, "assumed": false },
+    "aps": [{ "id": "ap-1", "name": "Router salón", "router": true,
+              "x": 200.0, "y": 100.0, "xM": 10.0, "yM": 5.0, "bssids": ["aa:bb:cc:00:00:01"] }]
+  }]
+}
+```
+
+`x`,`y` are plan pixels, `xM`,`yM` metres (from the scale; with `assumed: true` they are approximate). `bssids` are optional radios the user ticked for that AP. Only unknown keys may be added in later versions.
+
 ## `wiprober-home.json` (home mode, optional)
 
 A measurement that used home mode carries one more file next to the three usual ones (in its folder, or at the root of a

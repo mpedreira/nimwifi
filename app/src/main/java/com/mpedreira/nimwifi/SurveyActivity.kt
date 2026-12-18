@@ -104,6 +104,7 @@ class SurveyActivity : AppCompatActivity() {
 
     /** Puts the screen in [choice]; false when it cannot be used now (the reason is shown). */
     private fun applyMode(choice: SurveyModeChoice): Boolean {
+        if (apMode.active) apMode.exit()
         when (choice) {
             SurveyModeChoice.HOME -> {
                 if (!hasScale()) { Toast.makeText(this, R.string.picker_needs_scale, Toast.LENGTH_LONG).show(); return false }
@@ -146,7 +147,7 @@ class SurveyActivity : AppCompatActivity() {
             this, hasScale(), state.measureAction, surveySummary,
             SurveyModePicker.Actions(
                 onMode = ::applyMode,
-                onPlaceAps = { applyMode(SurveyModeChoice.HOME) },
+                onPlaceAps = { if (homeMode.active) homeMode.leave(); apMode.enter() },
                 onLimits = { if (applyMode(SurveyModeChoice.HOME)) homeMode.showLimits() },
                 onSettings = { SurveyGuideSettingsDialog.show(this, surveyGuideStore) { renderSurveyGuide(viewModel.screenState.value, surveyGuideStore.load()) } },
                 onMeasure = viewModel::setMeasureAction
@@ -209,7 +210,21 @@ class SurveyActivity : AppCompatActivity() {
             rememberSsid = { ssid -> surveyGuideStore.save(surveyGuideStore.load().copy(ssidFilter = ssid)) },
             startMeasurement = { name, nodes, then -> measurements.startNew(name, "", nodes, copyPoints = true, then = then) },
             showComparison = { baseline -> measurements.compare(baseline) },
-            saveLayout = { id, nodes -> measurements.setLayout(id, nodes) }
+            saveLayout = { id, nodes -> measurements.setLayout(id, nodes) },
+            routerSpot = { apMode.layout.routerAp?.let { HomeSpot(it.x, it.y) } },
+            addAp = { x, y -> apMode.addAt(x, y) }
+        )
+    }
+
+    /** *Place the APs*: the access points of the floor, shared by every measurement. */
+    private val apMode: SurveyApMode by lazy {
+        SurveyApMode(
+            activity = this, binding = binding, viewModel = viewModel,
+            rerender = { renderMap(viewModel.screenState.value); updateSurveyModeUi(); updateModeChip(); updateButtonStates() },
+            touchRadiusPx = { x, _ ->
+                val edge = getOriginalImageCoordinates(binding.mapImageView, lastMapDownX + POINT_TOUCH_RADIUS_DP * resources.displayMetrics.density, lastMapDownY)
+                edge?.let { kotlin.math.abs(it[0] - x) } ?: 0f
+            }
         )
     }
 
@@ -648,6 +663,10 @@ class SurveyActivity : AppCompatActivity() {
                 compareView.showDetail()
                 return@setOnClickListener
             }
+            if (apMode.active) {
+                apMode.exit()
+                return@setOnClickListener
+            }
             if (homeMode.active) {
                 homeMode.onPrimary()
                 return@setOnClickListener
@@ -674,6 +693,13 @@ class SurveyActivity : AppCompatActivity() {
                 // A comparison is open: a tap reads the nearest point, it never measures.
                 val coords = getOriginalImageCoordinates(binding.mapImageView, x, y) ?: return@setOnViewTapListener
                 compareView.onTap(coords[0], coords[1])
+                return@setOnViewTapListener
+            }
+            if (apMode.active && state.interaction is SurveyInteraction.Idle) {
+                val coords = getOriginalImageCoordinates(binding.mapImageView, x, y) ?: return@setOnViewTapListener
+                lastMapDownX = x
+                lastMapDownY = y
+                apMode.onTap(coords[0], coords[1])
                 return@setOnViewTapListener
             }
             if (homeMode.active && state.interaction is SurveyInteraction.Idle) {
@@ -1055,6 +1081,7 @@ class SurveyActivity : AppCompatActivity() {
             if (homeOn) homeMode.activeRingAt(state) else suggestion?.let { android.graphics.PointF(it.x, it.y) },
             moved = !homeOn && state.movedSuggestion != null
         )
+        binding.pointsOverlay.setAps(apMode.dots())
         binding.pointsOverlay.setHomeZone(if (homeOn) homeMode.zone else emptyList(), homeMode.zoneCellPx, if (homeOn) homeMode.shownBest else null)
         binding.pointsOverlay.setHomeArea(if (homeOn) homeMode.area else emptyList(), homeMode.areaCellPx)
         binding.pointsOverlay.setHomeLimits(if (homeOn) homeMode.limits else emptyList(), if (homeOn) homeMode.draftPoints else emptyList())
@@ -1283,9 +1310,14 @@ class SurveyActivity : AppCompatActivity() {
                         // What only home mode knows goes in its own file beside the others; none if it was never used.
                         val sessions = HomeSessionStore(projectRepository.directoryOf(projectId))
                             .let { homeStore -> projectSnapshot.floors.associate { it.id to homeStore.load(it.id) } }
+                        // The APs placed on each floor: the same for every measurement of it.
+                        val apLayouts = ApLayoutStore(projectRepository.directoryOf(projectId))
+                            .let { apStore -> projectSnapshot.floors.associate { it.id to apStore.load(it.id) } }
                         fun homeFile(esxName: String, snapshot: ProjectExportSnapshot, inForce: Map<String, MeasurementMeta>): Map<String, ByteArray> =
                             HomeExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { HomeExport.FloorInput(it, sessions[it.id], inForce[it.id]) })
-                                ?.let { mapOf(HomeExport.FILE_NAME to HomeExport.toBytes(it)) }.orEmpty()
+                                ?.let { mapOf(HomeExport.FILE_NAME to HomeExport.toBytes(it)) }.orEmpty() +
+                                (ApsExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { ApsExport.FloorInput(it, apLayouts[it.id]) })
+                                    ?.let { mapOf(ApsExport.FILE_NAME to ApsExport.toBytes(it)) }.orEmpty())
                         if (bundle && histories.isNotEmpty() && histories.values.sumOf { it.index.measurements.size } > histories.size) {
                             service.exportMeasurements(
                                 destination,
@@ -1398,6 +1430,11 @@ class SurveyActivity : AppCompatActivity() {
     private fun updateSurveyModeUi(state: SurveyScreenState = viewModel.screenState.value) {
         if (compareView.active) {
             compareView.applyFooter()
+            applyPrimaryContinuousActionColors()
+            return
+        }
+        if (apMode.active) {
+            apMode.applyFooter()
             applyPrimaryContinuousActionColors()
             return
         }
@@ -2049,6 +2086,7 @@ class SurveyActivity : AppCompatActivity() {
         // Another floor's data is about to replace this one: home mode lets go of the floor it was following.
         if (compareView.active) compareView.close()
         homeMode.detach()
+        apMode.detach()
         viewModel.loadProject(
             mapInfo = floor.mapInfo,
             scale = floor.metersPerUnit,
@@ -2062,6 +2100,7 @@ class SurveyActivity : AppCompatActivity() {
             routeDrafts = floor.routeDrafts
         )
         homeMode.attach(projectRepository.directoryOf(project.id), floor.id)
+        apMode.attach(projectRepository.directoryOf(project.id), floor.id)
         updateModeChip()
         if (!intent.getBooleanExtra(EXTRA_SKIP_MODE_PROMPT, false)) {
             startFlow.maybeAsk(project.id, floor.id, hasScale = (floor.metersPerUnit ?: 0.0) > 0.0, alreadyInHome = homeMode.active)
@@ -2103,7 +2142,10 @@ class SurveyActivity : AppCompatActivity() {
         // The screen was recreated (rotation): home mode picks its session up again for this floor.
         val projectId = currentProjectId
         val floorId = currentFloorId
-        if (projectId != null && floorId != null) homeMode.attach(projectRepository.directoryOf(projectId), floorId)
+        if (projectId != null && floorId != null) {
+            homeMode.attach(projectRepository.directoryOf(projectId), floorId)
+            apMode.attach(projectRepository.directoryOf(projectId), floorId)
+        }
         updateModeChip()
         return true
     }

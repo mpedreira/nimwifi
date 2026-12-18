@@ -81,13 +81,13 @@
     <string name="scan_mode_stop_and_go">Stop-and-Go</string>
     <string name="scan_mode_continuous">Continuo</string>
     <string name="scan_mode_home">Casa</string>
-    <string name="home_status_mark_router">Toca en el plano dónde está el router (o un nodo que ya esté en esta planta)</string>
+    <string name="home_status_mark_router">Ubica antes el router: menú ⋮ → Añadir tipo de medición… → Ubicar APs</string>
     <string name="home_status_scan_router">Ponte junto al router y pulsa Escanear aquí</string>
     <string name="home_status_go_to_ring">Lectura %1$d de %2$d · ve al anillo y pulsa Medir</string>
     <string name="home_status_need_more">Buscando dónde medir…</string>
     <string name="home_status_result_ready">Ya hay suficientes lecturas. Pulsa Ver resultado</string>
     <string name="home_status_showing_result">Pon el siguiente nodo en la zona marcada</string>
-    <string name="home_status_mark_new_node">Toca dónde has puesto el nodo nuevo</string>
+    <string name="home_status_mark_new_node">Si el AP nuevo no está donde se recomendó, muévelo en «Ubicar APs»</string>
     <string name="home_status_scan_new_node">Ponte junto al nodo nuevo y pulsa Escanear aquí</string>
     <string name="home_status_check_ring">Mide otra vez los mismos sitios · quedan %1$d</string>
     <string name="home_status_check_ready">Listo. Pulsa Ver comparación</string>
@@ -702,4 +702,19 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="picker_needs_scale">Marca antes la escala del plano (menú ⋮ → Escala) para usar los modos guiados: Casa, ubicar APs y los límites de la casa.</string>
     <string name="btn_project_defaults">Configuración por defecto de los proyectos</string>
     <string name="home_best_moved">Punto recomendado movido</string>
+    <string name="aps_status">Ubicar APs: toca el plano para añadir uno, toca un AP para editarlo (%1$d ubicados)</string>
+    <string name="aps_status_moving">Toca el nuevo sitio del AP</string>
+    <string name="aps_done">Listo</string>
+    <string name="aps_too_many">Como máximo %1$d APs por plano</string>
+    <string name="aps_save_failed">No se pudieron guardar los APs</string>
+    <string name="aps_rename">Renombrar</string>
+    <string name="aps_make_router">Es el router</string>
+    <string name="aps_not_router">No es el router</string>
+    <string name="aps_move">Mover</string>
+    <string name="aps_radios">Radios (%1$d)…</string>
+    <string name="aps_delete">Eliminar</string>
+    <string name="aps_name_taken">El nombre está vacío o ya se usa</string>
+    <string name="aps_no_scans">Mide antes cerca de este AP: sus radios se eligen de lo que se oyó allí.</string>
+    <string name="aps_radios_title">Radios de este AP</string>
+    <string name="home_place_aps_hint">Los APs se ubican en «Ubicar APs» (menú ⋮ → Añadir tipo de medición…); Casa solo recomienda dónde va el siguiente</string>
 </resources>
