@@ -110,6 +110,23 @@ internal class SurveyApMode(
         begin()
     }
 
+    /** *I've moved the AP*: a new version whose draft already has [apId] at ([x],[y]); [done] runs once it is confirmed (never if discarded). */
+    fun placeMoved(apId: String, x: Float, y: Float, done: () -> Unit) {
+        session.startNewVersion { l -> ApLayoutOps.move(l, apId, x, y) }
+        onDone = done
+        begin()
+    }
+
+    /** Back to the layout before the last change: a new version equal to the previous one (the history of the move is kept). */
+    fun placeReverted(done: () -> Unit) {
+        val currentId = session.history.versionAt(null)?.id ?: return
+        val previous = ApHistoryOps.previous(session.history, currentId)
+        if (previous == null) return Toast.makeText(activity, R.string.aps_no_previous, Toast.LENGTH_LONG).show()
+        session.startNewVersion { previous.layout }
+        onDone = done
+        begin()
+    }
+
     private fun begin() {
         active = true
         preview = null

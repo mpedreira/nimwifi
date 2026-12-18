@@ -55,7 +55,63 @@ data class HomeSession(
     val baselineId: String? = null,
     val checking: Boolean = false,
     /** The last recommendation as it was shown, with the parameters it was made with (never recomputed later). */
-    val savedRecommendation: SavedRecommendation? = null
+    val savedRecommendation: SavedRecommendation? = null,
+    /** What the user is doing in Home: placing a new AP (the default) or reconfiguring the ones they have. */
+    val intent: HomeIntent = HomeIntent.NEW_AP,
+    /** The last reconfiguration: what was recommended, the move, and how it turned out (never recomputed later). */
+    val reconfig: SavedReconfig? = null
+)
+
+/** Saved with the session: annotated so R8 keeps its names. */
+@JsonModel
+enum class HomeIntent { NEW_AP, RECONFIGURE }
+
+@JsonModel
+data class SavedBandOutcome(val band: String = "", val weightPct: Double = 0.0, val coveredBeforePct: Double = 0.0, val coveredAfterPct: Double = 0.0)
+
+@JsonModel
+data class SavedPredictedPoint(val x: Double = 0.0, val y: Double = 0.0, val band: String = "", val beforeDbm: Int = 0, val afterDbm: Int = 0)
+
+@JsonModel
+data class SavedValidation(
+    val at: Long = 0, val conclusion: String = "", val why: String = "", val weightedGainPoints: Double = 0.0,
+    val comparablePoints: Int = 0, val pairedByDistance: Int = 0,
+    val bands: List<SavedValidationBand> = emptyList(), val predicted: List<SavedPredictedVsReal> = emptyList(),
+    /** What the user decided after seeing it (keep, revert, or more measurements); empty until they do. */
+    val decision: String = ""
+)
+
+@JsonModel
+data class SavedValidationBand(val band: String = "", val weightPct: Double = 0.0, val points: Int = 0, val beforeCoveredPct: Double = 0.0, val afterCoveredPct: Double = 0.0, val meanDeltaDb: Double? = null)
+
+@JsonModel
+data class SavedPredictedVsReal(val band: String = "", val points: Int = 0, val meanErrorDb: Double = 0.0, val predictedCoveredPct: Double = 0.0, val realCoveredPct: Double = 0.0)
+
+/**
+ * A recommendation to move one AP, as it was made (with the parameters it was made with), and what came of it. Experimental:
+ * [status] is `recommended` (nothing done yet), `moved` (the new layout is in force and the same spots are being measured
+ * again) or `validated` (measured again and judged, see [validation]). The per-point [predictions] are what the estimate
+ * said at the points measured then, to be set against what is measured at those same points after the move.
+ */
+@JsonModel
+data class SavedReconfig(
+    val at: Long = 0,
+    val apId: String = "",
+    val fromX: Float = 0f, val fromY: Float = 0f, val toX: Float = 0f, val toY: Float = 0f,
+    val toXM: Double = 0.0, val toYM: Double = 0.0,
+    val bands: List<SavedBandOutcome> = emptyList(),
+    val regressions: List<String> = emptyList(),
+    val confidence: String = "",
+    val gainPoints: Double = 0.0,
+    val linkDbm: Double? = null,
+    val backhaul: String = "",
+    val used: PlanningParams = PlanningParams(),
+    val predictions: List<SavedPredictedPoint> = emptyList(),
+    val status: String = "recommended",
+    /** The measurement taken before the move (to compare with) and when the move took effect. */
+    val baselineId: String? = null,
+    val movedAt: Long? = null,
+    val validation: SavedValidation? = null
 )
 
 /** One band of a saved recommendation. */
@@ -183,6 +239,34 @@ object HomeFlow {
         )
     }
 
+    /** A recommendation to move one AP, as it was made, ready to be saved with the session. */
+    fun savedReconfig(move: HomeReconfigure.Move, at: Long, metersPerUnit: Double?): SavedReconfig {
+        val from = HomeBridge.toPixel(move.from, metersPerUnit)
+        val to = HomeBridge.toPixel(move.best, metersPerUnit)
+        return SavedReconfig(
+            at = at, apId = move.apId, fromX = from.x, fromY = from.y, toX = to.x, toY = to.y, toXM = move.best.x, toYM = move.best.y,
+            bands = move.bands.map { SavedBandOutcome(it.band, it.weightPct, it.coveredBeforePct, it.coveredAfterPct) },
+            regressions = move.regressions.map { it.band }, confidence = move.confidence.name.lowercase(), gainPoints = move.gainPoints,
+            linkDbm = move.linkDbm, backhaul = move.backhaul.name.lowercase(), used = move.used,
+            predictions = move.predictions.map { SavedPredictedPoint(it.x, it.y, it.band, it.beforeDbm, it.afterDbm) }
+        )
+    }
+
+    /**
+     * *Reconfigure my access points*: the session works from the APs already placed (those whose radios are known), at
+     * the network chosen. Nothing is asked again that the APs already tell.
+     */
+    fun startReconfigure(s: HomeSession, ssid: String, aps: ApLayout): HomeMove {
+        if (ssid.isBlank()) return HomeMove.Refused(HomeRefusal.NO_NETWORK)
+        val nodes = nodesOf(aps)
+        if (aps.aps.isEmpty()) return HomeMove.Refused(HomeRefusal.NO_ROUTER)
+        if (nodes.isEmpty()) return HomeMove.Refused(HomeRefusal.NO_RADIOS)
+        return HomeMove.Done(s.copy(active = true, intent = HomeIntent.RECONFIGURE, ssid = ssid, step = HomeStep.MEASURE, nodes = nodes, blocked = emptyList(), checking = false))
+    }
+
+    /** The placed APs that can take part: the ones whose radios are known (the id and place are those of the AP). */
+    fun nodesOf(aps: ApLayout): List<HomeNodeMark> = aps.aps.filter { it.bssids.isNotEmpty() }.map { HomeNodeMark(it.id, it.x, it.y, it.bssids) }
+
     fun backToMeasure(s: HomeSession): HomeMove =
         if (s.step == HomeStep.RESULT) HomeMove.Done(s.copy(step = HomeStep.MEASURE)) else HomeMove.Refused(HomeRefusal.WRONG_STEP)
 
@@ -229,7 +313,7 @@ object HomeFlow {
     }
 }
 
-enum class HomeAction { NONE, SCAN_AT_NODE, MEASURE_HERE, SEE_RESULT, I_PLACED_IT }
+enum class HomeAction { NONE, SCAN_AT_NODE, MEASURE_HERE, SEE_RESULT, I_PLACED_IT, I_MOVED_IT, SEE_VALIDATION }
 
 /** Translation between the app (pixels, scans) and the planner (metres, readings). */
 object HomeBridge {
@@ -309,10 +393,12 @@ data class HomeView(
     val approximate: Boolean,
     /** What was taken to be the house (cell centres in pixels) and the side of a cell, for the result screen. */
     val area: List<HomeSpot> = emptyList(),
-    val areaCellPx: Float = 0f
+    val areaCellPx: Float = 0f,
+    /** In *Reconfigure*: what the engine says (move one AP, keep, or needs data); null when placing a new AP. */
+    val reconfig: HomeReconfigure.Advice? = null
 )
 
-enum class HomeStatus { NEED_NETWORK, MARK_ROUTER, SCAN_ROUTER, GO_TO_RING, NEED_MORE_SPOTS, RESULT_READY, SHOWING_RESULT, MARK_NEW_NODE, SCAN_NEW_NODE, CHECK_RING }
+enum class HomeStatus { NEED_NETWORK, MARK_ROUTER, SCAN_ROUTER, GO_TO_RING, NEED_MORE_SPOTS, RESULT_READY, SHOWING_RESULT, MARK_NEW_NODE, SCAN_NEW_NODE, CHECK_RING, VALIDATION_READY }
 
 object HomeCoach {
     /**
@@ -326,7 +412,9 @@ object HomeCoach {
         metersPerUnit: Double?,
         params: HomeParams = HomeParams(),
         /** The floor's planned points: after a node was placed, the copies of the previous measurement's points are the rings. */
-        plannedPoints: List<PlannedPoint> = emptyList()
+        plannedPoints: List<PlannedPoint> = emptyList(),
+        /** What *Reconfigure* needs to know about each AP (fixed, wired, the root); ignored when placing a new AP. */
+        reconfigure: ReconfigContext = ReconfigContext()
     ): HomeView {
         val approximate = HomeBridge.approximate(metersPerUnit)
         fun result(step: HomeStep, status: HomeStatus, advice: HomeAdvice? = null, rings: List<PlannedPoint> = emptyList(), measured: Int = 0, ready: Boolean = false) =
@@ -347,13 +435,17 @@ object HomeCoach {
         )
         val advice = HomePlanner.advise(input)
         val ready = advice is HomeRecommendation
+        val reconfiguring = session.intent == HomeIntent.RECONFIGURE
+        val reconfig = if (reconfiguring) HomeReconfigure.recommend(HomeReconfigure.Input(input, reconfigure.fixedIds, reconfigure.wiredIds, reconfigure.rootId)) else null
         if (session.step == HomeStep.RESULT) {
             val shown = result(HomeStep.RESULT, HomeStatus.SHOWING_RESULT, advice, measured = readings.size, ready = true)
             val k = HomeBridge.scale(metersPerUnit)
-            return shown.copy(
+            val withArea = shown.copy(
                 area = HomePlanner.assumedArea(input).map { HomeBridge.toPixel(it, metersPerUnit) },
                 areaCellPx = (HomePlanner.effectiveCell(input.floor, params) / k).toFloat()
             )
+            // Reconfiguring: the button is «I've moved the AP» when there is a move to make, and nothing when the answer is to keep.
+            return if (reconfiguring) withArea.copy(reconfig = reconfig, primary = if (reconfig is HomeReconfigure.Move) HomeAction.I_MOVED_IT else HomeAction.NONE) else withArea
         }
 
         // A later measurement of the plan: its points to measure are the copies of the previous one (same
@@ -366,6 +458,11 @@ object HomeCoach {
             val ordered = walk(pending, from)
             return HomeView(HomeStep.MEASURE, HomeFlow.primary(session, true, false), HomeStatus.CHECK_RING, ordered, ordered.firstOrNull(), readings.size, ordered.size + readings.size, advice, approximate)
         }
+        // The AP was moved and the same spots are done: time to judge it (once, until the user decides).
+        val moved = session.reconfig
+        if (reconfiguring && moved != null && moved.status == "moved" && moved.baselineId != null) {
+            return HomeView(HomeStep.MEASURE, HomeAction.SEE_VALIDATION, HomeStatus.VALIDATION_READY, emptyList(), null, readings.size, readings.size, advice, approximate)
+        }
         val spots = if (advice is NeedMoreReadings) advice.suggestions else emptyList()
         val rings = spots.map { s ->
             val at = HomeBridge.toPixel(HomePoint(s.x, s.y), metersPerUnit)
@@ -376,10 +473,21 @@ object HomeCoach {
             rings.isNotEmpty() -> HomeStatus.GO_TO_RING
             else -> HomeStatus.NEED_MORE_SPOTS
         }
-        return result(HomeStep.MEASURE, status, advice, rings, readings.size, ready)
+        val view = result(HomeStep.MEASURE, status, advice, rings, readings.size, ready)
+        return if (reconfiguring) view.copy(reconfig = reconfig) else view
     }
 
     const val CHECK_BATCH_PREFIX = "measurement-"
+
+    /** The planner's input for a session at this moment (the same one [view] builds); null until the network is known. */
+    fun homeInput(session: HomeSession, scanPoints: List<ScanPoint>, map: MapInfo, metersPerUnit: Double?, params: HomeParams): HomeInput? {
+        if (session.ssid.isBlank()) return null
+        val readings = HomeBridge.readings(scanPoints.filterNot { it.pointId?.let(HomeFlow::isNodePoint) == true }, session.ssid, metersPerUnit)
+        return HomeInput(HomeBridge.floor(map, metersPerUnit, session), HomeBridge.nodes(session.nodes.filter { it.known }, metersPerUnit), readings, params, HomeBridge.blocked(session, metersPerUnit))
+    }
+
+    /** What *Reconfigure* needs to know about each AP, beyond the nodes: which are fixed, which are wired, and the root. */
+    class ReconfigContext(val fixedIds: Set<String> = emptySet(), val wiredIds: Set<String> = emptySet(), val rootId: String? = null)
 
     private fun walk(points: List<PlannedPoint>, from: HomeSpot?): List<PlannedPoint> {
         val left = points.toMutableList()

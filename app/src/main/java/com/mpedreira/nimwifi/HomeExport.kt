@@ -89,6 +89,7 @@ object HomeExport {
                     .distinct().forEach { (id, kind) -> array.add(JsonObject().apply { addProperty("pointId", id); addProperty("kind", kind) }) }
             })
             add("planning", planning(EffectiveHomeParams.used(params)))
+            add("reconfiguration", session?.reconfig?.let(::reconfigJson) ?: com.google.gson.JsonNull.INSTANCE)
             add("recommendation", recommendation(input, nodes, params))
         }
     }
@@ -120,6 +121,62 @@ object HomeExport {
         addProperty("backhaulMinDbm", u.backhaulMinDbm)
         addProperty("coverageMinDbm", u.coverageMinDbm)
         add("bands", JsonArray().also { a -> u.bands.forEach { a.add(JsonPrimitive(it)) } })
+    }
+
+    /**
+     * The last reconfiguration, as it was recommended and what came of it. Experimental, and always the saved one: it is
+     * never calculated again with today's settings. `predictions` are what the estimate said at the points measured then.
+     */
+    private fun reconfigJson(r: SavedReconfig) = JsonObject().apply {
+        addProperty("experimental", true)
+        addProperty("source", "saved")
+        addProperty("savedAt", iso(r.at))
+        addProperty("status", r.status)
+        addProperty("apId", r.apId)
+        add("from", JsonObject().apply { addProperty("x", r.fromX.toDouble()); addProperty("y", r.fromY.toDouble()) })
+        add("proposed", JsonObject().apply { addProperty("x", r.toX.toDouble()); addProperty("y", r.toY.toDouble()); addProperty("xM", round(r.toXM)); addProperty("yM", round(r.toYM)) })
+        addProperty("confidence", r.confidence)
+        addProperty("gainPoints", round(r.gainPoints))
+        r.linkDbm?.let { addProperty("linkDbm", round(it)) }
+        addProperty("backhaul", r.backhaul)
+        add("params", planning(r.used))
+        // Estimated coverage of the house (an area), per band, before and after the move: an estimate, not a measurement.
+        add("estimated", JsonArray().also { a -> r.bands.forEach { b ->
+            a.add(JsonObject().apply {
+                addProperty("band", b.band); addProperty("weightPct", round(b.weightPct))
+                addProperty("coveredBeforePct", round(b.coveredBeforePct)); addProperty("coveredAfterPct", round(b.coveredAfterPct))
+            })
+        } })
+        add("possibleRegressions", JsonArray().also { a -> r.regressions.forEach { a.add(JsonPrimitive(it)) } })
+        add("predictions", JsonArray().also { a -> r.predictions.forEach { p ->
+            a.add(JsonObject().apply {
+                addProperty("xM", round(p.x)); addProperty("yM", round(p.y)); addProperty("band", p.band)
+                addProperty("beforeDbm", p.beforeDbm); addProperty("predictedAfterDbm", p.afterDbm)
+            })
+        } })
+        r.baselineId?.let { addProperty("baselineMeasurementId", it) }
+        r.movedAt?.let { addProperty("movedAt", iso(it)) }
+        r.validation?.let { v ->
+            add("validation", JsonObject().apply {
+                addProperty("at", iso(v.at)); addProperty("conclusion", v.conclusion); addProperty("why", v.why)
+                addProperty("decision", v.decision); addProperty("weightedGainPoints", round(v.weightedGainPoints))
+                addProperty("comparablePoints", v.comparablePoints); addProperty("pairedByDistance", v.pairedByDistance)
+                // Measured, on the physical points in common (a share of points, not of the area).
+                add("measured", JsonArray().also { a -> v.bands.forEach { b ->
+                    a.add(JsonObject().apply {
+                        addProperty("band", b.band); addProperty("weightPct", round(b.weightPct)); addProperty("points", b.points)
+                        addProperty("beforeCoveredPct", round(b.beforeCoveredPct)); addProperty("afterCoveredPct", round(b.afterCoveredPct))
+                        b.meanDeltaDb?.let { addProperty("meanDeltaDb", round(it)) }
+                    })
+                } })
+                add("forecastVsMeasured", JsonArray().also { a -> v.predicted.forEach { p ->
+                    a.add(JsonObject().apply {
+                        addProperty("band", p.band); addProperty("points", p.points); addProperty("meanErrorDb", round(p.meanErrorDb))
+                        addProperty("predictedCoveredPct", round(p.predictedCoveredPct)); addProperty("measuredCoveredPct", round(p.realCoveredPct))
+                    })
+                } })
+            })
+        }
     }
 
     /** The recommendation as it was shown at the time, with the parameters it was made with (never recomputed). */

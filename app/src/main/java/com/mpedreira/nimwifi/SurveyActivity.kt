@@ -205,7 +205,7 @@ class SurveyActivity : AppCompatActivity() {
         SurveyModePicker.show(
             this, hasScale(), state.measureAction, surveySummary,
             SurveyModePicker.Actions(
-                onMode = ::applyMode,
+                onMode = { choice -> if (choice == SurveyModeChoice.HOME) { showHomeActions(); true } else applyMode(choice) },
                 onPlaceAps = { if (homeMode.active) homeMode.leave(); apMode.enter() },
                 // The limits are drawn on the plan: they do not need the router, so Home opens straight to them.
                 onLimits = { if (applyMode(SurveyModeChoice.HOME, needsRouter = false) && homeMode.active) homeMode.showLimits() },
@@ -213,6 +213,24 @@ class SurveyActivity : AppCompatActivity() {
                 onMeasure = { m -> surveyGuideStore.setMeasureWithPerformance(m == PointMeasure.COVERAGE_AND_PERFORMANCE); viewModel.setMeasureAction(m) }
             )
         )
+    }
+
+    /** Inside Home, three ways on: place a new AP, reconfigure the ones there are, or validate what was done (the comparison). */
+    private fun showHomeActions() {
+        if (!hasScale()) { Toast.makeText(this, R.string.picker_needs_scale, Toast.LENGTH_LONG).show(); return }
+        val items = listOf(
+            getString(R.string.home_action_new_ap) to { if (applyMode(SurveyModeChoice.HOME)) homeMode.placeNewAp() },
+            getString(R.string.home_action_reconfigure) to {
+                if (apMode.active) apMode.exit(runDone = false)
+                if (homeMode.enterReconfigure()) { setLayerActive(true); startFlow.chosen(SurveyModeChoice.HOME); updateModeChip() }
+            },
+            getString(R.string.home_action_validate) to { measurements.chooseComparison() }
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.home_actions_title)
+            .setItems(items.map { it.first }.toTypedArray()) { _, which -> items[which].second() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /** *New layer*: a new dated measurement of this floor (if it already holds data), then how to measure it. */
@@ -279,7 +297,12 @@ class SurveyActivity : AppCompatActivity() {
             homeParams = { surveyGuideStore.homeParams() },
             routerSpot = { apMode.layout.routerAp?.let { HomeSpot(it.x, it.y) } },
             placeRecommendedAp = { x, y, done -> apMode.placeRecommended(x, y, done) },
-            apSpot = { id -> apMode.spot(id) }
+            apSpot = { id -> apMode.spot(id) },
+            apsLayout = { apMode.layout },
+            apName = { id -> apMode.layout.aps.firstOrNull { it.id == id }?.name ?: id },
+            placeMovedAp = { id, x, y, done -> apMode.placeMoved(id, x, y, done) },
+            placeRevertedLayout = { done -> apMode.placeReverted(done) },
+            computeValidation = { baseline, r, then -> measurements.validateReconfig(baseline, r, then) }
         )
     }
 
@@ -1170,6 +1193,7 @@ class SurveyActivity : AppCompatActivity() {
         )
         binding.pointsOverlay.setAps(apMode.dots())
         binding.pointsOverlay.setRogue(if (showRogue && RogueAps.available(apMode.layout)) RogueAps.spots(state.scanPoints, apMode.layout) else emptyList())
+        binding.pointsOverlay.setReconfig(if (homeOn) homeMode.moveFrom else null, if (homeOn) homeMode.improvedCells else emptyList(), if (homeOn) homeMode.regressedCells else emptyList(), homeMode.zoneCellPx)
         binding.pointsOverlay.setHomeZone(if (homeOn) homeMode.zone else emptyList(), homeMode.zoneCellPx, if (homeOn) homeMode.shownBest else null)
         binding.pointsOverlay.setHomeArea(if (homeOn) homeMode.area else emptyList(), homeMode.areaCellPx)
         binding.pointsOverlay.setHomeLimits(if (homeOn) homeMode.limits else emptyList(), if (homeOn) homeMode.draftPoints else emptyList())

@@ -138,6 +138,28 @@ class PointsOverlayView @JvmOverloads constructor(
     private val apText = Paint().apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 9f * density; isFakeBoldText = true; isAntiAlias = true }
     private val apName = Paint().apply { color = Color.BLACK; textAlign = Paint.Align.CENTER; textSize = 11f * density; isAntiAlias = true; setShadowLayer(3f * density, 0f, 0f, Color.WHITE) }
 
+    private var moveFrom: PointF? = null
+    private var improvedCells: List<PointF> = emptyList()
+    private var regressedCells: List<PointF> = emptyList()
+    private var reconfigCellPx = 0f
+    private val improvedPaint = Paint().apply { color = Color.argb(70, 30, 140, 60); style = Paint.Style.FILL; isAntiAlias = false }
+    private val regressedPaint = Paint().apply { color = Color.argb(80, 190, 40, 40); style = Paint.Style.FILL; isAntiAlias = false }
+    private val estimateOutline = Paint().apply { color = Color.argb(150, 40, 40, 40); style = Paint.Style.STROKE; strokeWidth = 1.5f * density; pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f * density, 4f * density), 0f); isAntiAlias = true }
+    private val moveArrow = Paint().apply { color = Color.rgb(176, 96, 0); style = Paint.Style.STROKE; strokeWidth = 3f * density; pathEffect = android.graphics.DashPathEffect(floatArrayOf(10f * density, 6f * density), 0f); isAntiAlias = true }
+
+    /**
+     * Reconfigure: where the AP to move is now (drawn with a dashed arrow to the best spot) and the cells where the estimate says coverage
+     * gets better (green) or worse (red). Dashed outlines mark them as **estimated**, never measured.
+     */
+    fun setReconfig(from: PointF?, improved: List<PointF>, regressed: List<PointF>, cellPx: Float) {
+        if (from == moveFrom && improved == improvedCells && regressed == regressedCells && cellPx == reconfigCellPx) return
+        moveFrom = from
+        improvedCells = improved
+        regressedCells = regressed
+        reconfigCellPx = cellPx
+        invalidate()
+    }
+
     /** The APs placed on the plan; empty hides them. */
     fun setAps(dots: List<ApDot>) {
         if (dots == apDots) return
@@ -652,6 +674,22 @@ class PointsOverlayView @JvmOverloads constructor(
             canvas.drawCircle(t[0], t[1], r, changeRingPaint)
             canvas.drawText(m.label, t[0], t[1] - (changeTextPaint.ascent() + changeTextPaint.descent()) / 2f, changeTextPaint)
         }
+
+        // 5a'''. Reconfigure: the cells that get better and worse (estimated, dashed) and the move of the AP
+        if (reconfigCellPx > 0f) {
+            val half = reconfigCellPx / 2f
+            for ((cells, paint) in listOf(improvedCells to improvedPaint, regressedCells to regressedPaint)) for (c in cells) {
+                val a = transformPoint(c.x - half, c.y - half, currentMatrix)
+                val b = transformPoint(c.x + half, c.y + half, currentMatrix)
+                canvas.drawRect(a[0], a[1], b[0], b[1], paint)
+                canvas.drawRect(a[0], a[1], b[0], b[1], estimateOutline)
+            }
+        }
+        moveFrom?.let { from -> homeBest?.let { to ->
+            val a = transformPoint(from.x, from.y, currentMatrix)
+            val b = transformPoint(to.x, to.y, currentMatrix)
+            canvas.drawLine(a[0], a[1], b[0], b[1], moveArrow)
+        } }
 
         // 5a''. Foreign radios: the strongest one at each point, coloured by its level
         for (r in rogueSpots) {

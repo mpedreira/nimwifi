@@ -350,23 +350,23 @@ object HomePlanner {
 
     // --- Model ----------------------------------------------------------------------------------
 
-    private class Residual(val x: Double, val y: Double, val value: Double)
+    internal class Residual(val x: Double, val y: Double, val value: Double)
 
-    private class BandModel(
+    internal class BandModel(
         val exponent: Double,
         val p0: Map<String, Double>,
         val nodes: Map<String, HomeNode>,
         val residuals: List<Residual>,
         val radiusM: Double
     ) {
-        private fun loss(d: Double) = 10.0 * exponent * log10(max(d, 1.0))
+        fun loss(d: Double) = 10.0 * exponent * log10(max(d, 1.0))
 
         fun predictExisting(x: Double, y: Double): Double = base(x, y) + residual(x, y)
 
-        private fun base(x: Double, y: Double): Double =
+        fun base(x: Double, y: Double): Double =
             p0.maxOf { (id, power) -> val n = nodes.getValue(id); power - loss(hypot(n.x - x, n.y - y)) }
 
-        private fun residual(x: Double, y: Double): Double {
+        fun residual(x: Double, y: Double): Double {
             var weights = 0.0
             var sum = 0.0
             for (r in residuals) {
@@ -387,11 +387,11 @@ object HomePlanner {
         }
     }
 
-    private fun strongestFrom(node: HomeNode, reading: HomeReading, band: String): Int? =
+    internal fun strongestFrom(node: HomeNode, reading: HomeReading, band: String): Int? =
         reading.signals.filter { it.band == band && it.bssid in node.bssids }.maxOfOrNull { it.rssi }
 
     /** Fit of one band: a pooled exponent, a transmit level per node, and the residuals of the best signal. */
-    private fun fitBand(nodes: List<HomeNode>, readings: List<HomeReading>, band: String, defaultExponent: Double, radiusM: Double): BandModel? {
+    internal fun fitBand(nodes: List<HomeNode>, readings: List<HomeReading>, band: String, defaultExponent: Double, radiusM: Double): BandModel? {
         val perNode = nodes.associate { node ->
             node.id to readings.mapNotNull { r ->
                 strongestFrom(node, r, band)?.let { rssi -> -10.0 * log10(max(hypot(node.x - r.x, node.y - r.y), 1.0)) to rssi.toDouble() }
@@ -417,7 +417,7 @@ object HomePlanner {
     }
 
     /** RMSE of predicting each reading from a model that has not seen it, and the readings far off. */
-    private fun leaveOneOut(nodes: List<HomeNode>, readings: List<HomeReading>, band: String, defaults: HomeParams): Pair<Double, List<Int>> {
+    internal fun leaveOneOut(nodes: List<HomeNode>, readings: List<HomeReading>, band: String, defaults: HomeParams): Pair<Double, List<Int>> {
         val errors = mutableMapOf<Int, Double>()
         for (i in readings.indices) {
             val observed = nodes.mapNotNull { strongestFrom(it, readings[i], band) }.maxOrNull() ?: continue
@@ -468,7 +468,7 @@ object HomePlanner {
         )
     }
 
-    private fun nearest(nodes: List<HomeNode>, x: Double, y: Double): Pair<HomeNode, Double> =
+    internal fun nearest(nodes: List<HomeNode>, x: Double, y: Double): Pair<HomeNode, Double> =
         nodes.map { it to hypot(it.x - x, it.y - y) }.minBy { it.second }
 
     private fun distanceBand(d: Double): Int = DISTANCE_EDGES.count { d >= it }
@@ -490,7 +490,7 @@ object HomePlanner {
      * The house, for coverage and for where a node may go. With an outline, the outline. Without
      * one (the usual case: drawing it is optional), what has been measured: near a reading or a node.
      */
-    private fun coverageCells(input: HomeInput): List<HomePoint> {
+    internal fun coverageCells(input: HomeInput): List<HomePoint> {
         val all = grid(input.floor, input.params, margin = 0.0)
         if (input.floor.outline != null) return all
         val anchors = input.readings.map { HomePoint(it.x, it.y) } + input.nodes.map { HomePoint(it.x, it.y) }
@@ -541,7 +541,7 @@ object HomePlanner {
         return cell
     }
 
-    private fun grid(floor: HomeFloor, p: HomeParams, margin: Double): List<HomePoint> {
+    internal fun grid(floor: HomeFloor, p: HomeParams, margin: Double): List<HomePoint> {
         val cell = effectiveCell(floor, p)
         val out = mutableListOf<HomePoint>()
         var y = cell / 2

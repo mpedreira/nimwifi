@@ -43,7 +43,17 @@ internal class SurveyHomeMode(
      */
     private val placeRecommendedAp: (x: Float, y: Float, done: (apId: String?) -> Unit) -> Unit,
     /** Where the AP is now (plan pixels), or null if it was deleted. */
-    private val apSpot: (id: String) -> HomeSpot?
+    private val apSpot: (id: String) -> HomeSpot?,
+    /** The APs placed on the floor (the layout in force): *Reconfigure* works from them. */
+    private val apsLayout: () -> ApLayout,
+    /** The name of an AP, for the sentences. */
+    private val apName: (id: String) -> String,
+    /** *I've moved the AP*: opens the placement with that AP already moved, as a new version; [done] runs when confirmed. */
+    private val placeMovedAp: (apId: String, x: Float, y: Float, done: () -> Unit) -> Unit,
+    /** Back to the layout before the move (a new version); [done] runs when confirmed. */
+    private val placeRevertedLayout: (done: () -> Unit) -> Unit,
+    /** Loads the measurement before the move and the one after it and judges them; null if it could not be done. */
+    private val computeValidation: (baselineId: String, reconfig: SavedReconfig, then: (ReconfigValidation.Result?) -> Unit) -> Unit
 ) {
     private var controller: HomeModeController? = null
     private var jobs = emptyList<Job>()
@@ -75,6 +85,14 @@ internal class SurveyHomeMode(
     var zoneCellPx = 0f
         private set
     var best: PointF? = null
+        private set
+
+    /** Reconfigure: where the AP to move is now, and where the estimate says coverage gets better and worse (estimated, never measured). */
+    var moveFrom: PointF? = null
+        private set
+    var improvedCells: List<PointF> = emptyList()
+        private set
+    var regressedCells: List<PointF> = emptyList()
         private set
 
     /** Where the user dragged the recommended spot to; it replaces [best] until the recommendation changes. */
@@ -112,7 +130,7 @@ internal class SurveyHomeMode(
     /** A floor was opened: pick up its session and start listening. */
     fun attach(projectDirectory: File, floorId: String) {
         jobs.forEach(Job::cancel)
-        val c = HomeModeController(viewModel, HomeSessionStore(projectDirectory), activity.lifecycleScope, params = homeParams, routerSpot = routerSpot)
+        val c = HomeModeController(viewModel, HomeSessionStore(projectDirectory), activity.lifecycleScope, params = homeParams, routerSpot = routerSpot, aps = apsLayout)
         controller = c
         c.open(floorId)
         jobs = listOf(
@@ -145,6 +163,17 @@ internal class SurveyHomeMode(
 
     /** The settings changed: the recommendation is recomputed with them from the same readings. */
     fun paramsChanged() = controller?.paramsChanged()
+
+    /** *Reconfigure my access points*: works from the APs already placed (those with radios), at the network of the settings. */
+    fun enterReconfigure(): Boolean {
+        val c = controller ?: return false
+        val ssid = (c.ui.value?.session?.ssid?.takeIf { it.isNotBlank() } ?: settingsSsid()).trim()
+        viewModel.setScanMode(SurveyScanMode.STOP_AND_GO)
+        return c.enterReconfigure(ssid)
+    }
+
+    /** Back to placing a new AP (the session and its readings are kept). */
+    fun placeNewAp() = controller?.placeNewAp()
 
     fun enter() {
         controller?.enter(settingsSsid())
@@ -254,10 +283,32 @@ internal class SurveyHomeMode(
         areaCellPx = if (showZone) view!!.areaCellPx else 0f
         zone = if (showZone) recommendation!!.zone.map { HomeBridge.toPixel(it, viewModel.screenState.value.metersPerUnit).let { p -> PointF(p.x, p.y) } } else emptyList()
         zoneCellPx = if (showZone) (recommendation!!.cellM / scale).toFloat() else 0f
-        val computed = if (showZone) recommendation!!.best?.let { HomeBridge.toPixel(it, viewModel.screenState.value.metersPerUnit).let { p -> PointF(p.x, p.y) } } else null
+        // Reconfigure: the zone, the best spot, the AP to move and the cells that get better or worse (estimated).
+        val move = view?.reconfig as? HomeReconfigure.Move
+        val showMove = next != null && next.session.step == HomeStep.RESULT && move != null
+        fun px(p: HomePoint) = HomeBridge.toPixel(p, viewModel.screenState.value.metersPerUnit).let { PointF(it.x, it.y) }
+        if (showMove) {
+            zone = move!!.zone.map(::px)
+            zoneCellPx = (move.cellM / scale).toFloat()
+            moveFrom = px(move.from)
+            improvedCells = move.improvedCells.map(::px)
+            regressedCells = move.regressedCells.map(::px)
+        } else {
+            moveFrom = null
+            improvedCells = emptyList()
+            regressedCells = emptyList()
+        }
+        val computed = when {
+            showMove -> px(move!!.best)
+            showZone -> recommendation!!.best?.let(::px)
+            else -> null
+        }
         if (computed != best) controller?.recommendedSpot = null // a new recommendation replaces the user's move
         best = computed
-        if (next != null && next.session.step == HomeStep.RESULT && lastStep != HomeStep.RESULT && recommendation != null) showResult(recommendation, next.view)
+        if (next != null && next.session.step == HomeStep.RESULT && lastStep != HomeStep.RESULT) {
+            if (view?.reconfig != null) showReconfigResult(view.reconfig!!, next.view)
+            else if (recommendation != null) showResult(recommendation, next.view)
+        }
         lastStep = next?.session?.step
         refreshControls()
         rerender()
@@ -300,6 +351,8 @@ internal class SurveyHomeMode(
             HomeAction.MEASURE_HERE -> R.string.home_action_measure_here
             HomeAction.SEE_RESULT -> R.string.home_action_see_result
             HomeAction.I_PLACED_IT -> R.string.home_action_placed_it
+            HomeAction.I_MOVED_IT -> R.string.home_action_moved_it
+            HomeAction.SEE_VALIDATION -> R.string.home_action_see_validation
         }
         binding.continuousActionButton.visibility = if (label != null) View.VISIBLE else View.INVISIBLE
         label?.let(binding.continuousActionButton::setText)
@@ -318,6 +371,7 @@ internal class SurveyHomeMode(
         HomeStatus.MARK_NEW_NODE -> activity.getString(R.string.home_status_mark_new_node)
         HomeStatus.SCAN_NEW_NODE -> activity.getString(R.string.home_status_scan_new_node)
         HomeStatus.CHECK_RING -> activity.getString(R.string.home_status_check_ring, view.target - view.measured)
+        HomeStatus.VALIDATION_READY -> activity.getString(R.string.home_status_validation_ready)
     }
 
     // --- Events and dialogs --------------------------------------------------------------------------
@@ -355,6 +409,27 @@ internal class SurveyHomeMode(
                     }
                 }
             }
+            is HomeModeController.Event.MovedIt -> {
+                // The AP goes where it was recommended, as a new version of the layout (a physical change): the user places it
+                // for real and confirms it, and only then does the next dated measurement start, asking for the same spots.
+                val r = event.reconfig
+                Toast.makeText(activity, R.string.home_move_confirm_hint, Toast.LENGTH_LONG).show()
+                val nodes = ui?.session?.nodes.orEmpty().map { MeasurementNode(it.id, it.x, it.y, it.bssids) }
+                placeMovedAp(r.apId, r.toX, r.toY) {
+                    startMeasurement(activity.getString(R.string.home_reconfig_measurement_name, apName(r.apId)), nodes) { baseline ->
+                        if (baseline != null) saveLayout(baseline, nodes)
+                        if (baseline != null) controller?.reconfigureStarted(baseline)
+                    }
+                }
+            }
+            is HomeModeController.Event.ShowValidation -> computeValidation(event.baselineId, event.reconfig) { result ->
+                if (result == null) Toast.makeText(activity, R.string.home_validation_failed, Toast.LENGTH_LONG).show() else showValidation(result)
+            }
+            is HomeModeController.Event.ReconfigureNeeds -> Toast.makeText(activity, when (event.reason) {
+                HomeRefusal.NO_NETWORK -> R.string.home_reconfigure_needs_network
+                HomeRefusal.NO_ROUTER -> R.string.home_reconfigure_needs_aps
+                else -> R.string.home_reconfigure_needs_radios
+            }, Toast.LENGTH_LONG).show()
             is HomeModeController.Event.LayoutChanged -> {
                 saveLayout(null, event.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) })
             }
@@ -396,6 +471,122 @@ internal class SurveyHomeMode(
             .setMessage(lines.joinToString("\n"))
             .setPositiveButton(R.string.home_result_close, null)
             .setNeutralButton(R.string.home_result_more) { _, _ -> controller?.backToMeasure() }
+            .show()
+    }
+
+    // --- Reconfigure: the answer, the diagnosis and the verdict -------------------------------------------
+
+    private fun bandName(b: String) = WifiBands.label(b)
+
+    private fun pct(v: Double) = Math.round(v).toInt()
+
+    /** What the engine says: move one AP (with the numbers, said to be estimated), keep things, or what is missing. Always experimental. */
+    private fun showReconfigResult(advice: HomeReconfigure.Advice, view: HomeView) {
+        val lines = mutableListOf(activity.getString(R.string.reconfig_experimental))
+        when (advice) {
+            is HomeReconfigure.Move -> {
+                val from = advice.from
+                lines += activity.getString(R.string.reconfig_move, apName(advice.apId), from.x, from.y, advice.best.x, advice.best.y)
+                lines += activity.getString(R.string.home_result_profile, activity.getString(OptimizationText.profileName(advice.used.profile)), advice.bands.joinToString(" · ") { "${bandName(it.band)} ${pct(it.weightPct)} %" })
+                lines += activity.getString(R.string.reconfig_estimated_header)
+                advice.bands.forEach { lines += activity.getString(R.string.reconfig_band, bandName(it.band), pct(it.coveredBeforePct), pct(it.coveredAfterPct)) }
+                if (advice.regressions.isNotEmpty()) lines += activity.getString(R.string.reconfig_regressions, advice.regressions.joinToString(", ") { bandName(it.band) })
+                OptimizationText.backhaulNote(advice.backhaul)?.let { lines += activity.getString(it) }
+                advice.linkDbm?.let { lines += activity.getString(R.string.reconfig_link, Math.round(it).toInt()) }
+                lines += activity.getString(R.string.reconfig_confidence, activity.getString(if (advice.confidence == Confidence.MEDIUM) R.string.home_confidence_medium else R.string.home_confidence_low))
+                advice.priorityBandMissing?.let { lines += activity.getString(R.string.home_result_priority_missing, bandName(it)) }
+                advice.alternative?.let { lines += activity.getString(R.string.reconfig_alternative, apName(it.apId), it.best.x, it.best.y) }
+                lines += activity.getString(R.string.reconfig_pending_validation)
+            }
+            is HomeReconfigure.Keep -> {
+                lines += activity.getString(when (advice.reason) {
+                    HomeReconfigure.KeepReason.NO_MOVABLE_AP -> R.string.reconfig_keep_no_movable
+                    HomeReconfigure.KeepReason.NOT_CHARACTERISED -> R.string.reconfig_keep_not_characterised
+                    HomeReconfigure.KeepReason.NO_CONVINCING_GAIN -> R.string.reconfig_keep_no_gain
+                })
+                advice.bands.forEach { lines += activity.getString(R.string.reconfig_keep_band, bandName(it.band), pct(it.coveredBeforePct)) }
+                if (advice.notCharacterised.isNotEmpty()) lines += activity.getString(R.string.reconfig_not_characterised, advice.notCharacterised.joinToString(", ") { apName(it) })
+                advice.priorityBandMissing?.let { lines += activity.getString(R.string.home_result_priority_missing, bandName(it)) }
+            }
+            is HomeReconfigure.NeedData -> lines += activity.getString(R.string.reconfig_need_data)
+        }
+        (advice as? HomeReconfigure.Move)?.notHeard.orEmpty().forEach { lines += activity.getString(R.string.home_result_not_heard, it) }
+        lines += ""
+        lines += activity.getString(R.string.reconfig_limit)
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.reconfig_title)
+            .setMessage(lines.joinToString("\n"))
+            .setPositiveButton(R.string.home_result_close, null)
+            .setNeutralButton(R.string.reconfig_diagnosis) { _, _ -> showDiagnosis() }
+            .setNegativeButton(R.string.home_result_more) { _, _ -> controller?.backToMeasure() }
+            .show()
+    }
+
+    /** How the APs stand now: measured at the points, and (said to be estimated) over the house. */
+    fun showDiagnosis() {
+        val d = controller?.diagnose()
+        if (d == null) return Toast.makeText(activity, R.string.reconfig_diagnosis_none, Toast.LENGTH_LONG).show()
+        val lines = mutableListOf<String>()
+        d.bands.forEach { b ->
+            lines += activity.getString(R.string.reconfig_diag_band, bandName(b.band), pct(b.measuredCoveredPct), pct(b.weakPointsPct), pct(b.noSignalPointsPct))
+            if (b.medianDbm != null && b.p10Dbm != null) lines += activity.getString(R.string.reconfig_diag_levels, Math.round(b.medianDbm).toInt(), Math.round(b.p10Dbm).toInt())
+            lines += activity.getString(R.string.reconfig_diag_estimated, pct(b.estimatedCoveredPct))
+            b.aps.forEach { a ->
+                val underused = if (a.possiblyUnderused) " · " + activity.getString(R.string.reconfig_diag_underused) else ""
+                lines += "  " + activity.getString(R.string.reconfig_diag_ap, apName(a.apId), pct(a.dominantPointsPct), pct(a.exclusiveAreaPct), pct(a.overlapAreaPct)) +
+                    (a.linkDbm?.let { " · " + activity.getString(R.string.reconfig_link, Math.round(it).toInt()) } ?: "") + underused
+            }
+            lines += ""
+        }
+        if (d.notCharacterised.isNotEmpty()) lines += activity.getString(R.string.reconfig_not_characterised, d.notCharacterised.joinToString(", ") { apName(it) })
+        lines += activity.getString(R.string.reconfig_diag_note)
+        MaterialAlertDialogBuilder(activity).setTitle(R.string.reconfig_diagnosis).setMessage(lines.joinToString("\n")).setPositiveButton(R.string.home_result_close, null).show()
+    }
+
+    /** The verdict after measuring again: the numbers on the common points, the forecast against what happened, and the three ways on. */
+    private fun showValidation(r: ReconfigValidation.Result) {
+        val lines = mutableListOf(activity.getString(R.string.reconfig_experimental))
+        lines += activity.getString(when (r.why) {
+            ReconfigValidation.Why.IMPROVED -> R.string.validation_improved
+            ReconfigValidation.Why.WORSE -> R.string.validation_worse
+            ReconfigValidation.Why.SEVERE_REGRESSION -> R.string.validation_severe
+            ReconfigValidation.Why.FEW_POINTS -> R.string.validation_few
+            ReconfigValidation.Why.NOT_ALL_REPEATED -> R.string.validation_pending
+            ReconfigValidation.Why.NO_CLEAR_CHANGE -> R.string.validation_no_change
+        }, r.pendingPoints)
+        lines += activity.getString(R.string.validation_measured_header, r.comparablePoints)
+        r.bands.forEach { lines += activity.getString(R.string.validation_band, bandName(it.band), pct(it.weightPct), pct(it.beforeCoveredPct), pct(it.afterCoveredPct), it.meanDeltaDb?.let { d -> String.format(java.util.Locale.ROOT, "%+.1f dB", d) } ?: "—") }
+        if (r.predicted.isNotEmpty()) {
+            lines += activity.getString(R.string.validation_forecast_header)
+            r.predicted.forEach { lines += activity.getString(R.string.validation_forecast, bandName(it.band), it.points, pct(it.predictedCoveredPct), pct(it.realCoveredPct), it.meanErrorDb) }
+        }
+        if (r.pairedByDistance > 0) lines += activity.getString(R.string.compare_paired, r.pairedByDistance, 2.0)
+        lines += ""
+        lines += activity.getString(R.string.validation_points_not_area)
+        fun saved(decision: String) = SavedValidation(
+            System.currentTimeMillis(), r.conclusion.name.lowercase(), r.why.name.lowercase(), r.weightedGainPoints, r.comparablePoints, r.pairedByDistance,
+            r.bands.map { SavedValidationBand(it.band, it.weightPct, it.points, it.beforeCoveredPct, it.afterCoveredPct, it.meanDeltaDb) },
+            r.predicted.map { SavedPredictedVsReal(it.band, it.points, it.meanErrorDb, it.predictedCoveredPct, it.realCoveredPct) }, decision
+        )
+        val keep = { controller?.validationDecided(saved(HomeModeController.DECISION_KEEP)); Unit }
+        val revert = { placeRevertedLayout { controller?.validationDecided(saved(HomeModeController.DECISION_REVERT)) } }
+        val more = { controller?.validationDecided(saved(HomeModeController.DECISION_MORE)); Unit }
+        val (positive, neutral, negative) = when (r.conclusion) {
+            ReconfigValidation.Conclusion.KEEP_NEW -> Triple(R.string.validation_keep to keep, R.string.validation_revert to revert, R.string.validation_more to more)
+            ReconfigValidation.Conclusion.REVERT_TO_PREVIOUS -> Triple(R.string.validation_revert to revert, R.string.validation_keep to keep, R.string.validation_more to more)
+            ReconfigValidation.Conclusion.MORE_MEASUREMENTS -> Triple(R.string.validation_more to more, R.string.validation_keep to keep, R.string.validation_revert to revert)
+        }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(when (r.conclusion) {
+                ReconfigValidation.Conclusion.KEEP_NEW -> R.string.validation_title_keep
+                ReconfigValidation.Conclusion.REVERT_TO_PREVIOUS -> R.string.validation_title_revert
+                ReconfigValidation.Conclusion.MORE_MEASUREMENTS -> R.string.validation_title_more
+            })
+            .setMessage(lines.joinToString("\n"))
+            .setPositiveButton(positive.first) { _, _ -> positive.second() }
+            .setNeutralButton(neutral.first) { _, _ -> neutral.second() }
+            .setNegativeButton(negative.first) { _, _ -> negative.second() }
+            .setCancelable(false)
             .show()
     }
 }

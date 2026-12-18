@@ -112,4 +112,34 @@ class HomeExportTest {
         val f = HomeExport.build("a.esx", 0, listOf(HomeExport.FloorInput(floor(points()), session, old)))!!.getAsJsonArray("floors").single().asJsonObject
         assertEquals(listOf("aa:bb:cc:dd:ee:01"), f.getAsJsonArray("nodes").single().asJsonObject.getAsJsonArray("bssids").map { it.asString })
     }
+
+    @Test
+    fun aReconfigurationIsExportedAsItWasSavedWithItsForecastAndItsVerdict() {
+        val reconfig = SavedReconfig(
+            at = 1_765_990_000_000L, apId = "ap-2", fromX = 90f, fromY = 80f, toX = 300f, toY = 160f, toXM = 4.65, toYM = 8.0,
+            bands = listOf(SavedBandOutcome("5", 57.1, 62.0, 80.0)), regressions = listOf("6"), confidence = "medium", gainPoints = 7.5, linkDbm = -58.0,
+            backhaul = "estimated", used = PlanningParams(profile = "balanced", weights = mapOf("5" to 40), connection = "wireless", backhaulMinDbm = -62, coverageMinDbm = -67, bands = listOf("5")),
+            predictions = listOf(SavedPredictedPoint(3.0, 4.0, "5", -70, -62)), status = "validated", baselineId = "m1", movedAt = 1_765_990_100_000L,
+            validation = SavedValidation(1_765_991_000_000L, "keep_new", "improved", 6.0, 12, 1,
+                listOf(SavedValidationBand("5", 100.0, 12, 58.0, 75.0, 4.2)), listOf(SavedPredictedVsReal("5", 10, 1.5, 80.0, 75.0)), "keep")
+        )
+        val withIt = session.copy(intent = HomeIntent.RECONFIGURE, reconfig = reconfig)
+        val f = HomeExport.build("a.esx", 1_765_992_000_000L, listOf(HomeExport.FloorInput(floor(points()), withIt, null)))!!
+            .getAsJsonArray("floors").single().asJsonObject
+        val r = f.getAsJsonObject("reconfiguration")
+        assertTrue(r["experimental"].asBoolean)
+        assertEquals("saved", r["source"].asString)
+        assertEquals("ap-2", r["apId"].asString)
+        assertEquals(4.65, r.getAsJsonObject("proposed")["xM"].asDouble, 0.001)
+        assertEquals("balanced", r.getAsJsonObject("params")["profile"].asString)
+        assertEquals(80.0, r.getAsJsonArray("estimated")[0].asJsonObject["coveredAfterPct"].asDouble, 0.001)
+        assertEquals(-62, r.getAsJsonArray("predictions")[0].asJsonObject["predictedAfterDbm"].asInt)
+        val v = r.getAsJsonObject("validation")
+        assertEquals("keep", v["decision"].asString)
+        assertEquals(75.0, v.getAsJsonArray("measured")[0].asJsonObject["afterCoveredPct"].asDouble, 0.001)
+        assertEquals(1.5, v.getAsJsonArray("forecastVsMeasured")[0].asJsonObject["meanErrorDb"].asDouble, 0.001)
+        // No reconfiguration: the key is null, nothing else changes.
+        val without = HomeExport.build("a.esx", 1L, listOf(HomeExport.FloorInput(floor(points()), session, null)))!!.getAsJsonArray("floors").single().asJsonObject
+        assertTrue(without["reconfiguration"].isJsonNull)
+    }
 }

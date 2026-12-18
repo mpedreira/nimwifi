@@ -28,7 +28,9 @@ class HomeModeController(
     /** What Home plans with, read every time: the settings can change while the screen is open. */
     private val params: () -> HomeParams = { HomeParams() },
     /** Where the router was placed with *Place the APs* (plan pixels), or null: Home no longer places anything itself. */
-    private val routerSpot: () -> HomeSpot? = { null }
+    private val routerSpot: () -> HomeSpot? = { null },
+    /** The APs placed on the floor (the layout in force): *Reconfigure* works from them. */
+    private val aps: () -> ApLayout = { ApLayout() }
 ) {
     data class Ui(val session: HomeSession, val view: HomeView)
 
@@ -47,6 +49,15 @@ class HomeModeController(
          * [checkStarted]. [x],[y] is the recommended spot, in plan pixels, where the node starts.
          */
         data class PlacedIt(val x: Float, val y: Float, val nodes: List<HomeNodeMark>) : Event
+
+        /** *I've moved the AP*: the recommendation to carry out (the screen opens the placement with the AP already moved). */
+        data class MovedIt(val reconfig: SavedReconfig) : Event
+
+        /** The same spots were measured again: judge the move (the screen loads both measurements and shows the verdict). */
+        data class ShowValidation(val baselineId: String, val reconfig: SavedReconfig) : Event
+
+        /** Reconfigure cannot start: there is no network chosen, no AP placed, or none has its radios yet. */
+        data class ReconfigureNeeds(val reason: HomeRefusal) : Event
 
         /** A node's radios were learned: the layout of the measurement in force is now this one. */
         data class LayoutChanged(val nodes: List<HomeNodeMark>) : Event
@@ -72,9 +83,15 @@ class HomeModeController(
     private var lastKey: Key? = null
     private var askedNetworkFor: String? = null
 
-    private data class Key(val scans: List<ScanPoint>, val session: HomeSession?, val map: MapInfo?, val scale: Double?, val planned: List<PlannedPoint>, val params: HomeParams)
+    private data class Key(val scans: List<ScanPoint>, val session: HomeSession?, val map: MapInfo?, val scale: Double?, val planned: List<PlannedPoint>, val params: HomeParams, val aps: ApLayout)
 
     val active: Boolean get() = session?.active == true
+
+    companion object {
+        const val DECISION_KEEP = "keep"
+        const val DECISION_REVERT = "revert"
+        const val DECISION_MORE = "more"
+    }
 
     /** A floor was opened: pick up its session, if home mode was on. */
     fun open(floorId: String) {
@@ -108,10 +125,11 @@ class HomeModeController(
     fun onState(state: SurveyScreenState) {
         if (!active) return
         if (followRouter()) return
+        if (syncReconfigureNodes()) return
         if (learn(state)) return
-        val key = Key(state.scanPoints, session, state.mapInfo, state.metersPerUnit, state.plannedPoints.filter { it.batch?.startsWith(HomeCoach.CHECK_BATCH_PREFIX) == true }, params())
+        val key = Key(state.scanPoints, session, state.mapInfo, state.metersPerUnit, state.plannedPoints.filter { it.batch?.startsWith(HomeCoach.CHECK_BATCH_PREFIX) == true }, params(), aps())
         val last = lastKey
-        if (last != null && (last.scans === key.scans || last.scans == key.scans) && last.session == key.session && last.map == key.map && last.scale == key.scale && last.planned == key.planned && last.params == key.params) return
+        if (last != null && (last.scans === key.scans || last.scans == key.scans) && last.session == key.session && last.map == key.map && last.scale == key.scale && last.planned == key.planned && last.params == key.params && last.aps == key.aps) return
         lastKey = key
         recompute(state)
     }
@@ -148,10 +166,27 @@ class HomeModeController(
                 // The recommendation is saved as it was made, with the parameters it was made with.
                 val rec = ui.view.advice as? HomeRecommendation
                 val move = HomeFlow.showResult(s, ready = true)
-                val saved = if (move is HomeMove.Done && rec != null) {
-                    HomeMove.Done(move.session.copy(savedRecommendation = HomeFlow.saved(rec, System.currentTimeMillis(), viewModel.screenState.value.metersPerUnit)))
+                val mpu = viewModel.screenState.value.metersPerUnit
+                val now = System.currentTimeMillis()
+                val saved = if (move is HomeMove.Done && move.session.intent == HomeIntent.RECONFIGURE) {
+                    // Reconfiguring: the move recommended is saved as shown, with the parameters it was made with.
+                    val m = ui.view.reconfig as? HomeReconfigure.Move
+                    HomeMove.Done(if (m != null) move.session.copy(reconfig = HomeFlow.savedReconfig(m, now, mpu)) else move.session)
+                } else if (move is HomeMove.Done && rec != null) {
+                    HomeMove.Done(move.session.copy(savedRecommendation = HomeFlow.saved(rec, now, mpu)))
                 } else move
                 if (apply(saved) != null) Press.CHANGED_STEP else Press.NOTHING
+            }
+            HomeAction.I_MOVED_IT -> {
+                val saved = s.reconfig?.takeIf { it.status == "recommended" } ?: return Press.NOTHING
+                _events.tryEmit(Event.MovedIt(saved))
+                Press.CHANGED_STEP
+            }
+            HomeAction.SEE_VALIDATION -> {
+                val r = s.reconfig ?: return Press.NOTHING
+                val baseline = r.baselineId ?: return Press.NOTHING
+                _events.tryEmit(Event.ShowValidation(baseline, r))
+                Press.CHANGED_STEP
             }
             HomeAction.I_PLACED_IT -> {
                 // The new node starts where the recommendation says; the user taps to correct it before scanning.
@@ -169,6 +204,82 @@ class HomeModeController(
         val s = session ?: return false
         val ring = _ui.value?.view?.activeRing ?: return false
         return apply(HomeFlow.drop(s, ring.x, ring.y)) != null
+    }
+
+    /** *Reconfigure my access points*: works from the APs already placed and the network chosen. */
+    fun enterReconfigure(ssid: String): Boolean {
+        val current = session ?: HomeSession(ssid = ssid)
+        return when (val move = HomeFlow.startReconfigure(current, ssid, aps())) {
+            is HomeMove.Done -> {
+                session = move.session
+                persist()
+                lastKey = null
+                onState(viewModel.screenState.value)
+                true
+            }
+            is HomeMove.Refused -> {
+                _events.tryEmit(Event.ReconfigureNeeds(move.reason))
+                false
+            }
+        }
+    }
+
+    /** Back to placing a new AP (the session and the readings are kept). */
+    fun placeNewAp() {
+        val s = session ?: return
+        session = s.copy(intent = HomeIntent.NEW_AP)
+        persist()
+        lastKey = null
+        onState(viewModel.screenState.value)
+    }
+
+    /** The move was carried out (the new layout is in force) and the same spots are about to be measured again. */
+    fun reconfigureStarted(baselineId: String) {
+        val s = session ?: return
+        val r = s.reconfig ?: return
+        session = s.copy(step = HomeStep.MEASURE, checking = true, baselineId = baselineId, reconfig = r.copy(status = "moved", baselineId = baselineId, movedAt = System.currentTimeMillis()))
+        persist()
+        lastKey = null
+        onState(viewModel.screenState.value)
+    }
+
+    /** The user saw the verdict and decided: keep, revert, or keep measuring (then it stays pending). */
+    fun validationDecided(result: SavedValidation) {
+        val s = session ?: return
+        val r = s.reconfig ?: return
+        val finished = result.decision == DECISION_KEEP || result.decision == DECISION_REVERT
+        session = s.copy(reconfig = r.copy(status = if (finished) "validated" else "moved", validation = result), checking = !finished && s.checking)
+        persist()
+        lastKey = null
+        onState(viewModel.screenState.value)
+    }
+
+    /** How the current distribution stands (measured points and, marked as estimated, the model); null until there are readings enough. */
+    fun diagnose(): HomeReconfigure.Diagnostics? {
+        val s = session ?: return null
+        val state = viewModel.screenState.value
+        val map = state.mapInfo ?: return null
+        val ctx = reconfigContext()
+        val input = HomeCoach.homeInput(s, state.scanPoints, map, state.metersPerUnit, params()) ?: return null
+        return HomeReconfigure.diagnose(HomeReconfigure.Input(input, ctx.fixedIds, ctx.wiredIds, ctx.rootId))
+    }
+
+    /** What *Reconfigure* needs to know about each AP, from the layout in force. */
+    private fun reconfigContext(): HomeCoach.ReconfigContext {
+        val layout = aps()
+        return HomeCoach.ReconfigContext(
+            fixedIds = layout.aps.filter { it.isFixed }.map { it.id }.toSet(),
+            wiredIds = layout.aps.filter { it.connection == ApMark.WIRED }.map { it.id }.toSet(),
+            rootId = layout.routerAp?.id
+        )
+    }
+
+    /** While reconfiguring, the nodes follow the APs placed (a move in a new layout version, a name, a radio). True when they changed. */
+    private fun syncReconfigureNodes(): Boolean {
+        val s = session?.takeIf { it.active && it.intent == HomeIntent.RECONFIGURE && (it.step == HomeStep.MEASURE || it.step == HomeStep.RESULT) } ?: return false
+        val wanted = HomeFlow.nodesOf(aps())
+        if (wanted.isEmpty() || wanted == s.nodes) return false
+        return apply(HomeMove.Done(s.copy(nodes = wanted))) != null
     }
 
     /** The settings changed: what was derived from the old ones is dropped and recomputed from the same readings. */
@@ -283,7 +394,7 @@ class HomeModeController(
         job?.cancel()
         val p = params()
         job = scope.launch {
-            val view = withContext(computeOn) { HomeCoach.view(s, state.scanPoints, map, state.metersPerUnit, p, state.plannedPoints) }
+            val view = withContext(computeOn) { HomeCoach.view(s, state.scanPoints, map, state.metersPerUnit, p, state.plannedPoints, reconfigContext()) }
             // Something changed while computing (the data, or the settings): a newer pass owns the screen.
             if (session != s || params() != p) return@launch
             // Only the suggested rings go on the plan: the copies of the previous measurement are already there.

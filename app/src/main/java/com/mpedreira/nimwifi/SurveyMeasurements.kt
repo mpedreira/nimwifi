@@ -161,6 +161,36 @@ internal class SurveyMeasurements(
         }
     }
 
+    /**
+     * Judges a reconfiguration: the layer before the move ([baselineId]) against the one on the plan, on the physical points
+     * they share, setting the forecast made then against what was measured. [then] gets null if it could not be done.
+     */
+    fun validateReconfig(baselineId: String, reconfig: SavedReconfig, then: (ReconfigValidation.Result?) -> Unit) {
+        val (s, floorId) = store() ?: return then(null)
+        val ssid = network() ?: return then(null).also { Toast.makeText(activity, R.string.measurements_no_network, Toast.LENGTH_LONG).show() }
+        val live = viewModel.measurementData()
+        val state = viewModel.screenState.value
+        val scale = state.metersPerUnit
+        // Points of the new layer still to be measured: the copies of the previous one not measured yet.
+        val measured = state.scanPoints.mapNotNull { it.pointId }.toSet()
+        val pending = state.plannedPoints.count { it.batch?.startsWith(HomeCoach.CHECK_BATCH_PREFIX) == true && it.pointId !in measured && !HomeFlow.isNodePoint(it.pointId) }
+        activity.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val before = s.load(floorId, baselineId, live)
+                    val k = HomeBridge.scale(scale)
+                    fun set(data: MeasurementData) = MeshSet(MeasurementReport.meshScans(data, ssid, scale, includeRoutes = true))
+                    ReconfigValidation.evaluate(
+                        set(before), set(live),
+                        reconfig.predictions.map { HomeReconfigure.PredictedPoint(it.x, it.y, it.band, it.beforeDbm, it.afterDbm) },
+                        reconfig.used.weights, reconfig.used.coverageMinDbm, pending
+                    ).also { k.hashCode() }
+                }
+            }
+            then(result.getOrNull())
+        }
+    }
+
     /** The text shown for a layer in the list: its name or date, and the date. */
     fun layerLabel(m: MeasurementMeta): String = label(m) + " · " + dates.format(Date(m.createdAt))
 
