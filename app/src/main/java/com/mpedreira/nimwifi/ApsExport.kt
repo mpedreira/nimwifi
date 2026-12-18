@@ -22,10 +22,11 @@ object ApsExport {
     const val VERSION = 1
     const val FILE_NAME = "wiprober-aps.json"
 
-    class FloorInput(val floor: FloorExportSnapshot, val layout: ApLayout?)
+    /** [measurementStart]: when the measurement in force on this floor began (its layer's creation), if known. */
+    class FloorInput(val floor: FloorExportSnapshot, val history: ApHistory?, val measurementStart: Long? = null)
 
     fun build(esxFileName: String, generatedAt: Long, floors: List<FloorInput>): JsonObject? {
-        val rows = floors.filter { it.layout?.aps?.isNotEmpty() == true }
+        val rows = floors.filter { it.history?.hasAps == true }
         if (rows.isEmpty()) return null
         return JsonObject().apply {
             addProperty("format", FORMAT)
@@ -38,32 +39,54 @@ object ApsExport {
 
     fun toBytes(json: JsonObject): ByteArray = json.toString().toByteArray(StandardCharsets.UTF_8)
 
+    private fun apRow(ap: ApMark, k: Double) = JsonObject().apply {
+        addProperty("id", ap.id)
+        addProperty("name", ap.name)
+        addProperty("router", ap.router)
+        addProperty("fixed", ap.isFixed)
+        ap.connection?.let { addProperty("connection", it) }
+        addProperty("x", ap.x.toDouble())
+        addProperty("y", ap.y.toDouble())
+        addProperty("xM", round(ap.x * k * 100) / 100)
+        addProperty("yM", round(ap.y * k * 100) / 100)
+        add("bssids", JsonArray().also { b -> ap.bssids.forEach { b.add(JsonPrimitive(it.lowercase(Locale.ROOT))) } })
+    }
+
     private fun floorRow(input: FloorInput): JsonObject {
-        val scale = input.floor.survey.metersPerUnit
+        val survey = input.floor.survey
+        val scale = survey.metersPerUnit
         val k = HomeBridge.scale(scale)
+        val history = input.history!!
+        // The measurement's own observations say when it was taken; the layout in force at its end is the one listed
+        // under `aps`. If it crosses a change, no single layout describes it: it is flagged and every version is
+        // listed so the reader can resolve each observation by its time.
+        val (start, end) = ApHistoryOps.spanOf(
+            input.measurementStart,
+            survey.scanPoints.map { it.timestamp } + survey.continuousScanSessions.flatMap { listOf(it.startTime, it.endTime).filter { t -> t > 0 } }
+        )
+        val inForce = history.versionAt(end)
         return JsonObject().apply {
+            inForce?.let { addProperty("layoutVersionId", it.id) }
+            addProperty("layoutSpansChange", history.spansChange(start, end))
+            add("versions", JsonArray().also { array ->
+                history.versions.forEach { v ->
+                    array.add(JsonObject().apply {
+                        addProperty("id", v.id)
+                        // Null: valid from the beginning (no date is invented for a layout whose past is unknown).
+                        if (v.effectiveAt != null) addProperty("effectiveAt", iso(v.effectiveAt)) else add("effectiveAt", null)
+                        addProperty("assumed", v.assumed)
+                        if (v.note.isNotBlank()) addProperty("note", v.note)
+                        add("aps", JsonArray().also { a -> v.layout.aps.forEach { a.add(apRow(it, k)) } })
+                    })
+                }
+            })
             addProperty("floorPlanId", input.floor.esxFloorPlanId)
             addProperty("floorName", input.floor.name)
             add("scale", JsonObject().apply {
                 if (HomeBridge.approximate(scale)) add("metersPerUnit", null) else addProperty("metersPerUnit", scale)
                 addProperty("assumed", HomeBridge.approximate(scale))
             })
-            add("aps", JsonArray().also { array ->
-                input.layout!!.aps.forEach { ap ->
-                    array.add(JsonObject().apply {
-                        addProperty("id", ap.id)
-                        addProperty("name", ap.name)
-                        addProperty("router", ap.router)
-                        addProperty("fixed", ap.isFixed)
-                        ap.connection?.let { addProperty("connection", it) }
-                        addProperty("x", ap.x.toDouble())
-                        addProperty("y", ap.y.toDouble())
-                        addProperty("xM", round(ap.x * k * 100) / 100)
-                        addProperty("yM", round(ap.y * k * 100) / 100)
-                        add("bssids", JsonArray().also { b -> ap.bssids.forEach { b.add(JsonPrimitive(it.lowercase(Locale.ROOT))) } })
-                    })
-                }
-            })
+            add("aps", JsonArray().also { array -> (inForce?.layout ?: history.current).aps.forEach { array.add(apRow(it, k)) } })
         }
     }
 

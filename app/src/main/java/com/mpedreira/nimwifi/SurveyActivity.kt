@@ -161,10 +161,10 @@ class SurveyActivity : AppCompatActivity() {
                 if (needsRouter && apMode.layout.routerAp == null) {
                     // Home starts from the router: place it first, and come back to Home when done.
                     Toast.makeText(this, R.string.home_place_router_first, Toast.LENGTH_LONG).show()
-                    apMode.enter {
+                    apMode.enter(forceCorrect = true, done = {
                         if (apMode.layout.routerAp != null) applyMode(SurveyModeChoice.HOME)
                         else Toast.makeText(this, R.string.home_router_missing, Toast.LENGTH_LONG).show()
-                    }
+                    })
                     return true
                 }
                 homeMode.enter()
@@ -246,13 +246,14 @@ class SurveyActivity : AppCompatActivity() {
             coverageMinDbm = { surveyGuideStore.load().signal.primaryDbm },
             showBusy = ::showProjectOperationProgress, hideBusy = ::hideProjectOperation,
             onSwitched = { renderMap(viewModel.screenState.value); updateButtonStates(); updateSurveyModeUi(); updateModeChip(); layerBar.refresh() },
-            onCompared = { before, after, result, text -> compareView.show(before, after, result, text) }
+            onCompared = { before, after, result, text -> compareView.show(before, after, result, text) },
+            apHistory = { apMode.history }
         )
     }
 
     /** The layers under the floor selector: the one on the plan, new, delete. */
     private val layerBar: SurveyLayerBar by lazy {
-        SurveyLayerBar(this, binding, measurements, newLayer = ::newLayer, changed = { renderMap(viewModel.screenState.value); updateButtonStates(); updateModeChip() })
+        SurveyLayerBar(this, binding, measurements, newLayer = ::newLayer, changed = { renderMap(viewModel.screenState.value); updateButtonStates(); updateModeChip() }, layerEnd = { apMode.showAt(it) })
     }
 
     /** A comparison of two measurements drawn on the plan. */
@@ -277,8 +278,7 @@ class SurveyActivity : AppCompatActivity() {
             saveLayout = { id, nodes -> measurements.setLayout(id, nodes) },
             homeParams = { surveyGuideStore.homeParams() },
             routerSpot = { apMode.layout.routerAp?.let { HomeSpot(it.x, it.y) } },
-            addAp = { x, y -> apMode.addAt(x, y) },
-            placeAps = { done -> apMode.enter(done) },
+            placeRecommendedAp = { x, y, done -> apMode.placeRecommended(x, y, done) },
             apSpot = { id -> apMode.spot(id) }
         )
     }
@@ -621,6 +621,10 @@ class SurveyActivity : AppCompatActivity() {
                         item.isChecked = showRogue
                         renderMap(viewModel.screenState.value)
                     }
+                    true
+                }
+                R.id.action_ap_versions -> {
+                    apMode.showVersions()
                     true
                 }
                 R.id.action_compare -> {
@@ -1397,13 +1401,13 @@ class SurveyActivity : AppCompatActivity() {
                         val sessions = HomeSessionStore(projectRepository.directoryOf(projectId))
                             .let { homeStore -> projectSnapshot.floors.associate { it.id to homeStore.load(it.id) } }
                         // The APs placed on each floor: the same for every measurement of it.
-                        val apLayouts = ApLayoutStore(projectRepository.directoryOf(projectId))
-                            .let { apStore -> projectSnapshot.floors.associate { it.id to apStore.load(it.id) } }
+                        val apHistories = ApLayoutStore(projectRepository.directoryOf(projectId))
+                            .let { apStore -> projectSnapshot.floors.associate { it.id to apStore.loadHistory(it.id) } }
                         val effectiveParams = surveyGuideStore.homeParams()
                         fun homeFile(esxName: String, snapshot: ProjectExportSnapshot, inForce: Map<String, MeasurementMeta>): Map<String, ByteArray> =
                             HomeExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { HomeExport.FloorInput(it, sessions[it.id], inForce[it.id]) }, effectiveParams)
                                 ?.let { mapOf(HomeExport.FILE_NAME to HomeExport.toBytes(it)) }.orEmpty() +
-                                (ApsExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { ApsExport.FloorInput(it, apLayouts[it.id]) })
+                                (ApsExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { ApsExport.FloorInput(it, apHistories[it.id], inForce[it.id]?.createdAt) })
                                     ?.let { mapOf(ApsExport.FILE_NAME to ApsExport.toBytes(it)) }.orEmpty())
                         if (bundle && histories.isNotEmpty() && histories.values.sumOf { it.index.measurements.size } > histories.size) {
                             service.exportMeasurements(

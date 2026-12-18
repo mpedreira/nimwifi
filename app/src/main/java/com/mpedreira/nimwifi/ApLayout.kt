@@ -43,10 +43,11 @@ object ApLayoutOps {
     const val MAX_APS = 2_000
 
     /** Adds an AP at [x],[y] named «AP n» with the lowest free number; refused (same layout) beyond [MAX_APS]. */
-    fun add(layout: ApLayout, x: Float, y: Float, name: String? = null, router: Boolean = false): ApLayout {
+    fun add(layout: ApLayout, x: Float, y: Float, name: String? = null, router: Boolean = false, taken: Set<String> = emptySet()): ApLayout {
         if (layout.aps.size >= MAX_APS) return layout
         var n = 1
-        while (layout.aps.any { it.id == "ap-$n" }) n++
+        // An id that any AP ever had (in any version) is not given again, even if that AP was deleted.
+        while (layout.aps.any { it.id == "ap-$n" } || "ap-$n" in taken) n++
         val label = name?.trim().takeUnless { it.isNullOrEmpty() } ?: uniqueName(layout, "AP $n")
         val mark = ApMark("ap-$n", label, x, y, router = false)
         val added = layout.copy(aps = layout.aps + mark)

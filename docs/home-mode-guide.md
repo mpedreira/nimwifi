@@ -54,6 +54,16 @@ heard strongest nearest to each AP; the radios of one AP share their address but
 Edit them any time with a long press: tick them from what was heard near the AP, or type them (the only way before
 the first reading). Radios you set yourself are never changed by the proposal.
 
+### Versions of the layout (when the APs change)
+
+The layout of the APs has a **history**, with a date for each change. When you open *Place the APs* with APs already placed, it asks what you are changing:
+
+- **Correct what is documented**: an AP was recorded wrongly. The layout in force is fixed in place; no physical change is recorded and no date is invented.
+- **The APs changed physically (new version)**: you moved an AP, added or removed one. Edit freely (many moves are one change); when you press *Done* it lists what changed and asks the **date and time it took effect** (it can be in the past, to document a change after the fact; not in the future) and an optional note, and you confirm. The earlier layout is kept.
+- **See the versions…**: look at any version on the plan, or correct one that was documented wrongly. The menu has *Versions of the APs…* too.
+
+Moving or renaming an AP keeps it the same AP; a deleted AP's number is never given to another. The plan draws the layout that was in force for the layer you are looking at. A project from before versions has one layout whose past is unknown (the app says so and does not invent dates). A comparison says which APs moved, were added or removed between the two dates, and warns if a measurement was taken across a change.
+
 The APs are drawn on the plan in every mode and exported (`wiprober-aps.json`).
 **Foreign APs**: menu → *Show foreign APs (rogue)* shows, at every measured point, the strongest radio that belongs to none of
 your APs (neighbours, an AP of yours you have not placed, an intruder). It needs the radios of your APs.

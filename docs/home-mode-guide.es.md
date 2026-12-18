@@ -48,6 +48,16 @@ hacer nada: **tras la primera lectura la app los propone** (los radios que se oy
 dirección salvo el último byte, así que van juntos). Edítalos cuando quieras con una pulsación larga: márcalos entre lo que se oyó cerca del AP o
 escríbelos (la única forma antes de la primera lectura). Los radios que fijes tú no los cambia nunca la propuesta.
 
+### Versiones de la distribución (cuando cambian los APs)
+
+La distribución de los APs tiene un **histórico**, con fecha para cada cambio. Al abrir *Ubicar APs* con APs ya ubicados, pregunta qué estás cambiando:
+
+- **Corregir lo documentado**: un AP estaba mal anotado. Se corrige la distribución en vigor en el sitio; no se registra ningún cambio físico ni se inventa fecha.
+- **Los APs han cambiado físicamente (nueva versión)**: has movido, añadido o quitado un AP. Edita con libertad (muchos movimientos son un solo cambio); al pulsar *Listo* te lista lo que cambió y te pide **la fecha y hora en que entró en vigor** (puede ser pasada, para documentar un cambio a posteriori; no futura) y una nota opcional, y confirmas. La distribución anterior se conserva.
+- **Ver las versiones…**: mira cualquier versión en el plano, o corrige una que se documentó mal. El menú tiene también *Versiones de los APs…*.
+
+Mover o renombrar un AP lo deja siendo el mismo AP; el número de un AP borrado no se da a otro. El plano dibuja la distribución que estaba en vigor para la capa que miras. Un proyecto anterior a las versiones tiene una distribución de pasado desconocido (la app lo dice y no inventa fechas). Una comparación dice qué APs se movieron, se añadieron o se quitaron entre las dos fechas, y avisa si una medición se hizo a caballo de un cambio.
+
 Los APs se dibujan en el plano en todos los modos y se exportan (`wiprober-aps.json`).
 **APs ajenos**: menú → *Ver APs ajenos (rogue)* muestra, en cada punto medido, el radio más fuerte que no es de ninguno de tus APs (vecinos, un AP
 tuyo sin ubicar, un intruso). Necesita los radios de tus APs.

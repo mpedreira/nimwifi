@@ -37,10 +37,11 @@ internal class SurveyHomeMode(
     private val homeParams: () -> HomeParams,
     /** The router placed with *Place the APs*, in plan pixels. */
     private val routerSpot: () -> HomeSpot?,
-    /** Adds the AP the user was told to place to the floor's APs, at the recommended spot; returns its id. */
-    private val addAp: (x: Float, y: Float) -> String?,
-    /** Opens *Place the APs*; [onDone] runs when the user presses *Done* there. */
-    private val placeAps: (onDone: () -> Unit) -> Unit,
+    /**
+     * Opens *Place the APs* with a new AP at the recommended spot, as a new version of the layout (a physical change);
+     * the callback runs with that AP's id once the user confirmed the version, and never if they discarded it.
+     */
+    private val placeRecommendedAp: (x: Float, y: Float, done: (apId: String?) -> Unit) -> Unit,
     /** Where the AP is now (plan pixels), or null if it was deleted. */
     private val apSpot: (id: String) -> HomeSpot?
 ) {
@@ -342,12 +343,11 @@ internal class SurveyHomeMode(
             is HomeModeController.Event.PlacedIt -> {
                 // The layout the measurement being left was taken with, so two dates can be explained.
                 val layout = event.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) }
-                // The recommended AP is added where it was recommended; the user places it for real in *Place the APs*
-                // (moving it if needed), and only then does the next dated measurement start.
-                val apId = addAp(event.x, event.y)
+                // The recommended AP goes on the plan as a new version of the layout, where it was recommended; the user
+                // places it for real (moving it if needed) and confirms it, and only then does the next measurement start.
                 Toast.makeText(activity, R.string.home_place_new_ap, Toast.LENGTH_LONG).show()
-                placeAps {
-                    val at = apId?.let(apSpot) ?: return@placeAps // the AP was deleted: nothing starts
+                placeRecommendedAp(event.x, event.y) { apId ->
+                    val at = apId?.let(apSpot) ?: return@placeRecommendedAp // the AP was deleted: nothing starts
                     startMeasurement(activity.getString(R.string.home_check_measurement_name), layout) { baseline ->
                         // The measurement that was left was taken with these nodes (the new one is not in yet).
                         if (baseline != null) saveLayout(baseline, layout)

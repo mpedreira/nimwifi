@@ -14,7 +14,9 @@ internal class SurveyLayerBar(
     private val measurements: SurveyMeasurements,
     private val newLayer: () -> Unit,
     /** Redraws what depends on the layer in force after a deletion. */
-    private val changed: () -> Unit
+    private val changed: () -> Unit,
+    /** The layer on the plan ends here (where the next one starts; null = it is the latest): the plan draws the APs of that moment. */
+    private val layerEnd: (Long?) -> Unit = {}
 ) {
     private var items: List<MeasurementMeta> = emptyList()
     private var activeId: String? = null
@@ -39,6 +41,8 @@ internal class SurveyLayerBar(
             items = list
             activeId = active
             show()
+            val current = list.firstOrNull { it.id == active }
+            if (current != null) layerEnd(ApHistoryOps.layerEnd(list.map { it.createdAt }, current.createdAt))
         }
     }
 

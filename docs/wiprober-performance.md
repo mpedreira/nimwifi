@@ -480,6 +480,11 @@ Written beside the ESX of every measurement when the floor has APs placed with *
   "format": "wiprober-aps", "version": 1, "generatedAt": "2026-12-18T10:00:00Z", "esxFile": "Casa.esx",
   "floors": [{
     "floorPlanId": "plan-1", "floorName": "Planta 1",
+    "layoutVersionId": "v-3f2a9c01", "layoutSpansChange": false,
+    "versions": [
+      { "id": "v-initial", "effectiveAt": null, "assumed": true, "aps": [ "…as below, as they were…" ] },
+      { "id": "v-3f2a9c01", "effectiveAt": "2026-12-18T09:30:00Z", "assumed": false, "note": "Cocina al fondo", "aps": [ "…" ] }
+    ],
     "scale": { "metersPerUnit": 0.05, "assumed": false },
     "aps": [{ "id": "ap-1", "name": "Router salón", "router": true, "fixed": true, "connection": "wired",
               "x": 200.0, "y": 100.0, "xM": 10.0, "yM": 5.0, "bssids": ["aa:bb:cc:00:00:01"] }]
@@ -488,6 +493,8 @@ Written beside the ESX of every measurement when the floor has APs placed with *
 ```
 
 `x`,`y` are plan pixels, `xM`,`yM` metres (from the scale; with `assumed: true` they are approximate). `bssids` are optional radios the user ticked (or accepted from the app's proposal) for that AP. `fixed` says whether the AP may be moved (the router is fixed unless said otherwise). `connection` (`wired` or `wireless`) is present only when the user said it (it is asked only in the Mixed connection mode). Version 1 stays: readers must ignore keys they do not know, as `wifianalisys` does.
+
+The APs belong to the floor and their layout has a **history**. `versions` lists every layout, in time order, each valid from its `effectiveAt` (an ISO instant, which may be in the past: a change documented after the fact) until the next one starts; `effectiveAt: null` is the layout valid **from the beginning**, whose past is unknown (`assumed: true` for a project from before versions existed): no date is invented for it. An AP keeps its `id` across versions (moving or renaming it does not make a new AP) and an id is never reused for another AP. `aps` is the layout in force at the **end of this measurement** (from its own observations), and `layoutVersionId` says which version that is. If the measurement crosses a change, `layoutSpansChange` is `true`: no single layout describes it, so a reader that needs one for each observation should resolve it by the observation's time against `versions`. A *correction* (a mistake in the documentation) edits a version in place and appears as that version being different; only a physical change creates a new one.
 
 ## `wiprober-home.json` (home mode, optional)
 

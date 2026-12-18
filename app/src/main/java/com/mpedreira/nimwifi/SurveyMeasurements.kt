@@ -33,7 +33,9 @@ internal class SurveyMeasurements(
     /** The floor now holds other data: redraw everything that depends on it. */
     private val onSwitched: () -> Unit,
     /** A comparison is ready: show it on the plan (labels of the two measurements, the result, the full text). */
-    private val onCompared: (before: String, after: String, result: MeshComparisonResult, text: String) -> Unit
+    private val onCompared: (before: String, after: String, result: MeshComparisonResult, text: String) -> Unit,
+    /** The history of the floor's AP layouts: a comparison says which APs changed between the two dates. */
+    private val apHistory: () -> ApHistory = { ApHistory() }
 ) {
     private val dates = DateFormat.getDateInstance(DateFormat.MEDIUM)
 
@@ -335,12 +337,46 @@ internal class SurveyMeasurements(
                     val k = HomeBridge.scale(scale)
                     fun nodes(id: String) = index.measurements.first { it.id == id }.nodes.map { HomeNode(it.id, it.x * k, it.y * k, it.bssids.map(String::lowercase).toSet()) }
                     val result = MeasurementReport.compare(before, after, ssid, scale, nodes(beforeId), nodes(afterId), MeshCompareParams(coverageMinDbm = coverageMinDbm()))
-                    Triple(label(index.measurements.first { it.id == beforeId }), label(index.measurements.first { it.id == afterId }), result)
+                    fun span(id: String, data: MeasurementData) = ApHistoryOps.spanOf(
+                        index.measurements.first { it.id == id }.createdAt,
+                        data.scanPoints.map { it.timestamp } + data.continuousScanSessions.flatMap { listOf(it.startTime, it.endTime).filter { t -> t > 0 } }
+                    )
+                    val apLines = apChangeLines(span(beforeId, before), span(afterId, after), scale)
+                    Triple(label(index.measurements.first { it.id == beforeId }) to label(index.measurements.first { it.id == afterId }), result, apLines)
                 }
             }
-            val (a, b, result) = shown.getOrNull() ?: return@launch error(shown.exceptionOrNull())
-            onCompared(a, b, result, describe(result))
+            val (names, result, apLines) = shown.getOrNull() ?: return@launch error(shown.exceptionOrNull())
+            val (a, b) = names
+            onCompared(a, b, result, describe(result) + apLines.joinToString("") { "\n" + it })
         }
+    }
+
+    /**
+     * What the layout of the APs did between the two measurements: which moved, were added or removed. A measurement that
+     * crosses a change cannot be described by one layout, and it is said rather than a layout picked silently.
+     */
+    private fun apChangeLines(before: Pair<Long?, Long?>, after: Pair<Long?, Long?>, metersPerUnit: Double?): List<String> {
+        val h = apHistory()
+        if (!h.hasAps) return emptyList()
+        val k = HomeBridge.scale(metersPerUnit)
+        val lines = mutableListOf<String>()
+        val changes = ApHistoryOps.diff(h.layoutAt(before.second), h.layoutAt(after.second))
+        if (changes.isEmpty()) lines += activity.getString(R.string.compare_aps_same)
+        else {
+            lines += activity.getString(R.string.compare_aps_changed)
+            changes.forEach { c ->
+                lines += "  " + when (c) {
+                    is ApChange.Moved -> activity.getString(R.string.aps_change_moved, c.name, c.distancePx * k)
+                    is ApChange.Added -> activity.getString(R.string.aps_change_added, c.name)
+                    is ApChange.Removed -> activity.getString(R.string.aps_change_removed, c.name)
+                    is ApChange.Renamed -> activity.getString(R.string.aps_change_renamed, c.from, c.to)
+                    is ApChange.RadiosChanged -> activity.getString(R.string.aps_change_radios, c.name)
+                }
+            }
+        }
+        if (h.spansChange(before.first, before.second)) lines += activity.getString(R.string.compare_aps_spans, activity.getString(R.string.compare_aps_spans_before))
+        if (h.spansChange(after.first, after.second)) lines += activity.getString(R.string.compare_aps_spans, activity.getString(R.string.compare_aps_spans_after))
+        return lines
     }
 
     private fun describe(result: MeshComparisonResult): String {

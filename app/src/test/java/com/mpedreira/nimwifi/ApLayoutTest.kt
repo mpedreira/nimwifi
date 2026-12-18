@@ -74,11 +74,11 @@ class ApLayoutTest {
         val store = ApLayoutStore(dir)
         assertNull(store.load("floor-1"))
         val l = ApLayoutOps.add(ApLayout(), 1f, 2f, name = "Router", router = true)
-        store.save("floor-1", l)
+        store.saveHistory("floor-1", ApHistoryOps.initial(l, "v1"))
         assertEquals(l, store.load("floor-1"))
         java.io.File(dir, "aps/floor-1.json").writeText("{not json")
         assertNull(store.load("floor-1"))
-        assertTrue(runCatching { store.save("../x", l) }.isFailure)
+        assertTrue(runCatching { store.saveHistory("../x", ApHistoryOps.initial(l, "v1")) }.isFailure)
     }
 }
 
