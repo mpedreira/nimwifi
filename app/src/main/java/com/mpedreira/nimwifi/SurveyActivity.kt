@@ -83,6 +83,7 @@ class SurveyActivity : AppCompatActivity() {
     private var saveFailureSnackbar: com.google.android.material.snackbar.Snackbar? = null
     /** The configuration screen may change the guide (SSID, profile): redraw on return. */
     private val configurationLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        syncOptionChecks()
         renderMap(viewModel.screenState.value)
     }
     private var trackingStatusJob: Job? = null
@@ -114,7 +115,12 @@ class SurveyActivity : AppCompatActivity() {
     /** *Rogue APs* on the plan: the foreign radios heard at each point (needs the APs' radios). */
     private var showRogue = false
 
-    /** The menu's ticks follow the settings dialog (GPS, points coloured by verdict). */
+    /** The full settings screen, of this project (its own options over the defaults) and the general ones. */
+    private fun openConfiguration() {
+        configurationLauncher.launch(Intent(this, ConfigurationActivity::class.java).putExtra(ConfigurationActivity.EXTRA_PROJECT_ID, currentProjectId))
+    }
+
+    /** The menu's ticks follow the settings screen (GPS, points coloured by verdict). */
     private fun syncOptionChecks() {
         binding.surveyToolbar.menu.findItem(R.id.action_record_gps)?.isChecked = surveyGuideStore.recordGps()
         binding.surveyToolbar.menu.findItem(R.id.action_points_by_verdict)?.isChecked = surveyGuideStore.pointsByVerdict()
@@ -179,7 +185,7 @@ class SurveyActivity : AppCompatActivity() {
                 onPlaceAps = { if (homeMode.active) homeMode.leave(); apMode.enter() },
                 // The limits are drawn on the plan: they do not need the router, so Home opens straight to them.
                 onLimits = { if (applyMode(SurveyModeChoice.HOME, needsRouter = false) && homeMode.active) homeMode.showLimits() },
-                onSettings = { SurveyGuideSettingsDialog.show(this, surveyGuideStore) { syncOptionChecks(); renderMap(viewModel.screenState.value) } },
+                onSettings = ::openConfiguration,
                 onMeasure = viewModel::setMeasureAction
             )
         )
@@ -603,14 +609,7 @@ class SurveyActivity : AppCompatActivity() {
                     true
                 }
                 R.id.action_configuration -> {
-                    configurationLauncher.launch(Intent(this, ConfigurationActivity::class.java))
-                    true
-                }
-                R.id.action_survey_guide -> {
-                    SurveyGuideSettingsDialog.show(this, surveyGuideStore) {
-                        syncOptionChecks()
-                        renderMap(viewModel.screenState.value)
-                    }
+                    openConfiguration()
                     true
                 }
                 R.id.action_point_template -> {
@@ -661,10 +660,6 @@ class SurveyActivity : AppCompatActivity() {
                             Toast.makeText(this, getString(R.string.map_ssid_selected, PointActionsDialogs.networkLabel(this, it)), Toast.LENGTH_LONG).show()
                         }
                     }
-                    true
-                }
-                R.id.action_throughput_settings -> {
-                    ThroughputSettingsDialog.show(this, throughputSettingsStore)
                     true
                 }
                 R.id.action_about -> {

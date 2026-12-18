@@ -100,11 +100,13 @@ del resultado está mal. Pertenecen a la planta, así que los dibujas una vez.
 
 ## Ajustes y valores por defecto de los proyectos
 
-*Ajustes de medición* (selector, o menú ⋮ → *Ajustes de medición*) contiene: *Preguntar antes de empezar*, el sombreado de cobertura y el **siguiente punto
+El botón **Configuración** del selector (o menú ⋮ → *Configuración*) abre la pantalla de configuración completa, la misma a la que se llega desde la pantalla de proyectos. Su sección *Medición* contiene: *Preguntar antes de empezar*, el sombreado de cobertura y el **siguiente punto
 sugerido de Stop-and-Go** (**desactivado por defecto**; actívalo si lo quieres), la separación, el perfil de señal y sus umbrales, la red, la **posición
 GPS** y **colorear los puntos por veredicto**.
 
-En la pantalla de proyectos, **Configuración por defecto de los proyectos** edita las mismas opciones como **valores por defecto**. Un proyecto lee los
+Su sección *Pruebas de rendimiento* activa o desactiva **iPerf3** y las **pruebas de velocidad a Internet** (desactivadas por defecto).
+
+En la pantalla de proyectos, **Configuración (valores por defecto de los proyectos)** abre la misma pantalla y edita las mismas opciones como **valores por defecto**. Un proyecto lee los
 valores por defecto de cada opción que no ha cambiado; cambiar una dentro de un proyecto solo afecta a ese proyecto, y el resto sigue a los valores por defecto.
 
 ## Mediciones con fecha

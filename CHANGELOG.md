@@ -2,6 +2,14 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
+## Unreleased
+
+### Changed
+- **One settings screen.** The small *Measurement settings* dialog is gone: the picker's **Settings** button, the ⋮ menu's *Configuration* and, on the projects screen, *Settings (defaults of every project)* open the same full-screen configuration. Opened from a project it edits that project's own options over the defaults; opened from the projects screen it edits the defaults. The menu entries *Survey guide* and *Throughput settings* are gone (they are sections of that screen now).
+
+### Added
+- **Performance tests on or off** in the configuration: iPerf3 and Internet speed tests, each with its switch (iPerf3 asks for its server when turned on without one); the servers, duration and expected network are edited from the same section.
+
 ## 5.1.0 — 2026-12-18
 
 A minor version: a **full-screen picker** to choose how to measure, **New layer / Finish**, **Place the APs** (shared by every measurement), Home mode simplified to measure and recommend, **Compare measurements** from the main menu for any two measurements, foreign (rogue) APs, photos with a note and project default settings, plus the fix of Home mode asking for readings without end. Results format stays version 2; it only gains an optional file (`wiprober-aps.json`). **Not tried on a device yet**: see the release notes.

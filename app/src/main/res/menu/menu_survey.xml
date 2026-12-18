@@ -62,14 +62,6 @@
         android:title="@string/action_point_template"
         app:showAsAction="never" />
     <item
-        android:id="@+id/action_survey_guide"
-        android:title="@string/action_survey_guide"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_throughput_settings"
-        android:title="@string/action_throughput_settings"
-        app:showAsAction="never" />
-    <item
         android:id="@+id/action_about"
         android:icon="@drawable/ic_info"
         android:title="@string/action_about"

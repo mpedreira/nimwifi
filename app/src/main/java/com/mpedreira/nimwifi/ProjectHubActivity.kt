@@ -119,7 +119,7 @@ class ProjectHubActivity : AppCompatActivity() {
         }
         // The defaults every project starts from; a project can change its own later.
         binding.projectDefaultsButton.setOnClickListener {
-            SurveyGuideSettingsDialog.show(this, SurveyGuideSettingsStore(applicationContext)) {}
+            startActivity(android.content.Intent(this, ConfigurationActivity::class.java)) // no project: the defaults
         }
         binding.openEsxButton.setOnClickListener {
             if (!isBusy) openEsxLauncher.launch(SelectFileActivity.intent(this, FileChoice.PROJECT_FILE))

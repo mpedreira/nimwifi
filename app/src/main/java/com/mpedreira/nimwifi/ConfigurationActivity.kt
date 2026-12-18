@@ -34,7 +34,8 @@ class ConfigurationActivity : AppCompatActivity() {
     private lateinit var binding: ActivityConfigurationBinding
     private val store by lazy { WiproberConfigStore(applicationContext) }
     private val throughputStore by lazy { ThroughputSettingsStore(applicationContext) }
-    private val guideStore by lazy { SurveyGuideSettingsStore(applicationContext) }
+    /** Of the project it was opened from (its own values over the defaults), or the defaults themselves. */
+    private val guideStore by lazy { SurveyGuideSettingsStore(applicationContext, intent.getStringExtra(EXTRA_PROJECT_ID)) }
     private val importer by lazy { ConfigurationImport(this) { render() } }
 
     private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -86,6 +87,9 @@ class ConfigurationActivity : AppCompatActivity() {
     private fun show(imported: WiproberConfigStore.Imported, credentials: Set<String>, status: WiproberConfigStore.Status) {
         val content = binding.configurationContent
         content.removeAllViews()
+
+        measurementSection(content)
+        performanceSection(content)
 
         content.addView(note(getString(R.string.config_screen_hint)))
         if (status.state == WiproberConfigStore.Status.CORRUPT) {
@@ -153,6 +157,94 @@ class ConfigurationActivity : AppCompatActivity() {
             ))
         }
         content.addView(buttons(getString(R.string.config_add_credential) to { editCredential(null) }))
+    }
+
+    // --- Measurement settings and performance tests --------------------------------------------------
+
+    /** The options for measuring: the project's own when opened from a project, else the defaults of every project. */
+    private fun measurementSection(content: LinearLayout) {
+        val projectScoped = guideStore.projectId != null
+        val guide = guideStore.load()
+        content.addView(header(getString(R.string.config_measurement_header)))
+        content.addView(note(getString(if (projectScoped) R.string.config_measurement_project_hint else R.string.config_measurement_defaults_hint)))
+        content.addView(switchRow(getString(R.string.guide_ask_before_start), guideStore.askBeforeStarting()) { guideStore.setAskBeforeStarting(it) })
+        content.addView(switchRow(getString(R.string.guide_enabled), guide.enabled) { guideStore.save(guideStore.load().copy(enabled = it)) })
+        content.addView(switchRow(getString(R.string.guide_suggest), guide.suggestPoint) { guideStore.save(guideStore.load().copy(suggestPoint = it)) })
+        content.addView(switchRow(getString(R.string.action_points_by_verdict), guideStore.pointsByVerdict()) { guideStore.setPointsByVerdict(it) })
+        content.addView(switchRow(getString(R.string.action_record_gps), guideStore.recordGps()) { on ->
+            if (!on) return@switchRow guideStore.setRecordGps(false)
+            // Turning the position on is always an explicit choice, after being told what it does.
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.record_gps_title)
+                .setMessage(R.string.record_gps_message)
+                .setPositiveButton(R.string.record_gps_turn_on) { _, _ -> guideStore.setRecordGps(true) }
+                .setNegativeButton(android.R.string.cancel) { _, _ -> render() }
+                .setOnCancelListener { render() }
+                .show()
+        })
+        content.addView(row(getString(R.string.config_guide_spacing, meters(guide.spacingMeters)), getString(R.string.config_edit) to { editMeters(R.string.guide_spacing_label, guide.spacingMeters) { guideStore.save(guideStore.load().copy(spacingMeters = it)) } }))
+        content.addView(row(getString(R.string.config_guide_radius, meters(guide.coverageRadiusMeters)), getString(R.string.config_edit) to { editMeters(R.string.guide_radius_label, guide.coverageRadiusMeters) { guideStore.save(guideStore.load().copy(coverageRadiusMeters = it)) } }))
+        content.addView(row(getString(R.string.config_guide_ssid, guide.ssidFilter.ifBlank { getString(R.string.config_guide_ssid_any) }), getString(R.string.config_edit) to { editGuideSsid(guide.ssidFilter) }))
+        content.addView(row(getString(R.string.config_guide_profile, getString(profileName(guide.profile)), guide.signal.primaryDbm, guide.signal.secondaryDbm), getString(R.string.config_edit) to { editProfile(guide) }))
+    }
+
+    /** iPerf3 and Internet tests on or off from here; their servers are edited in the usual dialog. */
+    private fun performanceSection(content: LinearLayout) {
+        val t = throughputStore.load()
+        content.addView(header(getString(R.string.config_performance_header)))
+        content.addView(note(getString(R.string.config_performance_hint)))
+        content.addView(switchRow(getString(R.string.config_iperf_enabled), t.iperfEnabled) { on ->
+            throughputStore.save(throughputStore.load().copy(iperfEnabled = on))
+            // Without a server there is nothing to run: ask for it right away.
+            if (on && throughputStore.load().iperfHost.isBlank()) ThroughputSettingsDialog.show(this, throughputStore) { render() }
+        })
+        content.addView(switchRow(getString(R.string.config_internet_enabled), t.internetEnabled) { throughputStore.save(throughputStore.load().copy(internetEnabled = it)) })
+        content.addView(row(
+            if (t.iperfHost.isBlank()) getString(R.string.config_iperf_no_server) else getString(R.string.config_iperf_server, t.iperfHost, t.iperfPort),
+            getString(R.string.config_edit) to { ThroughputSettingsDialog.show(this, throughputStore) { render() } }
+        ))
+    }
+
+    private fun meters(value: Double) = if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale.ROOT, "%.1f", value)
+
+    private fun profileName(id: String) = when (id) {
+        SignalProfile.PDA.id -> R.string.profile_pda
+        SignalProfile.VOICE.id -> R.string.profile_voice
+        SignalProfile.DATA.id -> R.string.profile_data
+        else -> R.string.profile_custom
+    }
+
+    private fun editMeters(label: Int, current: Double, save: (Double) -> Unit) {
+        val form = Form()
+        val field = form.text(getString(label), meters(current)).also { it.field.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL }
+        form.show(getString(label)) {
+            save(field.value().replace(',', '.').toDoubleOrNull() ?: throw ConfigException(getString(R.string.config_number_invalid)))
+        }
+    }
+
+    private fun editGuideSsid(current: String) {
+        val form = Form()
+        val field = form.text(getString(R.string.config_guide_ssid_label), current)
+        form.show(getString(R.string.config_guide_ssid_label)) { guideStore.save(guideStore.load().copy(ssidFilter = field.value())) }
+    }
+
+    private fun editProfile(current: SurveyGuideSettings) {
+        val options = listOf(SignalProfile.PDA.id, SignalProfile.VOICE.id, SignalProfile.DATA.id, SignalProfile.CUSTOM_ID)
+        val labels = options.map { id -> getString(profileName(id)) }
+        val form = Form()
+        val profile = form.choice(getString(R.string.config_guide_profile_label), labels, getString(profileName(current.profile)))
+        val primary = form.number(getString(R.string.guide_custom_primary), (current.customPrimaryDbm ?: current.signal.primaryDbm).toString())
+        val secondary = form.number(getString(R.string.guide_custom_secondary), (current.customSecondaryDbm ?: current.signal.secondaryDbm).toString())
+        form.show(getString(R.string.config_guide_profile_label)) {
+            val id = options[profile.selectedItemPosition]
+            fun dbm(f: Form.Field) = f.value().toIntOrNull()?.let { if (it > 0) -it else it }?.takeIf { it in SignalThresholds.MIN_DBM..SignalThresholds.MAX_DBM }
+            val p = dbm(primary)
+            val s = dbm(secondary)
+            if (id == SignalProfile.CUSTOM_ID && (p == null || s == null)) {
+                throw ConfigException(getString(R.string.guide_custom_invalid, SignalThresholds.MIN_DBM, SignalThresholds.MAX_DBM))
+            }
+            guideStore.save(guideStore.load().copy(profile = id, customPrimaryDbm = p.takeIf { s != null } ?: current.customPrimaryDbm, customSecondaryDbm = s.takeIf { p != null } ?: current.customSecondaryDbm))
+        }
     }
 
     private fun editRoaming() {
@@ -369,5 +461,10 @@ class ConfigurationActivity : AppCompatActivity() {
                     }
             }
         }
+    }
+
+    companion object {
+        /** The project whose own options are edited; without it the screen edits the defaults of every project. */
+        const val EXTRA_PROJECT_ID = "project_id"
     }
 }

@@ -75,7 +75,7 @@ object ThroughputSettingsDialog {
     /** ASCII digits: the fields are parsed back with toIntOrNull(). */
     private fun number(value: Int): String = String.format(Locale.ROOT, "%d", value)
 
-    fun show(activity: AppCompatActivity, store: ThroughputSettingsStore) {
+    fun show(activity: AppCompatActivity, store: ThroughputSettingsStore, onSaved: () -> Unit = {}) {
         val view = activity.layoutInflater.inflate(R.layout.dialog_throughput_settings, null)
         val iperfEnabled = view.findViewById<CheckBox>(R.id.iperfEnabled)
         val iperfLabel = view.findViewById<TextInputEditText>(R.id.iperfLabel)
@@ -161,6 +161,7 @@ object ThroughputSettingsDialog {
                     )
                 )
                 Toast.makeText(activity, R.string.throughput_settings_saved, Toast.LENGTH_SHORT).show()
+                onSaved()
             }
             .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(R.string.throughput_restore_defaults, null)

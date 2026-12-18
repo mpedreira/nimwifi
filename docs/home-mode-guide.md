@@ -111,11 +111,13 @@ a staircase), or clear them. Draw them if the grey area on the result is wrong. 
 
 ## Settings and project defaults
 
-*Measurement settings* (picker, or ⋮ menu → *Measurement settings*) holds: *Ask before starting*, the coverage shade and the **suggested
+The **Settings** button of the picker (or ⋮ menu → *Configuration*) opens the full configuration screen, the same one reached from the projects screen. Its *Measurement* section holds: *Ask before starting*, the coverage shade and the **suggested
 next point of Stop-and-Go** (**off by default**; turn it on if you want it), spacing, the signal profile and its thresholds, the network,
 **GPS position** and **colouring points by verdict**.
 
-On the projects screen, **Default settings for projects** edits the same options as **defaults**. A project reads the defaults for every
+Its *Performance tests* section turns **iPerf3** and the **Internet speed tests** on or off (off by default).
+
+On the projects screen, **Settings (defaults of every project)** opens the same screen and edits the same options as **defaults**. A project reads the defaults for every
 option it has not changed; changing one inside a project affects only that project, and the rest keep following the defaults.
 
 ## Dated measurements
