@@ -2,7 +2,9 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
-## Unreleased
+## 5.2.0 — 2026-12-18
+
+A minor version: **one full-screen settings screen** for the options of measuring and the performance tests. Results format unchanged. **Not tried on a device yet**: see the release notes.
 
 ### Changed
 - **One settings screen.** The small *Measurement settings* dialog is gone: the picker's **Settings** button, the ⋮ menu's *Configuration* and, on the projects screen, *Settings (defaults of every project)* open the same full-screen configuration. Opened from a project it edits that project's own options over the defaults; opened from the projects screen it edits the defaults. The menu entries *Survey guide* and *Throughput settings* are gone (they are sections of that screen now).
