@@ -117,12 +117,12 @@ class SurveyActivity : AppCompatActivity() {
     private fun hasScale(): Boolean = (viewModel.screenState.value.metersPerUnit ?: 0.0) > 0.0
 
     /** Puts the screen in [choice]; false when it cannot be used now (the reason is shown). */
-    private fun applyMode(choice: SurveyModeChoice): Boolean {
+    private fun applyMode(choice: SurveyModeChoice, needsRouter: Boolean = true): Boolean {
         if (apMode.active) apMode.exit(runDone = false)
         when (choice) {
             SurveyModeChoice.HOME -> {
                 if (!hasScale()) { Toast.makeText(this, R.string.picker_needs_scale, Toast.LENGTH_LONG).show(); return false }
-                if (apMode.layout.routerAp == null) {
+                if (needsRouter && apMode.layout.routerAp == null) {
                     // Home starts from the router: place it first, and come back to Home when done.
                     Toast.makeText(this, R.string.home_place_router_first, Toast.LENGTH_LONG).show()
                     apMode.enter {
@@ -171,7 +171,8 @@ class SurveyActivity : AppCompatActivity() {
             SurveyModePicker.Actions(
                 onMode = ::applyMode,
                 onPlaceAps = { if (homeMode.active) homeMode.leave(); apMode.enter() },
-                onLimits = { if (applyMode(SurveyModeChoice.HOME) && homeMode.active) homeMode.showLimits() },
+                // The limits are drawn on the plan: they do not need the router, so Home opens straight to them.
+                onLimits = { if (applyMode(SurveyModeChoice.HOME, needsRouter = false) && homeMode.active) homeMode.showLimits() },
                 onSettings = { SurveyGuideSettingsDialog.show(this, surveyGuideStore) { renderSurveyGuide(viewModel.screenState.value, surveyGuideStore.load()) } },
                 onMeasure = viewModel::setMeasureAction
             )
