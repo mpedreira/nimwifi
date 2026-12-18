@@ -48,7 +48,7 @@ object MeasurementReport {
     data class Summary(val points: Int, val bands: List<BandCoverage>)
 
     /** Bands nobody heard in this measurement are left out, not reported as 0 %. */
-    fun summary(data: MeasurementData, ssid: String, metersPerUnit: Double?, coverageMinDbm: Int, bands: List<String> = listOf(WifiBands.B5, WifiBands.B6)): Summary {
+    fun summary(data: MeasurementData, ssid: String, metersPerUnit: Double?, coverageMinDbm: Int, bands: List<String> = WifiBands.ORDER): Summary {
         val latest = meshScans(data, ssid, metersPerUnit).groupBy { it.pointId }.values.map { s -> s.maxBy { it.at } }
         val heard = bands.filter { band -> latest.any { s -> s.signals.any { it.band == band } } }
         return Summary(latest.size, heard.map { band ->
@@ -127,7 +127,7 @@ object MeasurementReport {
      */
     fun evolution(
         measurements: List<Pair<String, MeasurementData>>, ssid: String, metersPerUnit: Double?, coverageMinDbm: Int,
-        bands: List<String> = listOf(WifiBands.B5, WifiBands.B6)
+        bands: List<String> = WifiBands.ORDER
     ): Evolution {
         val point = measurements.map { (_, d) -> summary(d, ssid, metersPerUnit, coverageMinDbm, bands) }
         val routes = measurements.map { (_, d) -> bands.associateWith { routeCoverage(d, ssid, it, coverageMinDbm) } }

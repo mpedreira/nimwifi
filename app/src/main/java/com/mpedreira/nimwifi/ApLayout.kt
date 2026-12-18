@@ -18,8 +18,19 @@ data class ApMark(
     /** Radios (BSSIDs, lower case) this AP is known by; optional, they let the analysis name what it hears. */
     val bssids: List<String> = emptyList(),
     /** The user chose this AP's radios (even none): the app's proposal never touches them again. */
-    val radiosEdited: Boolean = false
-)
+    val radiosEdited: Boolean = false,
+    /** How this AP reaches the network: `wired` or `wireless`. Only asked for when the connection mode is Mixed; null = not said. */
+    val connection: String? = null,
+    /** Whether the AP may be moved. Null = the default: the router is fixed, the others can be moved. */
+    val fixed: Boolean? = null
+) {
+    val isFixed: Boolean get() = fixed ?: router
+
+    companion object {
+        const val WIRED = "wired"
+        const val WIRELESS = "wireless"
+    }
+}
 
 @JsonModel
 data class ApLayout(val aps: List<ApMark> = emptyList()) {
@@ -66,6 +77,11 @@ object ApLayoutOps {
         // A radio belongs to one AP: it leaves the others. Setting them by hand protects them from the proposal.
         return layout.copy(aps = layout.aps.map { if (it.id == id) it.copy(bssids = clean, radiosEdited = true) else it.copy(bssids = it.bssids - clean.toSet()) })
     }
+
+    fun setConnection(layout: ApLayout, id: String, connection: String?) =
+        update(layout, id) { it.copy(connection = connection?.takeIf { c -> c == ApMark.WIRED || c == ApMark.WIRELESS }) }
+
+    fun setFixed(layout: ApLayout, id: String, fixed: Boolean) = update(layout, id) { it.copy(fixed = fixed) }
 
     fun remove(layout: ApLayout, id: String) = layout.copy(aps = layout.aps.filterNot { it.id == id })
 

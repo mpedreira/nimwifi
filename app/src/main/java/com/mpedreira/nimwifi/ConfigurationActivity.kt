@@ -89,6 +89,7 @@ class ConfigurationActivity : AppCompatActivity() {
         content.removeAllViews()
 
         measurementSection(content)
+        optimizationSection(content)
         performanceSection(content)
 
         content.addView(note(getString(R.string.config_screen_hint)))
@@ -187,6 +188,56 @@ class ConfigurationActivity : AppCompatActivity() {
         content.addView(row(getString(R.string.config_guide_radius, meters(guide.coverageRadiusMeters)), getString(R.string.config_edit) to { editMeters(R.string.guide_radius_label, guide.coverageRadiusMeters) { guideStore.save(guideStore.load().copy(coverageRadiusMeters = it)) } }))
         content.addView(row(getString(R.string.config_guide_ssid, guide.ssidFilter.ifBlank { getString(R.string.config_guide_ssid_any) }), getString(R.string.config_edit) to { editGuideSsid(guide.ssidFilter) }))
         content.addView(row(getString(R.string.config_guide_profile, getString(profileName(guide.profile)), guide.signal.primaryDbm, guide.signal.secondaryDbm), getString(R.string.config_edit) to { editProfile(guide) }))
+    }
+
+    /** Wi-Fi optimization: what to prioritise (the three profiles), how the APs connect, and the backhaul limits. */
+    private fun optimizationSection(content: LinearLayout) {
+        val opt = guideStore.optimization()
+        content.addView(header(getString(R.string.config_optimization_header)))
+        content.addView(note(getString(R.string.config_optimization_hint)))
+        // Profile: three choices, the description of the one in force and its weights drawn.
+        content.addView(row(getString(R.string.config_opt_profile, getString(OptimizationText.profileName(opt.profile.id))),
+            getString(R.string.config_edit) to { choose(getString(R.string.config_opt_profile_label), OptimizationProfile.entries.map { getString(OptimizationText.profileName(it.id)) }, opt.profile.ordinal) { guideStore.saveOptimization(opt.copy(profile = OptimizationProfile.entries[it])); render() } }))
+        content.addView(note(getString(OptimizationText.profileDescription(opt.profile))))
+        content.addView(BandWeightsBar(this, opt.profile.weights).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) } })
+        content.addView(note(getString(R.string.config_opt_profile_note)))
+        // Connection of the extra APs.
+        content.addView(row(getString(R.string.config_opt_connection, getString(OptimizationText.connectionName(opt.connection))),
+            getString(R.string.config_edit) to { choose(getString(R.string.config_opt_connection_label), ConnectionMode.entries.map { getString(OptimizationText.connectionName(it)) }, opt.connection.ordinal) { guideStore.saveOptimization(opt.copy(connection = ConnectionMode.entries[it])); render() } }))
+        if (opt.connection == ConnectionMode.MIXED) content.addView(note(getString(R.string.config_opt_mixed_hint)))
+        if (opt.connection == ConnectionMode.WIRED) content.addView(note(getString(R.string.opt_backhaul_wired)))
+        if (opt.connection == ConnectionMode.UNKNOWN) content.addView(note(getString(R.string.opt_backhaul_unknown)))
+        // Advanced: only when a wireless link is involved.
+        if (opt.connection != ConnectionMode.WIRED) {
+            val band = if (opt.backhaulBand.isEmpty()) getString(R.string.config_opt_backhaul_auto) else WifiBands.label(opt.backhaulBand)
+            content.addView(row(getString(R.string.config_opt_backhaul_band, band),
+                getString(R.string.config_edit) to {
+                    val options = listOf("") + WifiBands.ORDER
+                    choose(getString(R.string.config_opt_backhaul_band_label), options.map { if (it.isEmpty()) getString(R.string.config_opt_backhaul_auto) else WifiBands.label(it) }, options.indexOf(opt.backhaulBand).coerceAtLeast(0)) {
+                        guideStore.saveOptimization(opt.copy(backhaulBand = options[it])); render()
+                    }
+                }))
+            content.addView(note(getString(R.string.config_opt_backhaul_band_hint)))
+            content.addView(row(getString(R.string.config_opt_backhaul_min, opt.backhaulMinDbm), getString(R.string.config_edit) to { editBackhaulMin(opt) }))
+        }
+    }
+
+    private fun choose(title: String, labels: List<String>, checked: Int, picked: (Int) -> Unit) {
+        MaterialAlertDialogBuilder(this).setTitle(title)
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which -> dialog.dismiss(); picked(which) }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun editBackhaulMin(opt: WifiOptimization) {
+        val form = Form()
+        val field = form.text(getString(R.string.config_opt_backhaul_min_label), opt.backhaulMinDbm.toString())
+        form.show(getString(R.string.config_opt_backhaul_min_label)) {
+            val dbm = field.value().toIntOrNull()?.let { if (it > 0) -it else it }
+            if (dbm == null || dbm !in WifiOptimization.MIN_BACKHAUL_DBM..WifiOptimization.MAX_BACKHAUL_DBM) {
+                throw ConfigException(getString(R.string.guide_custom_invalid, WifiOptimization.MIN_BACKHAUL_DBM, WifiOptimization.MAX_BACKHAUL_DBM))
+            }
+            guideStore.saveOptimization(opt.copy(backhaulMinDbm = dbm))
+        }
     }
 
     /** iPerf3 and Internet tests on or off from here; their servers are edited in the usual dialog. */

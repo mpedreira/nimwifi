@@ -25,7 +25,8 @@ class HomeModeController(
     private val store: HomeSessionStore,
     private val scope: CoroutineScope,
     private val computeOn: CoroutineDispatcher = Dispatchers.Default,
-    private val params: HomeParams = HomeParams(),
+    /** What Home plans with, read every time: the settings can change while the screen is open. */
+    private val params: () -> HomeParams = { HomeParams() },
     /** Where the router was placed with *Place the APs* (plan pixels), or null: Home no longer places anything itself. */
     private val routerSpot: () -> HomeSpot? = { null }
 ) {
@@ -71,7 +72,7 @@ class HomeModeController(
     private var lastKey: Key? = null
     private var askedNetworkFor: String? = null
 
-    private data class Key(val scans: List<ScanPoint>, val session: HomeSession?, val map: MapInfo?, val scale: Double?, val planned: List<PlannedPoint>)
+    private data class Key(val scans: List<ScanPoint>, val session: HomeSession?, val map: MapInfo?, val scale: Double?, val planned: List<PlannedPoint>, val params: HomeParams)
 
     val active: Boolean get() = session?.active == true
 
@@ -108,9 +109,9 @@ class HomeModeController(
         if (!active) return
         if (followRouter()) return
         if (learn(state)) return
-        val key = Key(state.scanPoints, session, state.mapInfo, state.metersPerUnit, state.plannedPoints.filter { it.batch?.startsWith(HomeCoach.CHECK_BATCH_PREFIX) == true })
+        val key = Key(state.scanPoints, session, state.mapInfo, state.metersPerUnit, state.plannedPoints.filter { it.batch?.startsWith(HomeCoach.CHECK_BATCH_PREFIX) == true }, params())
         val last = lastKey
-        if (last != null && (last.scans === key.scans || last.scans == key.scans) && last.session == key.session && last.map == key.map && last.scale == key.scale && last.planned == key.planned) return
+        if (last != null && (last.scans === key.scans || last.scans == key.scans) && last.session == key.session && last.map == key.map && last.scale == key.scale && last.planned == key.planned && last.params == key.params) return
         lastKey = key
         recompute(state)
     }
@@ -143,7 +144,15 @@ class HomeModeController(
                 val ring = ui.view.activeRing ?: return Press.NOTHING
                 if (viewModel.requestMeasureAtPoint(ring.pointId, PointMeasure.COVERAGE)) Press.SCAN_STARTED else Press.NOTHING
             }
-            HomeAction.SEE_RESULT -> if (apply(HomeFlow.showResult(s, ready = true)) != null) Press.CHANGED_STEP else Press.NOTHING
+            HomeAction.SEE_RESULT -> {
+                // The recommendation is saved as it was made, with the parameters it was made with.
+                val rec = ui.view.advice as? HomeRecommendation
+                val move = HomeFlow.showResult(s, ready = true)
+                val saved = if (move is HomeMove.Done && rec != null) {
+                    HomeMove.Done(move.session.copy(savedRecommendation = HomeFlow.saved(rec, System.currentTimeMillis(), viewModel.screenState.value.metersPerUnit)))
+                } else move
+                if (apply(saved) != null) Press.CHANGED_STEP else Press.NOTHING
+            }
             HomeAction.I_PLACED_IT -> {
                 // The new node starts where the recommendation says; the user taps to correct it before scanning.
                 val best = (ui.view.advice as? HomeRecommendation)?.best
@@ -160,6 +169,14 @@ class HomeModeController(
         val s = session ?: return false
         val ring = _ui.value?.view?.activeRing ?: return false
         return apply(HomeFlow.drop(s, ring.x, ring.y)) != null
+    }
+
+    /** The settings changed: what was derived from the old ones is dropped and recomputed from the same readings. */
+    fun paramsChanged() {
+        if (!active) return
+        job?.cancel()
+        lastKey = null
+        onState(viewModel.screenState.value)
     }
 
     /** The new dated measurement exists: the node starts at ([x],[y]) and the same points are measured again. */
@@ -264,9 +281,11 @@ class HomeModeController(
         val s = session ?: return
         val map = state.mapInfo ?: return
         job?.cancel()
+        val p = params()
         job = scope.launch {
-            val view = withContext(computeOn) { HomeCoach.view(s, state.scanPoints, map, state.metersPerUnit, params, state.plannedPoints) }
-            if (session != s) return@launch // something changed while computing: a newer pass owns the screen
+            val view = withContext(computeOn) { HomeCoach.view(s, state.scanPoints, map, state.metersPerUnit, p, state.plannedPoints) }
+            // Something changed while computing (the data, or the settings): a newer pass owns the screen.
+            if (session != s || params() != p) return@launch
             // Only the suggested rings go on the plan: the copies of the previous measurement are already there.
             viewModel.replaceHomeRings(if (s.step == HomeStep.MEASURE) view.rings.filter(HomeFlow::isSuggestedRing) else emptyList())
             _ui.value = Ui(s, view)

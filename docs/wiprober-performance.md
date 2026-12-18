@@ -481,13 +481,13 @@ Written beside the ESX of every measurement when the floor has APs placed with *
   "floors": [{
     "floorPlanId": "plan-1", "floorName": "Planta 1",
     "scale": { "metersPerUnit": 0.05, "assumed": false },
-    "aps": [{ "id": "ap-1", "name": "Router salón", "router": true,
+    "aps": [{ "id": "ap-1", "name": "Router salón", "router": true, "fixed": true, "connection": "wired",
               "x": 200.0, "y": 100.0, "xM": 10.0, "yM": 5.0, "bssids": ["aa:bb:cc:00:00:01"] }]
   }]
 }
 ```
 
-`x`,`y` are plan pixels, `xM`,`yM` metres (from the scale; with `assumed: true` they are approximate). `bssids` are optional radios the user ticked for that AP. Only unknown keys may be added in later versions.
+`x`,`y` are plan pixels, `xM`,`yM` metres (from the scale; with `assumed: true` they are approximate). `bssids` are optional radios the user ticked (or accepted from the app's proposal) for that AP. `fixed` says whether the AP may be moved (the router is fixed unless said otherwise). `connection` (`wired` or `wireless`) is present only when the user said it (it is asked only in the Mixed connection mode). Version 1 stays: readers must ignore keys they do not know, as `wifianalisys` does.
 
 ## `wiprober-home.json` (home mode, optional)
 
@@ -507,9 +507,15 @@ as before. Version 1:
     "nodes": [{ "id": "router", "x": 120.0, "y": 90.0, "xM": 1.9, "yM": 1.4, "bssids": ["aa:bb:cc:dd:ee:01"] }],
     "limits": { "outline": [{ "x": 0, "y": 0 }], "holes": [[{ "x": 0, "y": 0 }]] },
     "points": [{ "pointId": "home-ring-120-90", "kind": "ring" }],
+    "planning": {
+      "profile": "balanced", "weights": { "2.4": 30, "5": 40, "6": 30 }, "connection": "wireless",
+      "backhaulBand": "auto", "backhaulMinDbm": -62, "coverageMinDbm": -67, "bands": ["2.4", "5", "6"]
+    },
     "recommendation": {
-      "state": "recommended", "best": { "x": 300, "y": 200, "xM": 4.6, "yM": 3.1 }, "linkDbm": -61.0, "zoneCells": 14,
-      "bands": [{ "band": "5", "coveredBeforePct": 62.0, "coveredAfterPct": 96.0, "rmseDb": 4.5, "confidence": "good" }],
+      "source": "saved", "savedAt": "2025-12-17T16:25:00.000Z",
+      "state": "recommended", "best": { "x": 300, "y": 200, "xM": 4.6, "yM": 3.1 }, "linkDbm": -61.0, "backhaul": "estimated",
+      "params": { "profile": "balanced", "weights": { "2.4": 30, "5": 40, "6": 30 }, "connection": "wireless", "backhaulBand": "auto", "backhaulMinDbm": -62, "coverageMinDbm": -67, "bands": ["2.4", "5", "6"] },
+      "bands": [{ "band": "5", "coveredBeforePct": 62.0, "coveredAfterPct": 96.0, "rmseDb": 4.5, "confidence": "good", "weightPct": 57.1 }],
       "notHeard": ["6"], "notReady": []
     }
   }]
@@ -520,6 +526,9 @@ as before. Version 1:
 - `points`: only the points home mode made: `ring` (a suggested spot) or `node` (a scan next to a node, which measures the AP itself and should not count as coverage of the house). Match them to the ESX surveys through `scanPoints` (`pointId` ↔ `surveyId`) in `wiprober-performance.json`.
 - `limits`: the outline and parts to leave out, in plan pixels; `null` when none were drawn.
 - `recommendation`: what the planner says from that measurement's readings and layout. `state` is `recommended`, `notNeeded`, `noGain` or `needMoreReadings` (then only `bands[].readings`/`ready`). `coveredAfterPct` is a share of the *house area* with the new node; compare it with the next measurement's coverage of the *measured points* as a sanity check, not as an equality.
+- `planning`: the optimization settings in force when the file was written (profile, the raw weights per band in percent, connection mode, backhaul band and threshold, the signal threshold and the bands planned). It is the *current* configuration, not that of an old recommendation.
+- `recommendation.source`: `saved` is the recommendation **as it was shown** when the user opened the result, with the `params` it was made with (`savedAt` is when). It is never recomputed afterwards, so changing the settings later does not rewrite it. `recomputed` means none was saved (the layer was measured before 5.4 or the result was never opened) and it was calculated at export time from that measurement's readings with the settings in force: do not take it as what the user was told. `bands[].weightPct` is the share of each band in the choice after the bands that could not be used gave theirs to the others; `notHeard` / `notReady` are the bands left out of the calculation.
+- `recommendation.backhaul` says what the link estimate of the new AP means: `estimated` (from the readings, not a measurement of the real link), `wired_needs_ethernet` (no wireless link required, the place needs Ethernet), `unknown_not_confirmed` (topology unknown, safer margin used), `mixed_assumed_wireless` (planned as wireless) or `band_without_data` (the chosen backhaul band has no readings: no recommendation, nothing substituted). `priorityBandMissing` is present when the band that weighs most in the profile could not be used: the recommendation is less sure.
 - `scale.assumed` true means the scale was skipped and distances are approximate (`metersPerUnit` is then `null`).
 
 [wifianalisys](https://github.com/mpedreira/wifianalisys) reads it: it names the APs after the nodes, leaves the node scans out of the coverage, and sets the forecast against what came out in its evolution view.

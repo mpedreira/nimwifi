@@ -24,7 +24,9 @@ internal class SurveyApMode(
     /** Redraws the plan with the APs and sets the footer again. */
     private val rerender: () -> Unit,
     /** The tap radius, in plan pixels, for the current zoom. */
-    private val touchRadiusPx: (x: Float, y: Float) -> Float
+    private val touchRadiusPx: (x: Float, y: Float) -> Float,
+    /** The AP connection mode in force (project over defaults): in Mixed each AP says how it connects. */
+    private val connectionMode: () -> ConnectionMode = { ConnectionMode.DEFAULT }
 ) {
     private var store: ApLayoutStore? = null
     private var floorId: String? = null
@@ -146,13 +148,33 @@ internal class SurveyApMode(
         val actions = listOf(
             activity.getString(R.string.aps_rename) to { rename(ap) },
             activity.getString(if (ap.router) R.string.aps_not_router else R.string.aps_make_router) to { change(ApLayoutOps.setRouter(layout, ap.id, !ap.router)) },
-            activity.getString(R.string.aps_move) to { moving = ap.id; rerender() },
+            activity.getString(R.string.aps_move) to {
+                if (ap.isFixed) Toast.makeText(activity, R.string.aps_fixed_cannot_move, Toast.LENGTH_SHORT).show()
+                else { moving = ap.id; rerender() }
+            },
+            activity.getString(if (ap.isFixed) R.string.aps_make_movable else R.string.aps_make_fixed) to { change(ApLayoutOps.setFixed(layout, ap.id, !ap.isFixed)) },
             activity.getString(R.string.aps_radios, ap.bssids.size) to { chooseRadios(ap) },
             activity.getString(R.string.aps_delete) to { change(ApLayoutOps.remove(layout, ap.id)) }
-        )
+        ) + (if (connectionMode() == ConnectionMode.MIXED) listOf(
+            activity.getString(R.string.aps_connection, activity.getString(when (ap.connection) {
+                ApMark.WIRED -> R.string.aps_connection_wired
+                ApMark.WIRELESS -> R.string.aps_connection_wireless
+                else -> R.string.aps_connection_unset
+            })) to { chooseConnection(ap) }
+        ) else emptyList())
         MaterialAlertDialogBuilder(activity)
             .setTitle(ap.name)
             .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun chooseConnection(ap: ApMark) {
+        val options = listOf(ApMark.WIRELESS, ApMark.WIRED, null)
+        val labels = arrayOf(activity.getString(R.string.aps_connection_wireless), activity.getString(R.string.aps_connection_wired), activity.getString(R.string.aps_connection_unset))
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.aps_connection_title)
+            .setItems(labels) { _, which -> change(ApLayoutOps.setConnection(layout, ap.id, options[which])) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }

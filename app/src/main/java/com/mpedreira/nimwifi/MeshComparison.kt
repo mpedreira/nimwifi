@@ -22,7 +22,8 @@ data class MeshScan(val pointId: String, val x: Double, val y: Double, val at: L
 data class MeshSet(val scans: List<MeshScan>, val nodes: List<HomeNode> = emptyList())
 
 data class MeshCompareParams(
-    val bands: List<String> = listOf(WifiBands.B5, WifiBands.B6),
+    /** Every band is compared when it was heard in both measurements (2.4, 5 and 6 GHz); the others are left out and said so. */
+    val bands: List<String> = WifiBands.ORDER,
     /** Changes smaller than this are noise: two scans of one unchanged spot differ by several dB on their own. */
     val deadBandDb: Double = 5.0,
     val coverageMinDbm: Int = SignalProfile.DEFAULT.primaryDbm,
@@ -35,7 +36,9 @@ data class MeshCompareParams(
      * Points that are not the same physical point in both measurements (a free Stop-and-Go point, a route)
      * are paired with the closest unpaired reading of the other one within this distance, one to one.
      */
-    val matchRadiusM: Double = 2.0
+    val matchRadiusM: Double = 2.0,
+    /** A band whose covered share falls by more than this many points is a regression, whatever the other bands did. */
+    val severeRegressionPct: Double = 10.0
 )
 
 enum class Change { IMPROVED, SAME, WORSE, NOW_HEARD, NO_LONGER_HEARD }
@@ -81,7 +84,7 @@ data class BandChange(
     val servedAfter: Map<String, Int>
 )
 
-enum class ComparisonWarning { FEW_COMPARABLE_POINTS, BAND_IN_ONE_MEASUREMENT_ONLY, PAIRED_BY_DISTANCE }
+enum class ComparisonWarning { FEW_COMPARABLE_POINTS, BAND_IN_ONE_MEASUREMENT_ONLY, PAIRED_BY_DISTANCE, BAND_REGRESSION }
 
 data class MeshComparisonResult(
     val changes: List<PointChange>,
@@ -128,6 +131,8 @@ object MeshComparison {
         val warnings = buildList {
             if (pairs.size < params.fewPoints) add(ComparisonWarning.FEW_COMPARABLE_POINTS)
             if (near.isNotEmpty()) add(ComparisonWarning.PAIRED_BY_DISTANCE)
+            // An improvement in one band (the one the profile cares about) never hides a serious loss in another.
+            if (summaries.any { it.coveredAfterPct < it.coveredBeforePct - params.severeRegressionPct }) add(ComparisonWarning.BAND_REGRESSION)
             if (skipped.isNotEmpty()) add(ComparisonWarning.BAND_IN_ONE_MEASUREMENT_ONLY)
         }
         return MeshComparisonResult(changes, summaries, notComparable, skipped, warnings, near.size, near.maxOfOrNull { it.third } ?: 0.0)

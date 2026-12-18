@@ -22,6 +22,7 @@ class ApsExportTest {
         var l = ApLayoutOps.add(ApLayout(), 200f, 100f, name = "Router salón", router = true)
         l = ApLayoutOps.add(l, 600f, 300f, name = "Pasillo")
         l = ApLayoutOps.setBssids(l, "ap-2", listOf("AA:BB:CC:00:00:09"))
+        l = ApLayoutOps.setConnection(l, "ap-2", ApMark.WIRED)
         val json = ApsExport.build("Casa.esx", 1_765_990_000_000L, listOf(ApsExport.FloorInput(floor("1", 0.05), l)))!!
         assertEquals("wiprober-aps", json["format"].asString)
         val f = json.getAsJsonArray("floors").single().asJsonObject
@@ -29,6 +30,10 @@ class ApsExportTest {
         val aps = f.getAsJsonArray("aps").map { it.asJsonObject }
         assertEquals(listOf("Router salón", "Pasillo"), aps.map { it["name"].asString })
         assertTrue(aps[0]["router"].asBoolean)
+        assertTrue("the router is fixed by default", aps[0]["fixed"].asBoolean)
+        assertFalse(aps[1]["fixed"].asBoolean)
+        assertEquals("wired", aps[1]["connection"].asString)
+        assertFalse(aps[0].has("connection"))
         assertEquals(10.0, aps[0]["xM"].asDouble, 0.001)
         assertEquals(15.0, aps[1]["yM"].asDouble, 0.001)
         assertEquals("aa:bb:cc:00:00:09", aps[1].getAsJsonArray("bssids").single().asString)

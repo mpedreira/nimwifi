@@ -31,11 +31,14 @@ class HomeModeControllerTest {
         loadProject(MapInfo("m.png", (14.0 / scale).toInt(), (9.0 / scale).toInt()), scale, emptyList(), emptyList(), emptyList())
     }
 
+    /** What Home plans with: changed by a test to see the screen follow the settings. */
+    private var currentParams = HomeParams()
+
     /** Where *Place the APs* put the router: Home places nothing itself. */
     private var routerAt: HomeSpot? = null
 
     private fun controller(vm: MainViewModel, dir: File = folder.root): HomeModeController {
-        val c = HomeModeController(vm, HomeSessionStore(dir), scope, computeOn = Dispatchers.Unconfined, routerSpot = { routerAt })
+        val c = HomeModeController(vm, HomeSessionStore(dir), scope, computeOn = Dispatchers.Unconfined, params = { currentParams }, routerSpot = { routerAt })
         scope.launch { vm.screenState.collect { c.onState(it) } }
         scope.launch { c.events.collect { events += it } }
         c.open("floor-1")
@@ -222,6 +225,49 @@ class HomeModeControllerTest {
         c.enter()
         assertEquals(HomeStep.MEASURE, c.ui.value!!.session.step)
         assertTrue(c.ui.value!!.session.nodes.single().known)
+    }
+
+    @Test
+    fun theSettingsReachThePlannerAndChangingThemRecomputesWithoutNewReadings() {
+        val vm = viewModel()
+        currentParams = HomeParams(bandWeights = mapOf(WifiBands.B5 to 90, WifiBands.B6 to 10), profileId = "test-a")
+        val c = controller(vm)
+        c.enter()
+        setUpRouter(c, vm)
+        var presses = 0
+        while (c.ui.value!!.view.primary == HomeAction.MEASURE_HERE && presses++ < 40) press(c, vm, listOf(router))
+        val first = c.ui.value!!.view.advice as HomeRecommendation
+        assertEquals("test-a", first.used.profile)
+        assertEquals(90, first.used.weights.getValue(WifiBands.B5))
+        val readings = vm.screenState.value.scanPoints.size
+        // The user changes the profile: the same readings give a recommendation with the new weights.
+        currentParams = HomeParams(bandWeights = mapOf(WifiBands.B5 to 10, WifiBands.B6 to 90), profileId = "test-b")
+        c.paramsChanged()
+        val second = c.ui.value!!.view.advice as HomeRecommendation
+        assertEquals("test-b", second.used.profile)
+        assertEquals(10, second.used.weights.getValue(WifiBands.B5))
+        assertEquals("no measurement was repeated", readings, vm.screenState.value.scanPoints.size)
+    }
+
+    @Test
+    fun theRecommendationIsSavedAsShownWithTheParametersItWasMadeWith() {
+        val vm = viewModel()
+        currentParams = HomeParams(profileId = "made-with-this")
+        val c = controller(vm)
+        c.enter()
+        setUpRouter(c, vm)
+        var presses = 0
+        while (c.ui.value!!.view.primary == HomeAction.MEASURE_HERE && presses++ < 40) press(c, vm, listOf(router))
+        assertNull(c.ui.value!!.session.savedRecommendation)
+        assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary())
+        val saved = c.ui.value!!.session.savedRecommendation!!
+        assertEquals("made-with-this", saved.used.profile)
+        assertEquals("recommended", saved.state)
+        assertNotNull(saved.x)
+        // Today's settings change: what was saved does not.
+        currentParams = HomeParams(profileId = "changed-later")
+        c.paramsChanged()
+        assertEquals("made-with-this", c.ui.value!!.session.savedRecommendation!!.used.profile)
     }
 }
 

@@ -85,6 +85,7 @@ class SurveyActivity : AppCompatActivity() {
     private val configurationLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         syncOptionChecks()
         applyMeasureOption()
+        homeMode.paramsChanged()
         renderMap(viewModel.screenState.value)
     }
     private var trackingStatusJob: Job? = null
@@ -274,6 +275,7 @@ class SurveyActivity : AppCompatActivity() {
             rememberSsid = { ssid -> surveyGuideStore.save(surveyGuideStore.load().copy(ssidFilter = ssid)) },
             startMeasurement = { name, nodes, then -> measurements.startNew(name, "", nodes, copyPoints = true, then = then) },
             saveLayout = { id, nodes -> measurements.setLayout(id, nodes) },
+            homeParams = { surveyGuideStore.homeParams() },
             routerSpot = { apMode.layout.routerAp?.let { HomeSpot(it.x, it.y) } },
             addAp = { x, y -> apMode.addAt(x, y) },
             placeAps = { done -> apMode.enter(done) },
@@ -289,7 +291,8 @@ class SurveyActivity : AppCompatActivity() {
             touchRadiusPx = { x, _ ->
                 val edge = getOriginalImageCoordinates(binding.mapImageView, lastMapDownX + POINT_TOUCH_RADIUS_DP * resources.displayMetrics.density, lastMapDownY)
                 edge?.let { kotlin.math.abs(it[0] - x) } ?: 0f
-            }
+            },
+            connectionMode = { surveyGuideStore.optimization().connection }
         )
     }
 
@@ -1396,8 +1399,9 @@ class SurveyActivity : AppCompatActivity() {
                         // The APs placed on each floor: the same for every measurement of it.
                         val apLayouts = ApLayoutStore(projectRepository.directoryOf(projectId))
                             .let { apStore -> projectSnapshot.floors.associate { it.id to apStore.load(it.id) } }
+                        val effectiveParams = surveyGuideStore.homeParams()
                         fun homeFile(esxName: String, snapshot: ProjectExportSnapshot, inForce: Map<String, MeasurementMeta>): Map<String, ByteArray> =
-                            HomeExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { HomeExport.FloorInput(it, sessions[it.id], inForce[it.id]) })
+                            HomeExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { HomeExport.FloorInput(it, sessions[it.id], inForce[it.id]) }, effectiveParams)
                                 ?.let { mapOf(HomeExport.FILE_NAME to HomeExport.toBytes(it)) }.orEmpty() +
                                 (ApsExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { ApsExport.FloorInput(it, apLayouts[it.id]) })
                                     ?.let { mapOf(ApsExport.FILE_NAME to ApsExport.toBytes(it)) }.orEmpty())

@@ -88,6 +88,7 @@ object HomeExport {
                 survey.scanPoints.filter { !it.importedFromEsx }.mapNotNull { p -> p.pointId?.let { id -> kind(id)?.let { id to it } } }
                     .distinct().forEach { (id, kind) -> array.add(JsonObject().apply { addProperty("pointId", id); addProperty("kind", kind) }) }
             })
+            add("planning", planning(EffectiveHomeParams.used(params)))
             add("recommendation", recommendation(input, nodes, params))
         }
     }
@@ -111,8 +112,47 @@ object HomeExport {
      * What the planner says from this measurement's readings and its layout: the same advice the app
      * gave (or would give), so it can be set against what happened next.
      */
+    private fun planning(u: PlanningParams) = JsonObject().apply {
+        addProperty("profile", u.profile)
+        add("weights", JsonObject().also { w -> u.weights.forEach { (band, pct) -> w.addProperty(band, pct) } })
+        addProperty("connection", u.connection)
+        addProperty("backhaulBand", u.backhaulBand.ifEmpty { "auto" })
+        addProperty("backhaulMinDbm", u.backhaulMinDbm)
+        addProperty("coverageMinDbm", u.coverageMinDbm)
+        add("bands", JsonArray().also { a -> u.bands.forEach { a.add(JsonPrimitive(it)) } })
+    }
+
+    /** The recommendation as it was shown at the time, with the parameters it was made with (never recomputed). */
+    private fun savedJson(r: SavedRecommendation) = JsonObject().apply {
+        addProperty("source", "saved")
+        addProperty("savedAt", iso(r.at))
+        addProperty("state", r.state)
+        if (r.x != null && r.y != null) add("best", JsonObject().apply {
+            addProperty("x", r.x.toDouble()); addProperty("y", r.y.toDouble())
+            r.xM?.let { addProperty("xM", round(it)) }; r.yM?.let { addProperty("yM", round(it)) }
+        })
+        r.linkDbm?.let { addProperty("linkDbm", round(it)) }
+        addProperty("backhaul", r.backhaul)
+        r.priorityBandMissing?.let { addProperty("priorityBandMissing", it) }
+        add("params", planning(r.used))
+        add("bands", JsonArray().also { a -> r.bands.forEach { b ->
+            a.add(JsonObject().apply {
+                addProperty("band", b.band)
+                addProperty("coveredBeforePct", round(b.coveredBeforePct))
+                addProperty("coveredAfterPct", round(b.coveredAfterPct))
+                addProperty("rmseDb", round(b.rmseDb))
+                addProperty("confidence", b.confidence)
+                addProperty("weightPct", round(b.weightPct))
+            })
+        } })
+        add("notHeard", JsonArray().also { a -> r.notHeard.forEach { a.add(JsonPrimitive(it)) } })
+        add("notReady", JsonArray().also { a -> r.notReady.forEach { a.add(JsonPrimitive(it)) } })
+    }
+
     private fun recommendation(input: FloorInput, nodes: List<HomeNodeMark>, params: HomeParams): com.google.gson.JsonElement {
         val session = input.session ?: return com.google.gson.JsonNull.INSTANCE
+        // What was recommended at the time wins over a new calculation with today's settings.
+        session.savedRecommendation?.let { return savedJson(it) }
         val known = nodes.filter { it.known }
         if (session.ssid.isBlank() || known.isEmpty()) return com.google.gson.JsonNull.INSTANCE
         val survey = input.floor.survey
@@ -121,12 +161,18 @@ object HomeExport {
         val planner = HomeInput(HomeBridge.floor(survey.mapInfo, scale, session), HomeBridge.nodes(known, scale), readings, params, HomeBridge.blocked(session, scale))
         return when (val advice = HomePlanner.advise(planner)) {
             is NeedMoreReadings -> JsonObject().apply {
+                addProperty("source", "recomputed")
                 addProperty("state", "needMoreReadings")
                 add("bands", JsonArray().also { a -> advice.bands.forEach { s ->
                     a.add(JsonObject().apply { addProperty("band", s.band); addProperty("readings", s.readings); addProperty("ready", s.ready) })
                 } })
             }
             is HomeRecommendation -> JsonObject().apply {
+                // Not saved when it was made: calculated now, from this measurement's readings, with the settings in force.
+                addProperty("source", "recomputed")
+                add("params", planning(advice.used))
+                addProperty("backhaul", advice.backhaul.name.lowercase())
+                advice.priorityBandMissing?.let { addProperty("priorityBandMissing", it) }
                 addProperty("state", if (!advice.needed) "notNeeded" else if (advice.best == null) "noGain" else "recommended")
                 advice.best?.let { best ->
                     val px = HomeBridge.toPixel(best, scale)
@@ -144,6 +190,7 @@ object HomeExport {
                         addProperty("coveredAfterPct", round(b.coveredAfterPct))
                         addProperty("rmseDb", round(b.rmseDb))
                         addProperty("confidence", b.confidence.name.lowercase())
+                        addProperty("weightPct", round(b.weightPct))
                     })
                 } })
                 add("notHeard", JsonArray().also { a -> advice.notHeard.forEach { a.add(JsonPrimitive(it)) } })

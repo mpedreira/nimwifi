@@ -49,6 +49,20 @@ class ApLayoutTest {
         assertNull(ApLayoutOps.nearest(l, 400f, 400f, 20f))
     }
 
+    @Test fun `the router is fixed by default and the connection only takes the two known values`() {
+        var l = ApLayoutOps.add(ApLayoutOps.add(ApLayout(), 0f, 0f, router = true), 5f, 5f)
+        assertTrue(l.aps[0].isFixed)
+        assertFalse(l.aps[1].isFixed)
+        l = ApLayoutOps.setFixed(l, "ap-2", true)
+        assertTrue(l.aps[1].isFixed)
+        l = ApLayoutOps.setFixed(l, "ap-1", false)
+        assertFalse(l.aps[0].isFixed)
+        l = ApLayoutOps.setConnection(l, "ap-2", ApMark.WIRED)
+        assertEquals(ApMark.WIRED, l.aps[1].connection)
+        assertNull(ApLayoutOps.setConnection(l, "ap-2", "satellite").aps[1].connection)
+        assertNull(ApLayoutOps.setConnection(l, "ap-2", null).aps[1].connection)
+    }
+
     @Test fun `dozens of APs fit and only the corrupt-file bound holds`() {
         var l = ApLayout()
         repeat(ApLayoutOps.MAX_APS + 5) { l = ApLayoutOps.add(l, it.toFloat(), 0f) }

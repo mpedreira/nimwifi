@@ -109,6 +109,16 @@ You do not need them: without them the app takes your house to be what you have 
 and, in Home, in the ⋮ menu. Draw the **outline** (tap the corners, then *Done*), mark a **part that is not the house** (a light well,
 a staircase), or clear them. Draw them if the grey area on the result is wrong. They belong to the floor, so you draw them once.
 
+## Wi-Fi optimization (settings)
+
+In the configuration, the section **Wi-Fi optimization** says what the recommendations prioritise and how your APs connect:
+
+- **Profile**: *Smart Home / IoT* (2.4 GHz 80 %, 5 GHz 15 %, 6 GHz 5 %: sensors, cameras, home automation), *Balanced* (30 / 40 / 30, the default) and *High Performance* (10 / 40 / 50). The bar shows the weights. They are how much each band's **coverage** weighs when choosing where to put an AP: they are not a promise of speed or stability, they do not change the signal thresholds (PDA, voice, data) and they apply to the readings you already have, so changing the profile recomputes without measuring again. A band that could not be used (not heard, or not enough readings) is left out and its share goes to the others; if the band the profile cares about most is the one missing, the result says it is less sure.
+- **Connection between APs**: *Wireless mesh* (the default, as before), *Wired Ethernet* (no wireless link is required; the proposed places need Ethernet), *Mixed* (each AP says if it is wired or wireless in its menu; the new AP is planned as wireless, the stricter case) and *Unknown* (the link cannot be confirmed: a safer margin is asked for). The link of a new AP is always an **estimate** from the readings, never a measurement of the real link.
+- **Backhaul** (not in Wired): the band (*automatic* = 5 and 6 GHz; 2.4 GHz only when you choose it) and the minimum signal (−62 dBm to start). A band without readings is never replaced by another: the result says there is no recommendation until you measure on it or change it.
+
+The result dialog tells which profile it used and the weight of each band; the app **saves the recommendation as it was shown**, with these parameters, and the export carries it (it is not recalculated with later settings).
+
 ## Settings and project defaults
 
 The **Settings** button of the picker (or ⋮ menu → *Configuration*) opens the full configuration screen, the same one reached from the projects screen. Its *Measurement* section holds: *Ask before starting*, the coverage shade and the **suggested

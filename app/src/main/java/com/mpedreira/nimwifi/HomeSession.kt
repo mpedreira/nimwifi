@@ -53,7 +53,35 @@ data class HomeSession(
      * compare with. While [checking], the points to measure are the copies of the previous ones.
      */
     val baselineId: String? = null,
-    val checking: Boolean = false
+    val checking: Boolean = false,
+    /** The last recommendation as it was shown, with the parameters it was made with (never recomputed later). */
+    val savedRecommendation: SavedRecommendation? = null
+)
+
+/** One band of a saved recommendation. */
+@JsonModel
+data class SavedBand(
+    val band: String = "", val coveredBeforePct: Double = 0.0, val coveredAfterPct: Double = 0.0, val rmseDb: Double = 0.0,
+    val confidence: String = "", val weightPct: Double = 0.0
+)
+
+/** What the app recommended at a moment, and with which parameters: the history of a layer keeps it as it was. */
+@JsonModel
+data class SavedRecommendation(
+    val at: Long = 0,
+    val state: String = "",
+    /** The best spot in plan pixels (and metres), null when nothing was recommended. */
+    val x: Float? = null,
+    val y: Float? = null,
+    val xM: Double? = null,
+    val yM: Double? = null,
+    val linkDbm: Double? = null,
+    val backhaul: String = "",
+    val priorityBandMissing: String? = null,
+    val used: PlanningParams = PlanningParams(),
+    val bands: List<SavedBand> = emptyList(),
+    val notHeard: List<String> = emptyList(),
+    val notReady: List<String> = emptyList()
 )
 
 /** Why a step refuses an action; the screen turns it into a sentence (or simply keeps the button disabled). */
@@ -141,6 +169,18 @@ object HomeFlow {
         if (s.step != HomeStep.MEASURE) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
         if (!ready) return HomeMove.Refused(HomeRefusal.NOT_READY)
         return HomeMove.Done(s.copy(step = HomeStep.RESULT))
+    }
+
+    /** The recommendation as it is shown, ready to be saved with the session. */
+    fun saved(rec: HomeRecommendation, at: Long, metersPerUnit: Double?): SavedRecommendation {
+        val px = rec.best?.let { HomeBridge.toPixel(it, metersPerUnit) }
+        return SavedRecommendation(
+            at = at, state = if (!rec.needed) "notNeeded" else if (rec.best == null) "noGain" else "recommended",
+            x = px?.x, y = px?.y, xM = rec.best?.x, yM = rec.best?.y, linkDbm = rec.linkDbm,
+            backhaul = rec.backhaul.name.lowercase(), priorityBandMissing = rec.priorityBandMissing, used = rec.used,
+            bands = rec.bands.map { SavedBand(it.band, it.coveredBeforePct, it.coveredAfterPct, it.rmseDb, it.confidence.name.lowercase(), it.weightPct) },
+            notHeard = rec.notHeard, notReady = rec.notReady.map { it.band }
+        )
     }
 
     fun backToMeasure(s: HomeSession): HomeMove =

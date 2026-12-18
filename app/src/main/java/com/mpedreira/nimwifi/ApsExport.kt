@@ -54,6 +54,8 @@ object ApsExport {
                         addProperty("id", ap.id)
                         addProperty("name", ap.name)
                         addProperty("router", ap.router)
+                        addProperty("fixed", ap.isFixed)
+                        ap.connection?.let { addProperty("connection", it) }
                         addProperty("x", ap.x.toDouble())
                         addProperty("y", ap.y.toDouble())
                         addProperty("xM", round(ap.x * k * 100) / 100)

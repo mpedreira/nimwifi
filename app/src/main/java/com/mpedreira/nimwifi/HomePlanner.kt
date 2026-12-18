@@ -67,12 +67,15 @@ data class HomeReading(val x: Double, val y: Double, val signals: List<HomeSigna
 
 data class HomeParams(
     /** Bands planned together; a band nobody hears is left out, never guessed. */
-    val bands: List<String> = listOf(WifiBands.B5, WifiBands.B6),
+    val bands: List<String> = WifiBands.ORDER,
     /** A cell is covered when its best signal is at least this (the global primary threshold). */
     val coverageMinDbm: Int = SignalProfile.DEFAULT.primaryDbm,
     /** A wireless node needs at least this from the nearest existing node, in some planned band. */
     val backhaulMinDbm: Int = -62,
-    /** Band the backhaul is checked on; null = any planned band (the mesh uses the best link). */
+    /**
+     * Band the backhaul is checked on. Null = automatic: 5 and 6 GHz (2.4 GHz is a backhaul band only when it is
+     * chosen here). A chosen band without readings is never replaced by another one.
+     */
     val backhaulBand: String? = null,
     val cellM: Double = 1.0,
     val maxCells: Int = 4_000,
@@ -108,7 +111,12 @@ data class HomeParams(
     val areaMinM: Double = 1.5,
     val areaMaxM: Double = 3.5,
     /** Without an outline, readings are suggested only this near to what is already measured, so the walk grows outward. */
-    val maxStepM: Double = 10.0
+    val maxStepM: Double = 10.0,
+    /** How the extra nodes reach the network (see [ConnectionMode]); [newNodeWired] follows it. */
+    val connection: ConnectionMode = ConnectionMode.DEFAULT,
+    /** Id of the optimization profile in force and its raw weights per band (percent); empty = every band counts the same. */
+    val profileId: String = "",
+    val bandWeights: Map<String, Int> = emptyMap()
 )
 
 data class HomeInput(
@@ -154,7 +162,9 @@ data class BandAdvice(
     val rmseDb: Double,
     val confidence: Confidence,
     /** Indexes (in [HomeInput.readings]) of readings far from what the model expects. */
-    val probableOutliers: List<Int>
+    val probableOutliers: List<Int>,
+    /** Share of this band in the choice (0..100), normalised over the bands that could be used. */
+    val weightPct: Double = 0.0
 )
 
 sealed interface HomeAdvice
@@ -177,7 +187,13 @@ data class HomeRecommendation(
     /** Planned bands that were heard but are not ready yet: left out, with what they lack. */
     val notReady: List<BandStatus>,
     /** Planned bands nobody heard (no radio on the AP, or a phone that cannot scan them). */
-    val notHeard: List<String>
+    val notHeard: List<String>,
+    /** What the estimate of the link of the new AP means (never a measurement of the real link). */
+    val backhaul: BackhaulNote = BackhaulNote.ESTIMATED,
+    /** The parameters this was made with (profile, weights, connection, backhaul, thresholds, bands). */
+    val used: PlanningParams = PlanningParams(),
+    /** The band that weighs most in the profile, when it could not be used: the recommendation is less sure. */
+    val priorityBandMissing: String? = null
 ) : HomeAdvice
 
 object HomePlanner {
@@ -258,6 +274,18 @@ object HomePlanner {
         val loo = models.mapValues { (band, _) -> leaveOneOut(input.nodes, input.readings, band, p) }
         val notReady = statuses.filter { !it.ready }
         val notHeard = p.bands.filter { band -> statuses.none { it.band == band } }
+        // What each band weighs in the choice, over the bands that could be used (a missing band leaves its share to the others).
+        val weights = BandWeights.normalized(p.bandWeights, models.keys)
+        val used = EffectiveHomeParams.used(p)
+        // The band the profile cares most about, if it could not be used: the result is less sure.
+        val priorityMissing = p.bandWeights.filterKeys { it in p.bands && it !in models }.maxByOrNull { it.value }
+            ?.takeIf { it.value > 0 && it.value >= (p.bandWeights.filterKeys { b -> b in models }.values.maxOrNull() ?: 0) }?.key
+        val note = when (p.connection) {
+            ConnectionMode.WIRED -> BackhaulNote.WIRED_NEEDS_ETHERNET
+            ConnectionMode.UNKNOWN -> BackhaulNote.UNKNOWN_NOT_CONFIRMED
+            ConnectionMode.MIXED -> BackhaulNote.MIXED_ASSUMED_WIRELESS
+            ConnectionMode.WIRELESS_MESH -> BackhaulNote.ESTIMATED
+        }
 
         fun adviceAt(best: HomePoint?): List<BandAdvice> = models.map { (band, model) ->
             val v = before.getValue(band)
@@ -272,20 +300,32 @@ object HomePlanner {
                 coveredBeforePct = 100.0 * covered / cells.size, coveredAfterPct = 100.0 * after / cells.size,
                 rmseDb = rmse,
                 confidence = when { rmse <= p.goodRmseDb -> Confidence.GOOD; rmse <= p.mediumRmseDb -> Confidence.MEDIUM; else -> Confidence.LOW },
-                probableOutliers = outliers
+                probableOutliers = outliers,
+                weightPct = 100.0 * (weights[band] ?: 0.0)
             )
         }
 
-        if (belowCount.values.all { it == 0 }) {
-            return HomeRecommendation(null, emptyList(), cellM = effectiveCell(input.floor, p), needed = false, bands = adviceAt(null), notReady = notReady, notHeard = notHeard)
-        }
+        fun result(best: HomePoint?, zone: List<HomePoint>, link: Double?, needed: Boolean, backhaul: BackhaulNote = note) = HomeRecommendation(
+            best, zone, linkDbm = link, cellM = effectiveCell(input.floor, p), needed = needed, bands = adviceAt(best),
+            notReady = notReady, notHeard = notHeard, backhaul = backhaul, used = used, priorityBandMissing = priorityMissing
+        )
 
-        // A wireless node must hear a node in place well enough: checked on the chosen band, or on any.
-        val backhaulBands = p.backhaulBand?.takeIf { it in models } ?.let { listOf(it) } ?: models.keys.toList()
+        if (belowCount.values.all { it == 0 }) return result(null, emptyList(), null, needed = false)
+
+        // A wireless node must hear a node in place well enough, on the band chosen for the backhaul: that one
+        // only, never another instead (automatic = 5 and 6 GHz; 2.4 GHz is a backhaul band only when chosen).
+        // A wired node has no such constraint.
+        val needsBackhaul = !p.newNodeWired
+        val backhaulBands = when {
+            !needsBackhaul -> emptyList()
+            p.backhaulBand != null -> listOf(p.backhaulBand).filter { it in models }
+            else -> models.keys.filter { it != WifiBands.B24 }
+        }
+        if (needsBackhaul && backhaulBands.isEmpty()) return result(null, emptyList(), null, needed = true, backhaul = BackhaulNote.BAND_WITHOUT_DATA)
         val scored = cells.mapNotNull { c ->
             if (input.nodes.any { hypot(it.x - c.x, it.y - c.y) < p.nearMeasuredM }) return@mapNotNull null
-            val backhaul = backhaulBands.maxOf { models.getValue(it).predictExisting(c.x, c.y) }
-            if (!p.newNodeWired && backhaul < p.backhaulMinDbm) return@mapNotNull null
+            val backhaul = if (needsBackhaul) backhaulBands.maxOf { models.getValue(it).predictExisting(c.x, c.y) } else Double.NaN
+            if (needsBackhaul && backhaul < p.backhaulMinDbm) return@mapNotNull null
             var total = 0.0
             for ((band, model) in models) {
                 val needed = belowCount.getValue(band)
@@ -294,19 +334,18 @@ object HomePlanner {
                 val weak = below.getValue(band)
                 var gained = 0
                 for (i in cells.indices) if (weak[i] && extra[i] >= p.coverageMinDbm) gained++
-                total += gained.toDouble() / needed
+                // Each band's gain is a share of what it lacked (a normalised coverage), weighed by the profile.
+                total += weights.getValue(band) * gained.toDouble() / needed
             }
-            Triple(c, total, backhaul)
+            Triple(c, total, if (needsBackhaul) backhaul else 0.0)
         }
         val bestTotal = scored.maxOfOrNull { it.second } ?: 0.0
-        if (bestTotal <= 0.0) {
-            return HomeRecommendation(null, emptyList(), cellM = effectiveCell(input.floor, p), needed = true, bands = adviceAt(null), notReady = notReady, notHeard = notHeard)
-        }
+        if (bestTotal <= 0.0) return result(null, emptyList(), null, needed = true)
         val top = scored.filter { it.second >= bestTotal - 1e-9 }
             .maxWithOrNull(compareBy<Triple<HomePoint, Double, Double>>({ it.third }, { -it.first.y }, { -it.first.x }))!!.first
         val zone = scored.filter { it.second >= bestTotal * p.zoneFraction }.map { it.first }
-        val link = backhaulBands.maxOf { models.getValue(it).predictExisting(top.x, top.y) }
-        return HomeRecommendation(top, zone, linkDbm = link, cellM = effectiveCell(input.floor, p), needed = true, bands = adviceAt(top), notReady = notReady, notHeard = notHeard)
+        val link = if (needsBackhaul) backhaulBands.maxOf { models.getValue(it).predictExisting(top.x, top.y) } else null
+        return result(top, zone, link, needed = true)
     }
 
     // --- Model ----------------------------------------------------------------------------------

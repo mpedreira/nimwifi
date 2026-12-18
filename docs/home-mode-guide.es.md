@@ -98,6 +98,16 @@ No los necesitas: sin ellos la app toma por casa lo que has medido. Están en el
 **contorno** (toca las esquinas y *Listo*), marca una **parte que no es la casa** (un patio de luces, una escalera) o bórralos. Dibújalos si la zona gris
 del resultado está mal. Pertenecen a la planta, así que los dibujas una vez.
 
+## Optimización Wi-Fi (configuración)
+
+En la configuración, la sección **Optimización Wi-Fi** dice qué priorizan las recomendaciones y cómo se conectan tus APs:
+
+- **Perfil**: *Smart Home / IoT* (2,4 GHz 80 %, 5 GHz 15 %, 6 GHz 5 %: sensores, cámaras, domótica), *Equilibrado* (30 / 40 / 30, el valor por defecto) y *Alto rendimiento* (10 / 40 / 50). La barra muestra los pesos. Son cuánto pesa la **cobertura** de cada banda al elegir dónde poner un AP: no son una promesa de velocidad ni de estabilidad, no cambian los umbrales de señal (PDA, voz, datos) y se aplican a las lecturas que ya tienes, así que cambiar el perfil recalcula sin volver a medir. Una banda que no se pudo usar (no se oyó, o faltan lecturas) se deja fuera y su parte pasa a las demás; si la que falta es la que más le importa al perfil, el resultado dice que es menos seguro.
+- **Conexión entre APs**: *Malla inalámbrica* (por defecto, como antes), *Ethernet cableado* (no se exige enlace inalámbrico; los sitios propuestos necesitan Ethernet), *Mixto* (cada AP indica si es cableado o inalámbrico en su menú; el AP nuevo se planifica como inalámbrico, el caso más exigente) y *Desconocido* (el enlace no puede confirmarse: se pide un margen más seguro). El enlace de un AP nuevo es siempre una **estimación** a partir de las lecturas, nunca una medición del enlace real.
+- **Backhaul** (no en Cableado): la banda (*automática* = 5 y 6 GHz; 2,4 GHz solo si la eliges) y la señal mínima (−62 dBm de inicio). Una banda sin lecturas nunca se sustituye por otra: el resultado dice que no hay recomendación hasta que midas en ella o la cambies.
+
+El diálogo del resultado indica qué perfil usó y el peso de cada banda; la app **guarda la recomendación tal como se mostró**, con estos parámetros, y la exportación la lleva (no se recalcula con ajustes posteriores).
+
 ## Ajustes y valores por defecto de los proyectos
 
 El botón **Configuración** del selector (o menú ⋮ → *Configuración*) abre la pantalla de configuración completa, la misma a la que se llega desde la pantalla de proyectos. Su sección *Medición* contiene: *Preguntar antes de empezar*, el sombreado de cobertura y el **siguiente punto

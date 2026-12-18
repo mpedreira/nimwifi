@@ -33,6 +33,27 @@ class SurveyGuideSettingsStore(context: Context, projectId: String? = null) {
 
     private fun putBool(key: String, v: Boolean) = prefs.edit { putBoolean(scoped(key) ?: key, v) }
 
+    /** The Wi-Fi optimization options (profile, connection mode, backhaul), the project's over the defaults. */
+    fun optimization(): WifiOptimization = WifiOptimization(
+        profile = OptimizationProfile.of(string(OPT_PROFILE)),
+        connection = ConnectionMode.of(string(OPT_CONNECTION)),
+        backhaulBand = string(OPT_BACKHAUL_BAND)?.takeIf { it in WifiBands.ORDER }.orEmpty(),
+        backhaulMinDbm = (int(OPT_BACKHAUL_MIN) ?: WifiOptimization.DEFAULT_BACKHAUL_MIN_DBM)
+            .coerceIn(WifiOptimization.MIN_BACKHAUL_DBM, WifiOptimization.MAX_BACKHAUL_DBM)
+    )
+
+    fun saveOptimization(o: WifiOptimization) {
+        prefs.edit {
+            putString(scoped(OPT_PROFILE) ?: OPT_PROFILE, o.profile.id)
+            putString(scoped(OPT_CONNECTION) ?: OPT_CONNECTION, o.connection.id)
+            putString(scoped(OPT_BACKHAUL_BAND) ?: OPT_BACKHAUL_BAND, o.backhaulBand)
+            putInt(scoped(OPT_BACKHAUL_MIN) ?: OPT_BACKHAUL_MIN, o.backhaulMinDbm)
+        }
+    }
+
+    /** What Home mode plans with: the guide settings and the optimization options, from the one place. */
+    fun homeParams(): HomeParams = EffectiveHomeParams.from(load(), optimization())
+
     fun load(): SurveyGuideSettings {
         val defaults = SurveyGuideSettings()
         return SurveyGuideSettings(
@@ -103,6 +124,10 @@ class SurveyGuideSettingsStore(context: Context, projectId: String? = null) {
     fun setMeasureWithPerformance(value: Boolean) = putBool(MEASURE_PERF, value)
 
     private companion object {
+        const val OPT_PROFILE = "opt_profile"
+        const val OPT_CONNECTION = "opt_connection"
+        const val OPT_BACKHAUL_BAND = "opt_backhaul_band"
+        const val OPT_BACKHAUL_MIN = "opt_backhaul_min"
         const val MEASURE_PERF = "measure_performance"
 
         const val POINTS_BY_VERDICT = "points_by_verdict"

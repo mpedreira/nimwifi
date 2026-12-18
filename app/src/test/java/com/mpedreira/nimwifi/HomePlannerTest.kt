@@ -251,7 +251,8 @@ class HomePlannerTest {
         }
         advice as HomeRecommendation
         assertEquals(listOf(WifiBands.B5), advice.bands.map { it.band })
-        assertEquals(listOf(WifiBands.B6), advice.notHeard)
+        // 2.4 GHz is planned too now, and nobody heard it here either: both are left out, never guessed.
+        assertEquals(listOf(WifiBands.B24, WifiBands.B6), advice.notHeard)
     }
 
     @Test

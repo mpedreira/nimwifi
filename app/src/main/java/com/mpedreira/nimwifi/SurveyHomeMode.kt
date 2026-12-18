@@ -33,6 +33,8 @@ internal class SurveyHomeMode(
     private val startMeasurement: (name: String, nodes: List<MeasurementNode>, then: (baselineId: String?) -> Unit) -> Unit,
     /** Saves the node layout with a measurement (null: the active one), so two dates can be explained. */
     private val saveLayout: (measurementId: String?, nodes: List<MeasurementNode>) -> Unit,
+    /** What Home plans with (the settings of the project over the defaults), read every time. */
+    private val homeParams: () -> HomeParams,
     /** The router placed with *Place the APs*, in plan pixels. */
     private val routerSpot: () -> HomeSpot?,
     /** Adds the AP the user was told to place to the floor's APs, at the recommended spot; returns its id. */
@@ -109,7 +111,7 @@ internal class SurveyHomeMode(
     /** A floor was opened: pick up its session and start listening. */
     fun attach(projectDirectory: File, floorId: String) {
         jobs.forEach(Job::cancel)
-        val c = HomeModeController(viewModel, HomeSessionStore(projectDirectory), activity.lifecycleScope, routerSpot = routerSpot)
+        val c = HomeModeController(viewModel, HomeSessionStore(projectDirectory), activity.lifecycleScope, params = homeParams, routerSpot = routerSpot)
         controller = c
         c.open(floorId)
         jobs = listOf(
@@ -139,6 +141,9 @@ internal class SurveyHomeMode(
         draftPoints = emptyList()
         lastStep = null
     }
+
+    /** The settings changed: the recommendation is recomputed with them from the same readings. */
+    fun paramsChanged() = controller?.paramsChanged()
 
     fun enter() {
         controller?.enter(settingsSsid())
@@ -366,6 +371,11 @@ internal class SurveyHomeMode(
 
     private fun showResult(r: HomeRecommendation, view: HomeView) {
         val lines = mutableListOf<String>()
+        // What it was planned for: the profile and how the bands weigh, so the figures below are read in that light.
+        if (r.used.profile.isNotEmpty()) {
+            val weights = r.bands.joinToString(" · ") { "${WifiBands.label(it.band)} ${Math.round(it.weightPct).toInt()} %" }
+            lines += activity.getString(R.string.home_result_profile, activity.getString(OptimizationText.profileName(r.used.profile)), weights)
+        }
         when {
             !r.needed -> lines += activity.getString(R.string.home_result_not_needed)
             r.best == null -> lines += activity.getString(R.string.home_result_no_gain)
@@ -373,6 +383,8 @@ internal class SurveyHomeMode(
                 lines += activity.getString(R.string.home_result_band, it.band, Math.round(it.coveredBeforePct).toInt(), Math.round(it.coveredAfterPct).toInt(), confidence(it.confidence))
             }
         }
+        r.priorityBandMissing?.let { lines += activity.getString(R.string.home_result_priority_missing, WifiBands.label(it)) }
+        OptimizationText.backhaulNote(r.backhaul)?.let { lines += activity.getString(it) }
         r.notHeard.forEach { lines += activity.getString(R.string.home_result_not_heard, it) }
         r.notReady.forEach { lines += activity.getString(R.string.home_result_not_ready, it.band) }
         if (controller?.limits()?.first == null) lines += activity.getString(R.string.home_result_area_hint)

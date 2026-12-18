@@ -21,10 +21,13 @@ internal class SimHouse(
     val walls: List<SimWall>,
     val noiseDb: Double,
     seed: Long,
-    val outline: List<HomePoint>? = null
+    val outline: List<HomePoint>? = null,
+    /** Also a 2.4 GHz radio per node (it crosses walls better than 5 and 6 GHz). Off for the older tests. */
+    withB24: Boolean = false
 ) {
     private val random = Random(seed)
-    val physics = mapOf(WifiBands.B5 to SimBandPhysics(-34.0, 2.7, 1.0), WifiBands.B6 to SimBandPhysics(-37.0, 3.0, 1.3))
+    val physics = (if (withB24) mapOf(WifiBands.B24 to SimBandPhysics(-30.0, 2.4, 0.6)) else emptyMap()) +
+        mapOf(WifiBands.B5 to SimBandPhysics(-34.0, 2.7, 1.0), WifiBands.B6 to SimBandPhysics(-37.0, 3.0, 1.3))
     val floor get() = HomeFloor(widthM, heightM, outline)
 
     private fun crosses(a: SimWall, x1: Double, y1: Double, x2: Double, y2: Double): Boolean {
