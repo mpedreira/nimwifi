@@ -1,5 +1,7 @@
 # Home mode — design
 
+> **Revised in 5.1.** The flow below was written for 5.0. Since then: the APs are placed apart from Home (*Place the APs*, shared by every measurement and mode); Home no longer marks the router or places nodes, it measures and recommends; *I placed it* became *Place the recommended AP*; the comparison left Home for the main menu and pairs points by distance when they are not the same spot; later measurements reuse the previous spots; and, without the house outline, the readings asked for are a reasonable minimum so the walk across a big plan ends. The up-to-date user flow is in [home-mode-guide.md](home-mode-guide.md).
+
 > How to use it: [home-mode-guide.md](home-mode-guide.md) (Spanish: [home-mode-guide.es.md](home-mode-guide.es.md)). This page is the design and where the work stands; the screens are written and tested on the JVM but **not yet run on a device**.
 
 A guided mode that helps place the nodes of a mesh Wi-Fi in a house: upload a floor plan, mark the

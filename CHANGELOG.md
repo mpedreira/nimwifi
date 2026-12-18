@@ -2,9 +2,9 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
-## Unreleased
+## 5.1.0 — 2026-12-18
 
-Not tried on a device yet.
+A minor version: a **full-screen picker** to choose how to measure, **New layer / Finish**, **Place the APs** (shared by every measurement), Home mode simplified to measure and recommend, **Compare measurements** from the main menu for any two measurements, foreign (rogue) APs, photos with a note and project default settings, plus the fix of Home mode asking for readings without end. Results format stays version 2; it only gains an optional file (`wiprober-aps.json`). **Not tried on a device yet**: see the release notes.
 
 ### Changed
 - **How to measure** is chosen on a **full-screen picker** with big buttons (Home, Stop-and-Go, Continuous) and, below, *Place the APs*, *House limits* and *Measurement settings*. Without the plan's scale the guided parts (Home, placing the APs, house limits) are disabled and say why, instead of leaving a half-working screen. The menu has *Add a kind of measurement…* to start another mode in the same layer: all three can live in one plan.
@@ -23,6 +23,8 @@ Not tried on a device yet.
 - **Place the APs**: its own option in the picker for putting every access point of the site on the plan (1 to 3 in a house, dozens in a big building; no practical limit (the file is rejected only beyond 2,000)). The APs belong to the **floor**: they are the same in every dated measurement and every mode. Tap to add, tap an AP to rename it, mark the router, move it, tick its radios (from what was heard near it) or delete it. They are drawn on the plan in every mode and exported in `wiprober-aps.json` beside each measurement (format in [docs/wiprober-performance.md](docs/wiprober-performance.md)).
 - **Radios of the APs**: nothing to set up when placing them; after the first reading the app **proposes** the radios of each AP (the radios heard strongest nearest to it, a family of MACs going together), and any AP can be edited with a **long press** (rename, router, move, radios chosen from what was heard or typed, delete), before or after measuring.
 - **Foreign APs (rogue)**: menu → *Show foreign APs*: the strongest radio that belongs to none of your APs, at every measured point. It needs the APs' radios. wifianalisys has a matching section and map.
+- **GPS position** and **colouring points by verdict** are in the measurement settings, and so in the project defaults (they were only in the ⋮ menu). Turning the position on still asks first, after saying what it does.
+- The **user guides** (English and Spanish) are rewritten for the 5.1 flow.
 - **Photo (with note)** in the menu: camera first, then the usual note with text. Pictures are reduced to 1280 px and JPEG 70 so they only document.
 - **Default settings for projects** on the projects screen. A project reads the defaults for every option it has not changed; changing one in the project affects only that project.
 

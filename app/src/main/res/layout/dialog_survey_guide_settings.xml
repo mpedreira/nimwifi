@@ -26,6 +26,18 @@
             android:text="@string/guide_ask_before_start" />
 
         <CheckBox
+            android:id="@+id/guideRecordGps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/action_record_gps" />
+
+        <CheckBox
+            android:id="@+id/guidePointsByVerdict"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/action_points_by_verdict" />
+
+        <CheckBox
             android:id="@+id/guideEnabled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

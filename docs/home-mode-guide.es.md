@@ -1,109 +1,141 @@
-# Modo Casa — guía de uso
+# Medir con nimWifi — guía de uso
 
-El modo Casa te ayuda a colocar los nodos de un mesh Wi-Fi en una casa. Marcas el router, mides donde la app
-te pide y te recomienda **dónde poner el siguiente nodo**. Luego lo colocas, mides los mismos sitios otra vez
-y la app te enseña **dónde ha mejorado la señal y dónde ha empeorado**. Versión en inglés:
-[home-mode-guide.md](home-mode-guide.md). Cómo funciona por dentro: [home-mode.md](home-mode.md).
+nimWifi mide el Wi-Fi de un plano de tres formas (**Casa**, **Stop-and-Go** y **Continuo**), te deja **ubicar los puntos de
+acceso** en el plano, guarda **mediciones con fecha** del mismo plano y **compara** dos cualesquiera. **Casa** es la guiada:
+recomienda dónde debe ir el siguiente AP de una malla. Versión en inglés: [home-mode-guide.md](home-mode-guide.md). Cómo funciona
+Casa por dentro: [home-mode.md](home-mode.md).
 
-Necesitas una imagen del plano de la casa vista desde arriba, Android 11 o superior y el permiso de escaneo
-Wi-Fi. Con un móvil que informe de **6 GHz**, la app planifica 5 y 6 GHz a la vez; sin él, 6 GHz se deja fuera
-y la app lo dice.
+Necesitas una imagen del plano visto desde arriba, Android 11 o superior y el permiso de escaneo Wi-Fi. Un móvil que
+informe de **6 GHz** permite planificar 5 y 6 GHz juntos; sin él, 6 GHz se deja fuera y la app lo dice.
+
+## La idea: un plano, capas, modos
+
+- Un **proyecto** tiene una o más **plantas** (planos).
+- Una planta tiene **mediciones con fecha**, que la app llama **capas**. Cada capa es una visita: una fecha, un nombre opcional y una nota.
+- En una capa puedes usar **cualquier mezcla de modos**. Medir en Stop-and-Go y luego en Continuo va a la misma capa.
+- Los **APs que ubicas** pertenecen a la planta, no a la capa: son los mismos en todas.
+
+El botón de la izquierda del pie es **Nueva capa** mientras no se mide nada, y **Finalizar** mientras se mide una. *Finalizar* cierra y
+guarda la capa y te lleva a los proyectos. *Nueva capa* empieza una nueva medición con fecha de la misma planta (los puntos de la
+anterior vuelven como pendientes, en el mismo sitio, para que midas los mismos puntos) y te pregunta cómo quieres medirla.
 
 ## La primera vez en una planta
 
-1. **Escala.** La app te la ofrece (puedes elegir *Más tarde*). Toca dos puntos de una distancia que conozcas:
-   **cuanto más larga, mejor** (una pared entera, el ancho del piso). Una puerta es demasiado corta: un error
-   pequeño se vuelve grande en toda la casa, y la app te avisa del error que podría causar. Después te dice
-   cuánto mide el plano con esa escala (*«el plano mide 11,2 × 33,6 m»*): si no cuadra con tu casa, elige
-   *Corregirla*. Sin escala todo funciona, pero las distancias son aproximadas y la pantalla lo dice.
-2. **Cómo medir.** Elige **Casa** (guiado), **Análisis · puntos** o **Análisis · recorrido continuo**. Puedes
-   cambiarlo cuando quieras desde el chip de abajo a la izquierda.
-3. **Empezar.** Una confirmación te dice qué viene a continuación. Tiene *No volver a preguntar*; el mismo
-   ajuste está en los ajustes de la guía (*Preguntar antes de empezar*).
+1. **Escala.** La app ofrece ponerla (puedes elegir *Más tarde*; Atrás cuenta como *Más tarde*). Toca dos puntos de una distancia que
+   conozcas: **cuanto más larga, mejor** (una pared entera). Una puerta es demasiado corta: un error pequeño se vuelve grande en toda la casa y
+   la app te avisa. Luego te dice cuánto mide el plano con esa escala: si no coincide con tu casa, elige *Corregirla*.
+2. **Cómo medir.** Una pantalla completa con botones grandes. **Sin escala las partes guiadas están desactivadas** (Casa, Ubicar APs,
+   Límites de la casa) y la pantalla dice por qué; Stop-and-Go y Continuo siempre funcionan.
+3. **Empezar.** Una confirmación te dice qué viene. Tiene *No volver a preguntar*; la misma opción está en los ajustes.
 
-## El pie de pantalla
+## El selector
 
-Una frase te dice qué hacer ahora. Debajo, tres controles: el **chip de modo** (tócalo para cambiar de modo),
-el **botón principal** del paso y **Deshacer**. *Escala*, *Nota*, *Mediciones…* y (en Casa) *Límites de la
-casa…* están en el menú ⋮ de arriba.
+- **Casa (guiado)**: abajo.
+- **Stop-and-Go**: tocas el plano donde estás y pulsas *Medir aquí*. Una casilla elige si cada punto también ejecuta las pruebas de rendimiento.
+- **Continuo**: caminas y mide todo el rato; toca el plano en cada giro.
+- **Ubicar APs**, **Límites de la casa** y **Ajustes de medición**.
 
-## Medir en modo Casa
+Puedes abrir el selector otra vez en cualquier momento desde el menú ⋮ (**Añadir tipo de medición…**). *Finalizar* es igual en todos los modos.
 
-1. **El router.** Tócalo en el plano (o un nodo que ya esté en esta planta). Toca en otro sitio para moverlo
-   mientras no esté escaneado. Ponte junto a él y pulsa **Escanear aquí**. La app aprende tu red de ese escaneo
-   (te pregunta cuál es si no lo sabe, con la más probable primero) y qué radios son las del router, por banda.
-2. **Lecturas.** La app muestra **un anillo destacado cada vez** («Lectura 3 de 10»). Ve hasta él y pulsa
-   **Medir aquí**. En modo Casa un toque en el plano nunca mide, así que no puedes tomar una lectura falsa sin
-   querer. Si el sitio está tapado (una estantería), **mantén pulsado el anillo y arrástralo**, o pulsa **No
-   puedo medir aquí**: se descarta para siempre y se replanifica el resto. **Deshacer** quita la última lectura.
-3. **Resultado.** Cuando hay suficientes lecturas, pulsa **Ver resultado**. Una zona verde en el plano marca
-   dónde puede ir el siguiente nodo, con una estrella en el mejor sitio. El diálogo da, por banda, qué parte de
-   la casa está cubierta ahora y con el nodo, y **cuánto se fía la app** (buena / media / baja). El área gris es
-   lo que tomó por tu casa; si no es correcto, mira *Límites de la casa* más abajo. Si la casa ya está cubierta,
-   dice que no hace falta otro nodo.
-4. **Colocar el nodo.** Ponlo en la zona y pulsa **Ya lo coloqué**. La app empieza una **medición nueva con
-   fecha** (llamada *Con el nodo nuevo*) y te devuelve todos tus puntos como pendientes, exactamente en los
-   mismos sitios. El nodo nuevo empieza en el sitio recomendado: toca el plano para corregirlo, ponte junto a
-   él y pulsa **Escanear aquí**.
-5. **Comprobar.** Mide otra vez los mismos sitios, uno a uno. Cuando no quede ninguno, pulsa **Ver comparación**.
+## Ubicar APs
 
-## La comparación
+Pon en el plano todos los puntos de acceso del sitio: de 1 a 3 en una casa, decenas en un edificio grande. **Toca el plano** para añadir uno,
+**mantén pulsado un AP** para editarlo: renombrarlo, marcarlo como **el router**, **moverlo** (luego toca su nuevo sitio), fijar sus **radios** o
+borrarlo. Pulsa **Listo** al terminar. El primer AP se toma por el router.
 
-Se dibuja en el plano: **verde donde la señal mejoró, rojo donde empeoró**, atenuado lejos de los puntos
-medidos (la app nunca inventa lo que no midió). Cada punto lleva escrito su cambio: `+9`, `−7`, `·` (igual),
-`✕` (ya no se oye), así que nunca dependes solo del color. Toca un punto para leer sus dBm antes y después. El
-chip elige la banda; **Detalle** da el texto completo: cobertura antes y después, mejor / igual / peor, si el
-cambio medio es más que ruido, los peores puntos y qué nodo atiende ahora cada punto. Los cambios de menos de 5
-dB cuentan como *igual*: dos escaneos de un mismo sitio ya difieren tanto por sí solos.
+Los radios (un AP físico emite varios: 2,4, 5, 6 GHz y uno por red) son lo que permite al análisis decir *de qué AP* viene una lectura. No tienes que
+hacer nada: **tras la primera lectura la app los propone** (los radios que se oyen más fuertes cerca de cada AP; los de un mismo AP comparten la
+dirección salvo el último byte, así que van juntos). Edítalos cuando quieras con una pulsación larga: márcalos entre lo que se oyó cerca del AP o
+escríbelos (la única forma antes de la primera lectura). Los radios que fijes tú no los cambia nunca la propuesta.
 
-Compara **solo señal**. La velocidad hacia Internet depende de tu operador, del servidor y de la hora tanto
-como del Wi-Fi, así que no se compara. Un nodo nuevo también puede hacer que un punto **empeore** (el móvil lo
-prefiere a otro más fuerte pero más lejano): la app lo enseña, no lo esconde. Para que la comparación sea justa
-usa el mismo móvil, las mismas redes y bandas, y una hora parecida.
+Los APs se dibujan en el plano en todos los modos y se exportan (`wiprober-aps.json`).
+**APs ajenos**: menú → *Ver APs ajenos (rogue)* muestra, en cada punto medido, el radio más fuerte que no es de ninguno de tus APs (vecinos, un AP
+tuyo sin ubicar, un intruso). Necesita los radios de tus APs.
+
+## Modo Casa
+
+Casa mide donde la app lo pide y recomienda **dónde debe ir el siguiente AP**. No ubica nada por sí mismo: los APs se ubican con *Ubicar APs*.
+
+1. **El router.** Casa parte del router que ubicaste. Si no hay, te manda a *Ubicar APs* y te devuelve cuando pulsas *Listo*. Ponte junto al router y
+   pulsa **Escanear aquí**: la app aprende tu red de ese escaneo (te pregunta cuál si no lo sabe) y qué radios son del router.
+2. **Lecturas.** Un anillo resaltado cada vez («Lectura 3 de 10»). Ve y pulsa **Medir aquí**. Un toque en el plano nunca mide en Casa, así que no puedes
+   hacer una lectura falsa sin querer. Si el sitio está bloqueado, **mantén pulsado el anillo y arrástralo**, o pulsa **No puedo medir aquí**: el sitio se
+   descarta para siempre, y también lo que queda más allá en la misma dirección (suele ser fuera de la casa), y el resto se replanifica.
+3. **Resultado.** Cuando hay lecturas suficientes (8 sitios, en al menos 2 distancias y 3 direcciones, si no has dibujado los límites de la casa),
+   pulsa **Ver resultado**. Una zona verde muestra dónde puede ir el siguiente AP, con una estrella en el mejor sitio; **mantén pulsado el plano para
+   mover la estrella** si prefieres otro lugar. El diálogo da, por banda, el porcentaje de casa cubierto ahora y con el AP nuevo, y **cuánta
+   seguridad tiene la app** (buena / media / baja).
+4. **Ubicar el AP recomendado.** El botón te lleva a *Ubicar APs* con el AP nuevo ya en la estrella: muévelo si no está donde lo pusiste y pulsa
+   **Listo**. Eso empieza una **nueva medición con fecha**.
+5. **Los mismos sitios otra vez.** La siguiente medición pide **los mismos sitios que la anterior** (con lo que hayas movido), uno a uno. Cuando no queda
+   ninguno, Casa sigue desde las lecturas.
+6. **Comparar.** Desde el menú principal, abajo.
+
+## Comparar mediciones
+
+Menú → **Comparar mediciones…** (necesita dos o más mediciones del plano, **de cualquier modo**): elige la anterior y la posterior. Se dibuja en el
+plano: **verde donde la señal mejoró, rojo donde empeoró**, difuminado lejos de los puntos medidos (la app nunca inventa lo que no midió). Cada punto
+lleva su cambio escrito: `+9`, `−7`, `·` (igual), `✕` (ya no se oye). Toca un punto para leer sus dBm; el chip elige la banda; **Detalles** da el texto.
+Los cambios de menos de 5 dB cuentan como *igual*: dos escaneos de un mismo sitio difieren tanto por sí solos.
+
+- **Los mismos sitios** (copias de la medición anterior) se comparan mejor.
+- Los puntos que **no son el mismo sitio** (puntos libres de Stop-and-Go, una ruta) se emparejan con la lectura más cercana de la otra medición a
+  menos de **2 m**, de uno en uno. El resultado dice cuántos pares se hicieron así: es **menos fiable** que volver a medir los mismos sitios. Una ruta
+  continua participa, con cada escaneo colocado donde estaba el recorrido en ese momento.
+
+Compara **solo señal**: la velocidad hacia Internet depende de tu operador y de la hora tanto como del Wi-Fi. Un AP nuevo también puede hacer que un
+punto **empeore** (el móvil lo prefiere a otro más fuerte pero más lejano); la app lo muestra. Para una comparación justa usa el mismo móvil, las mismas
+redes y bandas y una hora parecida.
+
+## Foto
+
+Menú → **Foto (con nota)**: se abre primero la cámara y luego una nota con texto, en el sitio que toques del plano. Las fotos se reducen (1280 px, JPEG
+de calidad media): documentan el sitio, no son para imprimir.
 
 ## Límites de la casa (opcional)
 
-No los necesitas: sin ellos la app toma por casa lo que has medido. Menú → **Límites de la casa…** te deja
-dibujar el **contorno** (toca las esquinas y pulsa *Listo*), marcar una **parte que no es casa** (un patio de
-luces, una escalera) o borrarlos. Dibújalos si el área gris del resultado no es correcta. Son de la planta, no
-de una medición, así que se dibujan una sola vez.
+No los necesitas: sin ellos la app toma por casa lo que has medido. Están en el selector (**Límites de la casa**) y, en Casa, en el menú ⋮. Dibuja el
+**contorno** (toca las esquinas y *Listo*), marca una **parte que no es la casa** (un patio de luces, una escalera) o bórralos. Dibújalos si la zona gris
+del resultado está mal. Pertenecen a la planta, así que los dibujas una vez.
+
+## Ajustes y valores por defecto de los proyectos
+
+*Ajustes de medición* (selector, o menú ⋮ → *Ajustes de medición*) contiene: *Preguntar antes de empezar*, el sombreado de cobertura y el **siguiente punto
+sugerido de Stop-and-Go** (**desactivado por defecto**; actívalo si lo quieres), la separación, el perfil de señal y sus umbrales, la red, la **posición
+GPS** y **colorear los puntos por veredicto**.
+
+En la pantalla de proyectos, **Configuración por defecto de los proyectos** edita las mismas opciones como **valores por defecto**. Un proyecto lee los
+valores por defecto de cada opción que no ha cambiado; cambiar una dentro de un proyecto solo afecta a ese proyecto, y el resto sigue a los valores por defecto.
 
 ## Mediciones con fecha
 
-Menú → **Mediciones…** guarda la historia de un plano. *Nueva medición* (fecha, nombre opcional y una nota de
-qué ha cambiado) puede copiar los puntos de la activa como pendientes, para medir **los mismos sitios**. Toca
-una para hacerla la activa, compararla con la activa, renombrarla o eliminarla. **Evolución** enseña un **gráfico de líneas** (línea continua: puntos; discontinua: recorridos; una línea por banda, con un hueco donde no se oyó o no se hizo) y debajo las mismas cifras en texto, cada medición con su nombre y su nota. Cambiar de medición nunca pierde ninguna, ni siquiera si la app se cierra
-a mitad.
-
-## Un plano, tres formas de medir
-
-En el mismo plano puedes usar **Casa**, **Análisis · puntos** y **Análisis · recorrido continuo**, en cualquier orden y mezclados. Todo va a la misma medición y al mismo export: los puntos y los recorridos juntos en el ESX y en el JSON de resultados, y el fichero propio del modo Casa (`wiprober-home.json`: los nodos con sus radios, la red, los límites, qué puntos son del modo Casa y qué recomendó la app) a su lado. Un escaneo junto a un nodo mide el propio AP, así que las herramientas de análisis lo dejan fuera de la cobertura de la casa.
+Menú → **Mediciones…** lista las capas del plano: activar una, compararla con la activa, renombrarla o borrarla. **Evolución** muestra un gráfico de líneas
+(continua: puntos; discontinua: rutas; una línea por banda, con hueco donde no se oyó o no se hizo) con las mismas cifras en texto debajo. Cambiar nunca
+pierde una medición, aunque la app se cierre a medias.
 
 ## Exportar
 
-*Exportar* funciona como siempre. Si la planta tiene varias mediciones, el zip lleva **una carpeta por
-medición**, `<proyecto>-AAAAMMDDHHMM/`, cada una con su `.esx`, su `wiprober-performance.json` y su informe: un
-proyecto de Ekahau no puede contener la misma planta dos veces, así que cada fecha es su propio fichero. Con
-varias plantas, hay una carpeta por cada momento en que alguna planta recibió una medición nueva, y cada planta
-enseña la medición que estaba en vigor entonces. [wifianalisys](https://github.com/mpedreira/wifianalisys)
-lee el zip: su análisis normal usa la última medición y `--evolucion` enseña cómo evolucionó la cobertura.
-Formato: [wiprober-performance.md](wiprober-performance.md).
+*Exportar* funciona como siempre. Si la planta tiene varias mediciones, el zip lleva **una carpeta por medición**, `<proyecto>-AAAAMMDDHHMM/`, cada una con
+su `.esx`, `wiprober-performance.json` e informe, y, cuando existen, `wiprober-home.json` (Casa: red, nodos, límites, qué puntos son de Casa y la
+recomendación) y `wiprober-aps.json` (los APs que ubicaste). Con varias plantas hay una carpeta por cada momento en que alguna planta tuvo una medición
+nueva. [wifianalisys](https://github.com/mpedreira/wifianalisys) lee el zip: nombra los APs, los dibuja, lista los ajenos y compara. Formato:
+[wiprober-performance.md](wiprober-performance.md).
 
 ## Conviene saber
 
-- Es una **estimación**, no una simulación de la casa: aprende de tus lecturas. La primera recomendación es la
-  menos precisa; con dos nodos puestos mejora.
-- Planifica **un nodo cada vez** y **una planta cada vez**. En otra planta, marca un nodo que ya esté en ella.
-- La recomendación mantiene un buen enlace con el nodo que ya está (un nodo inalámbrico con un enlace flojo
-  empeora todo).
-- Todo se queda en el móvil; no se envía a ningún sitio. Mira la [política de privacidad](privacy-policy.md).
+- Casa es una **estimación**, no una simulación de la casa: aprende de tus lecturas. La primera recomendación es la menos precisa.
+- Planifica **un AP cada vez** y **una planta cada vez**.
+- Todo se queda en el móvil; no se envía nada a ningún sitio. Mira la [política de privacidad](privacy-policy.md).
 
 ## Si algo no funciona
 
 | Ves | Qué hacer |
 |---|---|
-| *No oigo esa red aquí* | Acércate al nodo y vuelve a escanear. |
-| El resultado dice confianza **baja** | Toma más lecturas, sobre todo lejos del router y a los dos lados de las paredes; revisa la escala. |
-| Los porcentajes parecen muy bajos | El área gris puede incluir partes que no son tu casa: dibuja los límites. |
+| Casa está desactivado en el selector | Pon antes la escala del plano (menú ⋮ → Escala). |
+| *No oigo esa red aquí* | Acércate al router y escanea otra vez. |
+| Casa sigue pidiendo lecturas | Sitios fuera de la casa: pulsa *No puedo medir aquí* (la app también descarta lo que queda más allá en esa dirección) o dibuja los límites de la casa. |
+| El resultado dice confianza **baja** | Toma más lecturas, sobre todo lejos del router y a ambos lados de las paredes; revisa la escala. |
+| Los porcentajes parecen muy bajos | La zona gris puede incluir partes que no son tu casa: dibuja los límites. |
+| APs ajenos dice que necesita radios | Mide una vez (los radios se proponen) o fíjalos con una pulsación larga en cada AP. |
 | 6 GHz no sale en el resultado | El móvil no oyó una red de 6 GHz (o no puede escanearla). No se inventó nada. |
-| Un anillo está donde no puedes ir | Mantenlo pulsado y arrástralo, o *No puedo medir aquí*. |
+| Atrás no sale | Atrás cancela primero lo que está a medias (una calibración, una nota, una ruta a punto de empezar, una comparación); púlsalo otra vez. |

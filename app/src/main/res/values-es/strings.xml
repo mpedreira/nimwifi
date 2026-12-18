@@ -402,9 +402,9 @@
     <string name="throughput_phase_latency">latencia</string>
     <string name="throughput_phase_download">descarga</string>
     <string name="throughput_phase_upload">subida</string>
-    <string name="action_survey_guide">Guía de medición</string>
-    <string name="guide_settings_title">Guía de medición</string>
-    <string name="guide_settings_hint">Propone el siguiente punto Stop-and-Go sobre una cuadrícula y sombrea la zona medida según la señal (rojo −85 dBm → verde −55 dBm). Necesita la escala de la planta. Toca la sugerencia para medir ahí, mantén pulsado el plano para moverla o sáltala.</string>
+    <string name="action_survey_guide">Ajustes de medición</string>
+    <string name="guide_settings_title">Ajustes de medición</string>
+    <string name="guide_settings_hint">Opciones para medir. En la pantalla de proyectos son los valores por defecto de todos los proyectos; dentro de un proyecto, cambiar una solo afecta a ese proyecto. La sugerencia del siguiente punto propone el siguiente sitio de Stop-and-Go sobre una cuadrícula (necesita la escala de la planta); el sombreado de cobertura se colorea por señal (rojo −85 dBm → verde −55 dBm).</string>
     <string name="guide_enabled">Mostrar sugerencia y cobertura</string>
     <string name="guide_spacing">Separación entre puntos (m)</string>
     <string name="guide_radius">Radio de cobertura (m)</string>

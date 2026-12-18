@@ -114,6 +114,12 @@ class SurveyActivity : AppCompatActivity() {
     /** *Rogue APs* on the plan: the foreign radios heard at each point (needs the APs' radios). */
     private var showRogue = false
 
+    /** The menu's ticks follow the settings dialog (GPS, points coloured by verdict). */
+    private fun syncOptionChecks() {
+        binding.surveyToolbar.menu.findItem(R.id.action_record_gps)?.isChecked = surveyGuideStore.recordGps()
+        binding.surveyToolbar.menu.findItem(R.id.action_points_by_verdict)?.isChecked = surveyGuideStore.pointsByVerdict()
+    }
+
     private fun hasScale(): Boolean = (viewModel.screenState.value.metersPerUnit ?: 0.0) > 0.0
 
     /** Puts the screen in [choice]; false when it cannot be used now (the reason is shown). */
@@ -173,7 +179,7 @@ class SurveyActivity : AppCompatActivity() {
                 onPlaceAps = { if (homeMode.active) homeMode.leave(); apMode.enter() },
                 // The limits are drawn on the plan: they do not need the router, so Home opens straight to them.
                 onLimits = { if (applyMode(SurveyModeChoice.HOME, needsRouter = false) && homeMode.active) homeMode.showLimits() },
-                onSettings = { SurveyGuideSettingsDialog.show(this, surveyGuideStore) { renderSurveyGuide(viewModel.screenState.value, surveyGuideStore.load()) } },
+                onSettings = { SurveyGuideSettingsDialog.show(this, surveyGuideStore) { syncOptionChecks(); renderMap(viewModel.screenState.value) } },
                 onMeasure = viewModel::setMeasureAction
             )
         )
@@ -602,6 +608,7 @@ class SurveyActivity : AppCompatActivity() {
                 }
                 R.id.action_survey_guide -> {
                     SurveyGuideSettingsDialog.show(this, surveyGuideStore) {
+                        syncOptionChecks()
                         renderMap(viewModel.screenState.value)
                     }
                     true

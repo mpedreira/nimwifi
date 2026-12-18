@@ -1,110 +1,152 @@
-# Home mode — user guide
+# Measuring with nimWifi — user guide
 
-Home mode helps you place the nodes of a mesh Wi-Fi in a house. You mark the router, measure where the
-app asks, and it recommends **where the next node should go**. Then you place it, measure the same spots
-again, and the app shows **where the signal improved and where it got worse**. Spanish version:
-[home-mode-guide.es.md](home-mode-guide.es.md). How it works inside: [home-mode.md](home-mode.md).
+nimWifi measures the Wi-Fi of a floor plan in three ways (**Home**, **Stop-and-Go** and **Continuous**), lets you
+**place the access points** on the plan, keeps **dated measurements** of the same plan and **compares** any two.
+**Home** is the guided one: it recommends where the next AP of a mesh should go. Spanish version:
+[home-mode-guide.es.md](home-mode-guide.es.md). How Home works inside: [home-mode.md](home-mode.md).
 
-You need a floor-plan image of the house seen from above, Android 11 or newer, and the Wi-Fi scan
-permission. A phone that reports **6 GHz** lets the app plan 5 and 6 GHz together; without it, 6 GHz is left
-out and the app says so.
+You need a floor-plan image seen from above, Android 11 or newer, and the Wi-Fi scan permission. A phone that
+reports **6 GHz** lets the app plan 5 and 6 GHz together; without it, 6 GHz is left out and the app says so.
+
+## The idea: a plan, layers, modes
+
+- A **project** has one or more **floors** (plans).
+- A floor has **dated measurements**, which the app calls **layers**. Each layer is one visit: a date, an optional name and a note.
+- In a layer you can use **any mix of modes**. Measuring in Stop-and-Go and then in Continuous goes into the same layer.
+- The **APs you place** belong to the floor, not to a layer: they are the same in all of them.
+
+The left button of the footer is **New layer** while nothing is being measured, and **Finish** while a layer is. *Finish*
+closes and saves the layer and takes you back to the projects. *New layer* starts a new dated measurement of the
+same floor (the points of the previous one come back as pending, at the same places, so you measure the same
+spots) and asks how you want to measure it.
 
 ## The first time on a floor
 
-1. **Scale.** The app offers to set it (you can choose *Later*). Tap two points of a distance you know:
-   **the longer, the better** (a whole wall, the width of the flat). A door is too short: a small error
-   becomes a big one across the house, and the app warns you with the error it could cause. Then it tells you
-   how big the plan is with that scale (*"the plan measures 11.2 × 33.6 m"*): if that does not match your
-   home, choose *Correct it*. Without a scale everything still works, but distances are approximate and the
-   screen says so.
-2. **How to measure.** Choose **Home** (guided), **Analysis · points** or **Analysis · continuous route**.
-   You can change it any time from the chip at the bottom left.
-3. **Start.** One confirmation tells you what comes next. It has *Do not ask again*; the same setting is in
-   the survey guide settings (*Ask before starting*).
+1. **Scale.** The app offers to set it (you can choose *Later*; Back counts as *Later*). Tap two points of a
+   distance you know: **the longer, the better** (a whole wall). A door is too short: a small error becomes a big
+   one across the house, and the app warns you. Then it tells you how big the plan is with that scale: if that does not
+   match your home, choose *Correct it*.
+2. **How to measure.** A full-screen picker with big buttons. **Without the scale the guided parts are disabled**
+   (Home, Place the APs, House limits) and the screen says why; Stop-and-Go and Continuous always work.
+3. **Start.** One confirmation tells you what comes next. It has *Do not ask again*; the same option is in the
+   settings.
 
-## The footer
+## The picker
 
-One sentence tells you what to do now. Under it, three controls: the **mode chip** (tap it to change mode),
-the **main button** of the step, and **Undo**. *Scale*, *Note*, *Measurements…* and (in Home) *House
-limits…* are in the ⋮ menu at the top.
+- **Home (guided)**: see below.
+- **Stop-and-Go**: you tap the plan where you stand and press *Measure here*. A tick chooses whether each
+  point also runs the throughput tests.
+- **Continuous**: you walk and it measures all the way; tap the plan at each turn.
+- **Place the APs**, **House limits** and **Measurement settings**.
 
-## Measuring in Home mode
+You can open the picker again at any time from the ⋮ menu (**Add a kind of measurement…**).
+*Finish* is the same in every mode.
 
-1. **The router.** Tap it on the plan (or a node that is already on this floor). Tap elsewhere to move it
-   until it is scanned. Stand next to it and press **Scan here**. The app learns your network from that scan
-   (it asks which one if it cannot tell, with the likeliest first) and which radios are the router's, per band.
-2. **Readings.** The app shows **one highlighted ring at a time** ("Reading 3 of 10"). Walk to it and press
-   **Measure here**. A tap on the plan never measures in Home mode, so you cannot take a false reading by
-   accident. If the spot is blocked (a shelf), **long-press the ring and drag it**, or press **Can't measure
-   here** and it is dropped for good and the rest is replanned. **Undo** removes the last reading.
-3. **Result.** When there are enough readings, press **See result**. A green zone on the plan shows where
-   the next node can go, with a star on the best spot. The dialog gives, per band, the share of the house
-   covered now and with the node, and **how sure the app is** (good / medium / low). The grey area is what it
-   took to be your house; if that is wrong, see *House limits* below. If the house is already covered it
-   says no extra node is needed.
-4. **Placing the node.** Put it in the zone and press **I placed it**. The app starts a **new dated
-   measurement** (named *With the new node*) and brings back all your points as pending, at exactly the same
-   places. The new node starts at the recommended spot: tap the plan to correct it, stand next to it and press
-   **Scan here**.
-5. **Check.** Measure the same spots again, one by one. When none is left, press **See comparison**.
+## Place the APs
 
-## The comparison
+Put on the plan every access point of the site: 1 to 3 in a house, dozens in a big building. **Tap the plan** to add one,
+**long-press an AP** to edit it: rename, mark it as **the router**, **move** it (then tap its new place), set its
+**radios**, or delete it. Press **Done** when finished. The first AP is taken for the router.
 
-It is drawn on the plan: **green where the signal improved, red where it got worse**, faded away from the
-measured points (the app never invents what it did not measure). Each point shows its change written on it:
-`+9`, `−7`, `·` (same), `✕` (no longer heard), so you never depend on colour alone. Tap a point to read its
-dBm before and after. The chip chooses the band; **Details** gives the full text: coverage before and after,
-better / same / worse, whether the average change is more than noise, the worst points and which node now
-serves each point. Changes under 5 dB count as *same*: two scans of one spot differ by that much on their own.
+Radios (a physical AP broadcasts several: 2.4, 5, 6 GHz and one per network) are what lets the analysis say *which AP*
+a reading came from. You do not need to do anything: **after the first reading the app proposes them** (the radios
+heard strongest nearest to each AP; the radios of one AP share their address but the last byte, so they go together).
+Edit them any time with a long press: tick them from what was heard near the AP, or type them (the only way before
+the first reading). Radios you set yourself are never changed by the proposal.
 
-It compares **signal only**. Speeds towards the Internet depend on your provider, the server and the hour as
-much as on the Wi-Fi, so they are not compared. A new node can also make a point **worse** (the phone
-prefers it over a stronger node further away): the app shows those, it does not hide them. For a fair
-comparison use the same phone, the same networks and bands, and a similar time of day.
+The APs are drawn on the plan in every mode and exported (`wiprober-aps.json`).
+**Foreign APs**: menu → *Show foreign APs (rogue)* shows, at every measured point, the strongest radio that belongs to none of
+your APs (neighbours, an AP of yours you have not placed, an intruder). It needs the radios of your APs.
+
+## Home mode
+
+Home measures where the app asks and recommends **where the next AP should go**. It does not place anything itself:
+the APs are placed with *Place the APs*.
+
+1. **The router.** Home starts from the router you placed. If there is none, it sends you to *Place the APs* and
+   brings you back when you press *Done*. Stand next to the router and press **Scan here**: the app learns your
+   network from that scan (it asks which one if it cannot tell) and which radios are the router's.
+2. **Readings.** One highlighted ring at a time ("Reading 3 of 10"). Walk to it and press **Measure here**. A tap on
+   the plan never measures in Home, so you cannot take a false reading by accident. If the spot is blocked,
+   **long-press the ring and drag it**, or press **Can't measure here**: the spot is dropped for good, and so is what
+   lies further out in the same direction (it usually means outside the house), and the rest is replanned.
+3. **Result.** When there are enough readings (8 spots, in at least 2 distances and 3 directions, when you have not
+   drawn the house limits), press **See result**. A green zone shows where the next AP can go, with a star on the
+   best spot; **long-press the plan to move the star** if you prefer another place. The dialog gives, per band, the
+   share of the house covered now and with the new AP, and **how sure the app is** (good / medium / low).
+4. **Place the recommended AP.** The button takes you to *Place the APs* with the new AP already at the star: move
+   it if it is not where you put it, and press **Done**. That starts a **new dated measurement**.
+5. **Same spots again.** The next measurement asks for **the same spots as the previous one** (with the moves you made),
+   one by one. When none is left, Home goes on from the readings.
+6. **Compare.** From the main menu, see below.
+
+## Compare measurements
+
+Menu → **Compare measurements…** (needs two or more measurements of the plan, **from any mode**): choose the earlier
+and the later one. It is drawn on the plan: **green where the signal improved, red where it got worse**, faded away from
+the measured points (the app never invents what it did not measure). Each point shows its change written on it: `+9`, `−7`,
+`·` (same), `✕` (no longer heard). Tap a point to read its dBm; the chip chooses the band; **Details** gives the text.
+Changes under 5 dB count as *same*: two scans of one spot differ by that much on their own.
+
+- **Same spots** (copies of the previous measurement) compare best.
+- Points that are **not the same spot** (free Stop-and-Go points, a route) are paired with the closest reading of the
+  other measurement within **2 m**, one to one. The result says how many pairs were made that way: it is
+  **less reliable** than measuring the same spots again. A continuous route takes part, each of its scans placed where
+  the walk was at that time.
+
+It compares **signal only**: Internet speed depends on your provider and the hour as much as on the Wi-Fi. A new
+AP can also make a point **worse** (the phone prefers it over a stronger one further away); the app shows those. For
+a fair comparison use the same phone, networks and bands, and a similar time of day.
+
+## Photo
+
+Menu → **Photo (with note)**: the camera opens first, then a note with text, at the place you tap on the plan. Pictures are
+reduced (1280 px, medium JPEG quality): they document the place, they are not for printing.
 
 ## House limits (optional)
 
-You do not need them: without them the app takes your house to be what you have measured. Menu → **House
-limits…** lets you draw the **outline** (tap the corners, then *Done*), mark a **part that is not the house**
-(a light well, a staircase) or clear them. Draw them if the grey area on the result is wrong. They belong to
-the floor, not to a measurement, so you draw them once.
+You do not need them: without them the app takes your house to be what you have measured. They are in the picker (**House limits**)
+and, in Home, in the ⋮ menu. Draw the **outline** (tap the corners, then *Done*), mark a **part that is not the house** (a light well,
+a staircase), or clear them. Draw them if the grey area on the result is wrong. They belong to the floor, so you draw them once.
+
+## Settings and project defaults
+
+*Measurement settings* (picker, or ⋮ menu → *Measurement settings*) holds: *Ask before starting*, the coverage shade and the **suggested
+next point of Stop-and-Go** (**off by default**; turn it on if you want it), spacing, the signal profile and its thresholds, the network,
+**GPS position** and **colouring points by verdict**.
+
+On the projects screen, **Default settings for projects** edits the same options as **defaults**. A project reads the defaults for every
+option it has not changed; changing one inside a project affects only that project, and the rest keep following the defaults.
 
 ## Dated measurements
 
-Menu → **Measurements…** keeps the history of one plan. *New measurement* (date, optional name and a note of
-what changed) can copy the points of the active one as pending, so you measure the **same spots**. Tap one to
-make it the active one, compare it with the active one, rename or delete it. **Evolution** shows a **line chart** (solid line: points; dashed: routes; one line per band, a gap where it was not heard or not done) with the same figures in text below, each measurement with its name and note. Switching never loses a measurement, even if the app is closed in the middle.
-
-## One plan, three ways to measure
-
-On the same plan you can use **Home**, **Analysis · points** and **Analysis · continuous route**, in any order and mixed. Everything goes into the same measurement and the same export: the points and the routes together in the ESX and the results JSON, and home mode's own file (`wiprober-home.json`: the nodes with their radios, the network, the limits, which points are home points and what the app recommended) beside them. A scan next to a node measures the AP itself, so analysis tools leave it out of the coverage of the house.
+Menu → **Measurements…** lists the layers of the plan: make one the active one, compare it with the active one, rename or delete it.
+**Evolution** shows a line chart (solid: points; dashed: routes; one line per band, a gap where it was not heard or not done) with the
+same figures in text below. Switching never loses a measurement, even if the app is closed in the middle.
 
 ## Exporting
 
-*Export* works as always. If the floor has several measurements, the zip has **one folder per measurement**,
-`<project>-YYYYMMDDHHMM/`, each with its `.esx`, `wiprober-performance.json` and report: an Ekahau project
-cannot hold the same floor twice, so each date is its own file. With several floors, there is a folder for
-each moment at which any floor got a new measurement, and every floor shows the measurement that was in
-force then. [wifianalisys](https://github.com/mpedreira/wifianalisys) reads the zip: its normal analysis uses
-the latest measurement and `--evolucion` shows how the coverage evolved. Format:
-[wiprober-performance.md](wiprober-performance.md).
+*Export* works as always. If the floor has several measurements, the zip has **one folder per measurement**, `<project>-YYYYMMDDHHMM/`, each
+with its `.esx`, `wiprober-performance.json` and report, and, when they exist, `wiprober-home.json` (Home: network, nodes, limits,
+which points are Home's and the recommendation) and `wiprober-aps.json` (the APs you placed). With several floors there is a folder for each
+moment at which any floor got a new measurement. [wifianalisys](https://github.com/mpedreira/wifianalisys) reads the zip: names the APs,
+draws them, lists the foreign ones and compares. Format: [wiprober-performance.md](wiprober-performance.md).
 
 ## Good to know
 
-- It is an **estimate**, not a simulation of the house: it learns from your readings. The first
-  recommendation is the least precise; with two nodes in place it improves.
-- It plans **one node at a time** and **one floor at a time**. On another floor, mark a node that is already
-  on that floor.
-- The recommendation keeps a good link to the node already in place (a wireless node on a weak link makes
-  everything worse).
+- Home is an **estimate**, not a simulation of the house: it learns from your readings. The first recommendation is the least precise.
+- It plans **one AP at a time** and **one floor at a time**.
 - Everything stays on the phone; nothing is sent anywhere. See the [privacy policy](privacy-policy.md).
 
 ## If something does not work
 
 | You see | What to do |
 |---|---|
-| *I can't hear that network here* | Get closer to the node and scan again. |
+| Home is disabled in the picker | Set the plan's scale first (⋮ menu → Scale). |
+| *I can't hear that network here* | Get closer to the router and scan again. |
+| Home keeps asking for readings | Spots outside the house: press *Can't measure here* (the app also drops what lies further out that way), or draw the house limits. |
 | The result says confidence **low** | Take more readings, especially far from the router and on both sides of walls; check the scale. |
 | Percentages look too low | The grey area may include parts that are not your house: draw the house limits. |
+| Foreign APs says it needs radios | Measure once (the radios are proposed) or set them with a long press on each AP. |
 | 6 GHz is not in the result | The phone did not hear a 6 GHz network (or cannot scan it). Nothing was invented. |
-| A ring is somewhere you cannot go | Long-press and drag it, or *Can't measure here*. |
+| Back does not leave | Back first cancels what is half done (a calibration, a note, a route about to start, a comparison); press it again. |

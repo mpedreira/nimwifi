@@ -127,6 +127,21 @@ object SurveyGuideSettingsDialog {
         val view = activity.layoutInflater.inflate(R.layout.dialog_survey_guide_settings, null)
         val enabled = view.findViewById<CheckBox>(R.id.guideEnabled)
         val suggest = view.findViewById<CheckBox>(R.id.guideSuggest)
+        val gps = view.findViewById<CheckBox>(R.id.guideRecordGps)
+        val byVerdict = view.findViewById<CheckBox>(R.id.guidePointsByVerdict)
+        gps.isChecked = store.recordGps()
+        byVerdict.isChecked = store.pointsByVerdict()
+        // Turning the position on is always an explicit choice, after being told what it does.
+        gps.setOnCheckedChangeListener { box, on ->
+            if (!on || !box.isPressed) return@setOnCheckedChangeListener
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.record_gps_title)
+                .setMessage(R.string.record_gps_message)
+                .setPositiveButton(R.string.record_gps_turn_on, null)
+                .setNegativeButton(android.R.string.cancel) { _, _ -> box.isChecked = false }
+                .setOnCancelListener { box.isChecked = false }
+                .show()
+        }
         val askBeforeStart = view.findViewById<CheckBox>(R.id.guideAskBeforeStart)
         askBeforeStart.isChecked = store.askBeforeStarting()
         val spacing = view.findViewById<TextInputEditText>(R.id.guideSpacing)
@@ -178,6 +193,8 @@ object SurveyGuideSettingsDialog {
                 return@setOnClickListener
             }
             store.setAskBeforeStarting(askBeforeStart.isChecked)
+            store.setRecordGps(gps.isChecked)
+            store.setPointsByVerdict(byVerdict.isChecked)
             store.save(
                 SurveyGuideSettings(
                     enabled = enabled.isChecked,
@@ -197,6 +214,8 @@ object SurveyGuideSettingsDialog {
         // Keep the dialog open: restoring defaults only refills the fields.
         dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
             fill(SurveyGuideSettings(ssidFilter = ssid.text?.toString().orEmpty()))
+            gps.isChecked = false
+            byVerdict.isChecked = false
         }
     }
 

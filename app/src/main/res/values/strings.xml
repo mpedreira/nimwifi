@@ -401,9 +401,9 @@
     <string name="throughput_phase_download">download</string>
     <string name="throughput_phase_upload">upload</string>
     <!-- Survey guide: next suggested point and coverage -->
-    <string name="action_survey_guide">Survey guide</string>
-    <string name="guide_settings_title">Survey guide</string>
-    <string name="guide_settings_hint">Suggests the next Stop-and-Go point on a grid and shades the measured area, coloured by signal (red −85 dBm → green −55 dBm). Needs the floor scale. Tap the suggestion to measure there, long-press the map to move it, or Skip it.</string>
+    <string name="action_survey_guide">Measurement settings</string>
+    <string name="guide_settings_title">Measurement settings</string>
+    <string name="guide_settings_hint">Options for measuring. On the projects screen they are the defaults of every project; inside a project, changing one affects only that project. The next-point suggestion proposes the next Stop-and-Go spot on a grid (needs the floor scale); the coverage shade is coloured by signal (red −85 dBm → green −55 dBm).</string>
     <string name="guide_enabled">Show suggestion and coverage</string>
     <string name="guide_spacing">Point spacing (m)</string>
     <string name="guide_radius">Coverage radius (m)</string>
