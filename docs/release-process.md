@@ -50,6 +50,7 @@ Each artifact has `nimWifi-<version>-debug.apk`, `SHA256SUMS`, `output-metadata.
 | `4.4.0` | 4040099 | — | none | **Tagged but never built or released**: its commit lacked a Gradle change |
 | `4.4.1` | 4040199 | 2026-12-10 | release + debug | The updater |
 | `5.0.0` | 5000099 | 2026-12-18 | release + debug | Home mode, dated measurements, simpler footer |
+| `5.1.0` | 5010099 | 2026-12-18 | release + debug | Picker, New layer / Finish, Place the APs, compare from the menu |
 
 What each version changed is in [CHANGELOG.md](../CHANGELOG.md); what changed in the results file is in the history table of [wiprober-performance.md](wiprober-performance.md).
 
