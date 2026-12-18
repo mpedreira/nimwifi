@@ -6,17 +6,38 @@ package com.mpedreira.nimwifi
  */
 object MeasurementReport {
     /** Every valid scan of the measurement as a scan of the mesh's network, positions in metres. */
-    fun meshScans(data: MeasurementData, ssid: String, metersPerUnit: Double?): List<MeshScan> {
+    fun meshScans(data: MeasurementData, ssid: String, metersPerUnit: Double?, includeRoutes: Boolean = false): List<MeshScan> {
         val k = HomeBridge.scale(metersPerUnit)
-        return data.scanPoints.filter(SsidCoverage::isValidScan).map { p ->
-            MeshScan(
-                pointId = p.pointId ?: "${p.x.toInt()},${p.y.toInt()}",
-                x = p.x * k, y = p.y * k, at = p.timestamp,
-                signals = p.wifiNetworks.filter { it.ssid == ssid }.mapNotNull { n ->
-                    WifiBands.of(n.frequency)?.let { HomeSignal(n.bssid.lowercase(), it, n.level) }
-                }
-            )
+        fun signals(networks: List<WifiNetworkInfo>) = networks.filter { it.ssid == ssid }.mapNotNull { n ->
+            WifiBands.of(n.frequency)?.let { HomeSignal(n.bssid.lowercase(), it, n.level) }
         }
+        val points = data.scanPoints.filter(SsidCoverage::isValidScan).map { p ->
+            MeshScan(pointId = p.pointId ?: "${p.x.toInt()},${p.y.toInt()}", x = p.x * k, y = p.y * k, at = p.timestamp, signals = signals(p.wifiNetworks))
+        }
+        if (!includeRoutes) return points
+        // A continuous route has no points: each of its scans sits where the walk was at that time (interpolated).
+        val routes = data.continuousScanSessions.flatMap { session ->
+            session.scanResults.mapIndexedNotNull { i, scan ->
+                val at = routePosition(session.waypoints, scan.timestamp) ?: return@mapIndexedNotNull null
+                if (scan.wifiNetworks.isEmpty()) return@mapIndexedNotNull null
+                MeshScan("route-${session.id}-$i", at.first * k, at.second * k, session.startTime + scan.timestamp, signals(scan.wifiNetworks))
+            }
+        }
+        return points + routes
+    }
+
+    /** Where the walk was at [t] (ms from its start): linear between the taps, the ends held. Null without taps. */
+    fun routePosition(waypoints: List<RoutePointWrapper>, t: Long): Pair<Double, Double>? {
+        val w = waypoints.sortedBy { it.timestamp }
+        if (w.isEmpty()) return null
+        if (t <= w.first().timestamp || w.size == 1) return w.first().x.toDouble() to w.first().y.toDouble()
+        if (t >= w.last().timestamp) return w.last().x.toDouble() to w.last().y.toDouble()
+        val next = w.indexOfFirst { it.timestamp >= t }
+        val a = w[next - 1]
+        val b = w[next]
+        val span = (b.timestamp - a.timestamp).toDouble()
+        val f = if (span <= 0.0) 0.0 else (t - a.timestamp) / span
+        return (a.x + (b.x - a.x) * f) to (a.y + (b.y - a.y) * f)
     }
 
     /** Share of the measured points with enough signal in a band: one line of the evolution. */
@@ -40,7 +61,7 @@ object MeasurementReport {
         before: MeasurementData, after: MeasurementData, ssid: String, metersPerUnit: Double?,
         nodesBefore: List<HomeNode> = emptyList(), nodesAfter: List<HomeNode> = emptyList(), params: MeshCompareParams = MeshCompareParams()
     ): MeshComparisonResult = MeshComparison.compare(
-        MeshSet(meshScans(before, ssid, metersPerUnit), nodesBefore), MeshSet(meshScans(after, ssid, metersPerUnit), nodesAfter), params
+        MeshSet(meshScans(before, ssid, metersPerUnit, includeRoutes = true), nodesBefore), MeshSet(meshScans(after, ssid, metersPerUnit, includeRoutes = true), nodesAfter), params
     )
 
     // --- What the plan shows for a comparison ---------------------------------------------------------

@@ -156,15 +156,12 @@ class HomeModeControllerTest {
             assertTrue(c.ui.value!!.view.activeRing!!.pointId in copied)
             press(c, vm, listOf(router, node))
         }
-        assertEquals(HomeStatus.CHECK_READY, c.ui.value!!.view.status)
-        assertEquals(HomeAction.SEE_COMPARISON, c.ui.value!!.view.primary)
+        // The same spots are done: Home goes on from the readings (no comparison inside Home: it is in the main menu).
+        assertTrue(c.ui.value!!.view.status != HomeStatus.CHECK_RING)
+        assertTrue(c.ui.value!!.view.primary != HomeAction.MEASURE_HERE || c.ui.value!!.view.activeRing!!.pointId !in copied)
         // Every spot was measured again in the new measurement, so the two can be compared point by point.
         assertEquals(copied, vm.screenState.value.scanPoints.mapNotNull { it.pointId }.filter { it in copied }.toSet())
-
-        // See comparison: the screen is told which measurement to compare with, and the run goes on as a normal one.
-        assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary())
-        assertEquals(switch.index.pending!!.fromId, events.filterIsInstance<HomeModeController.Event.ShowComparison>().single().baselineId)
-        assertFalse(c.ui.value!!.session.checking)
+        assertTrue("Home no longer offers a comparison", HomeAction.entries.none { it.name == "SEE_COMPARISON" })
     }
 
     @Test

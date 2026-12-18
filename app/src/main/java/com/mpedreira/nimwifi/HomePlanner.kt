@@ -9,6 +9,8 @@ import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /*
@@ -181,6 +183,9 @@ data class HomeRecommendation(
 object HomePlanner {
     private val DISTANCE_EDGES = doubleArrayOf(3.0, 6.0, 12.0)
     private const val SECTORS = 8
+    private const val BEHIND_CONE_RAD = 0.61 // about 35 degrees either side
+    private const val MIN_SPREAD_DISTANCES = 2
+    private const val MIN_SPREAD_SECTORS = 3
 
     // --- Public ---------------------------------------------------------------------------------
 
@@ -400,10 +405,17 @@ object HomePlanner {
         val cells = grid(input.floor, p, margin = p.edgeMarginM)
         val kept = mutableListOf<HomePoint>()
         for (c in cells) if (kept.all { hypot(it.x - c.x, it.y - c.y) >= p.suggestSpacingM }) kept += c
+        val reachableDistances = max(1, min(p.minDistanceBands, cells.mapTo(mutableSetOf()) { distanceBand(nearest(input.nodes, it.x, it.y).second) }.size))
+        val reachableSectors = max(1, min(p.minSectors, cells.mapTo(mutableSetOf()) { sector(input.nodes, it.x, it.y) }.size))
+        // Without the house's outline the plan is not the house (it usually holds margins, other floors, the
+        // street): asking for readings "in every direction and distance" of the whole image never ends, as the
+        // spots asked for fall outside the walls. Then the spread asked for is a reasonable minimum; how well the
+        // readings are spread is told by the model's error, not by an endless gate.
+        val noOutline = input.floor.outline == null
         return GateNeeds(
             readings = min(p.minReadings, max(3, kept.size)),
-            distanceBands = max(1, min(p.minDistanceBands, cells.mapTo(mutableSetOf()) { distanceBand(nearest(input.nodes, it.x, it.y).second) }.size)),
-            sectors = max(1, min(p.minSectors, cells.mapTo(mutableSetOf()) { sector(input.nodes, it.x, it.y) }.size))
+            distanceBands = if (noOutline) min(reachableDistances, MIN_SPREAD_DISTANCES) else reachableDistances,
+            sectors = if (noOutline) min(reachableSectors, MIN_SPREAD_SECTORS) else reachableSectors
         )
     }
 
@@ -459,10 +471,28 @@ object HomePlanner {
     /** Where a reading may be asked for: the whole outline, or without one, close to what is already measured. */
     private fun suggestionCells(input: HomeInput): List<HomePoint> {
         val all = grid(input.floor, input.params, margin = input.params.edgeMarginM)
-        if (input.floor.outline != null) return all
-        val anchors = input.readings.map { HomePoint(it.x, it.y) } + input.nodes.map { HomePoint(it.x, it.y) }
-        if (anchors.isEmpty()) return all
-        return all.filter { c -> anchors.any { hypot(it.x - c.x, it.y - c.y) <= input.params.maxStepM } }
+        val cells = if (input.floor.outline != null) all else {
+            val anchors = input.readings.map { HomePoint(it.x, it.y) } + input.nodes.map { HomePoint(it.x, it.y) }
+            if (anchors.isEmpty()) all else all.filter { c -> anchors.any { hypot(it.x - c.x, it.y - c.y) <= input.params.maxStepM } }
+        }
+        return if (input.floor.outline != null) cells else cells.filterNot { behindDropped(input, it) }
+    }
+
+    /**
+     * «Can't measure here» usually means the spot is outside the house or shut off. Without an outline the app
+     * cannot know it, so what lies further out in the same direction (seen from the nearest node) is not asked
+     * for either: otherwise the walk across a big plan keeps proposing the next spot beyond the same wall.
+     */
+    private fun behindDropped(input: HomeInput, c: HomePoint): Boolean {
+        if (input.blocked.isEmpty() || input.nodes.isEmpty()) return false
+        val (node, dc) = nearest(input.nodes, c.x, c.y)
+        val angleC = atan2(c.y - node.y, c.x - node.x)
+        return input.blocked.any { b ->
+            val (bn, db) = nearest(input.nodes, b.x, b.y)
+            if (bn !== node || dc < db) return@any false
+            val diff = abs(atan2(sin(atan2(b.y - node.y, b.x - node.x) - angleC), cos(atan2(b.y - node.y, b.x - node.x) - angleC)))
+            diff <= BEHIND_CONE_RAD
+        }
     }
 
     /** The cell side actually used: [HomeParams.cellM], made larger on a big floor so the grid stays small. */

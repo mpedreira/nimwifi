@@ -9,7 +9,9 @@ import org.junit.Test
 /** «Validate my mesh»: the comparison of two measurements of the same plan, signal only. */
 class MeshComparisonTest {
     private fun sig(bssid: String, band: String, rssi: Int) = HomeSignal(bssid, band, rssi)
-    private fun scan(id: String, at: Long, vararg signals: HomeSignal) = MeshScan(id, 1.0, 1.0, at, signals.toList())
+    /** Each id is its own spot, far from the others (the same id is the same spot in both measurements). */
+    private fun scan(id: String, at: Long, vararg signals: HomeSignal) = MeshScan(id, 1.0 + (id.hashCode() and 0xff) * 10.0, 1.0, at, signals.toList())
+    private fun scanAt(id: String, x: Double, y: Double, at: Long, vararg signals: HomeSignal) = MeshScan(id, x, y, at, signals.toList())
     private fun set(vararg scans: MeshScan, nodes: List<HomeNode> = emptyList()) = MeshSet(scans.toList(), nodes)
 
     // --- Rules, by hand -----------------------------------------------------------------------------
@@ -220,5 +222,68 @@ class MeshComparisonTest {
         // 6 GHz was not measured in these scans: only 5 GHz can be compared.
         assertEquals(listOf(PredictedVsMeasured("5", 90.0, 50.0)), MeshComparison.predictedVsMeasured(advice, result))
         assertFalse(MeshComparison.predictedVsMeasured(advice, result).any { it.band == "6" })
+    }
+
+    // --- Measurements of different modes: paired by distance ----------------------------------------
+
+    @Test
+    fun pointsThatAreNotTheSameSpotArePairedByDistanceOneToOneAndSaidSo() {
+        val before = set(scanAt("free-1", 2.0, 2.0, 1, sig("r", "5", -70)), scanAt("free-2", 8.0, 2.0, 1, sig("r", "5", -60)))
+        val after = set(scanAt("route-9", 2.5, 2.2, 2, sig("r", "5", -55)), scanAt("route-10", 8.4, 1.8, 2, sig("r", "5", -62)))
+        val r = MeshComparison.compare(before, after)
+        assertEquals(2, r.pairedByDistance)
+        assertTrue(ComparisonWarning.PAIRED_BY_DISTANCE in r.warnings)
+        assertEquals(emptyList<String>(), r.notComparable)
+        // Each reading is paired with its own neighbour, not with the farther one.
+        assertEquals(listOf(15, -2), r.changes.sortedBy { it.x }.map { it.deltaDb })
+        assertTrue(r.pairedFarthestM < 1.0)
+    }
+
+    @Test
+    fun nothingIsPairedBeyondTheRadiusAndTheSameSpotAlwaysComesFirst() {
+        val far = MeshComparison.compare(set(scanAt("a", 1.0, 1.0, 1, sig("r", "5", -70))), set(scanAt("b", 9.0, 9.0, 2, sig("r", "5", -60))))
+        assertEquals(0, far.pairedByDistance)
+        assertEquals(listOf("a", "b"), far.notComparable)
+        // «a» exists in both: it pairs with itself, never with the nearby «b».
+        val r = MeshComparison.compare(
+            set(scanAt("a", 1.0, 1.0, 1, sig("r", "5", -70))),
+            set(scanAt("a", 1.0, 1.0, 2, sig("r", "5", -60)), scanAt("b", 1.2, 1.0, 2, sig("r", "5", -40)))
+        )
+        assertEquals(0, r.pairedByDistance)
+        assertEquals(listOf("b"), r.notComparable)
+        assertEquals(10, r.changes.single().deltaDb)
+    }
+
+    @Test
+    fun theSamePointRepeatedHasNoPairedWarning() {
+        val r = MeshComparison.compare(set(scan("a", 1, sig("r", "5", -60))), set(scan("a", 2, sig("r", "5", -61))))
+        assertEquals(0, r.pairedByDistance)
+        assertFalse(ComparisonWarning.PAIRED_BY_DISTANCE in r.warnings)
+    }
+}
+
+class RouteInMeshTest {
+    private fun net(rssi: Int) = WifiNetworkInfo("Casa", "r-5", rssi, 5_180, "WPA2", emptyList(), "")
+
+    @Test fun `a route position is interpolated by time and held at the ends`() {
+        val w = listOf(RoutePointWrapper(0, 0f, 0f), RoutePointWrapper(10_000, 100f, 0f))
+        assertEquals(50.0, MeasurementReport.routePosition(w, 5_000)!!.first, 1e-9)
+        assertEquals(0.0, MeasurementReport.routePosition(w, -5)!!.first, 1e-9)
+        assertEquals(100.0, MeasurementReport.routePosition(w, 99_000)!!.first, 1e-9)
+        assertNull(MeasurementReport.routePosition(emptyList(), 1))
+    }
+
+    @Test fun `a route measured against a stop-and-go measurement is compared by distance`() {
+        val points = MeasurementData(scanPoints = listOf(ScanPoint(1, 100f, 0f, listOf(net(-75)), pointId = "free-1")))
+        val route = ContinuousScanSession(
+            "s1", 1_000, 20_000,
+            waypoints = listOf(RoutePointWrapper(0, 0f, 0f), RoutePointWrapper(10_000, 200f, 0f)),
+            scanResults = listOf(ScanResultWrapper(5_000, 100, listOf(net(-60))))
+        )
+        val k = 0.05
+        val result = MeasurementReport.compare(points, MeasurementData(continuousScanSessions = listOf(route)), "Casa", k)
+        assertEquals(1, result.pairedByDistance)
+        assertEquals(15, result.changes.single().deltaDb)
+        assertEquals(0, MeasurementReport.meshScans(MeasurementData(continuousScanSessions = listOf(route)), "Casa", k).size)
     }
 }

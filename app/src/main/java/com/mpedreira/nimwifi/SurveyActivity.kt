@@ -118,10 +118,19 @@ class SurveyActivity : AppCompatActivity() {
 
     /** Puts the screen in [choice]; false when it cannot be used now (the reason is shown). */
     private fun applyMode(choice: SurveyModeChoice): Boolean {
-        if (apMode.active) apMode.exit()
+        if (apMode.active) apMode.exit(runDone = false)
         when (choice) {
             SurveyModeChoice.HOME -> {
                 if (!hasScale()) { Toast.makeText(this, R.string.picker_needs_scale, Toast.LENGTH_LONG).show(); return false }
+                if (apMode.layout.routerAp == null) {
+                    // Home starts from the router: place it first, and come back to Home when done.
+                    Toast.makeText(this, R.string.home_place_router_first, Toast.LENGTH_LONG).show()
+                    apMode.enter {
+                        if (apMode.layout.routerAp != null) applyMode(SurveyModeChoice.HOME)
+                        else Toast.makeText(this, R.string.home_router_missing, Toast.LENGTH_LONG).show()
+                    }
+                    return true
+                }
                 homeMode.enter()
             }
             SurveyModeChoice.POINTS -> {
@@ -162,7 +171,7 @@ class SurveyActivity : AppCompatActivity() {
             SurveyModePicker.Actions(
                 onMode = ::applyMode,
                 onPlaceAps = { if (homeMode.active) homeMode.leave(); apMode.enter() },
-                onLimits = { if (applyMode(SurveyModeChoice.HOME)) homeMode.showLimits() },
+                onLimits = { if (applyMode(SurveyModeChoice.HOME) && homeMode.active) homeMode.showLimits() },
                 onSettings = { SurveyGuideSettingsDialog.show(this, surveyGuideStore) { renderSurveyGuide(viewModel.screenState.value, surveyGuideStore.load()) } },
                 onMeasure = viewModel::setMeasureAction
             )
@@ -223,10 +232,11 @@ class SurveyActivity : AppCompatActivity() {
             settingsSsid = { surveyGuideStore.load().ssidFilter },
             rememberSsid = { ssid -> surveyGuideStore.save(surveyGuideStore.load().copy(ssidFilter = ssid)) },
             startMeasurement = { name, nodes, then -> measurements.startNew(name, "", nodes, copyPoints = true, then = then) },
-            showComparison = { baseline -> measurements.compare(baseline) },
             saveLayout = { id, nodes -> measurements.setLayout(id, nodes) },
             routerSpot = { apMode.layout.routerAp?.let { HomeSpot(it.x, it.y) } },
-            addAp = { x, y -> apMode.addAt(x, y) }
+            addAp = { x, y -> apMode.addAt(x, y) },
+            placeAps = { done -> apMode.enter(done) },
+            apSpot = { id -> apMode.spot(id) }
         )
     }
 
@@ -566,6 +576,10 @@ class SurveyActivity : AppCompatActivity() {
                         item.isChecked = showRogue
                         renderMap(viewModel.screenState.value)
                     }
+                    true
+                }
+                R.id.action_compare -> {
+                    measurements.chooseComparison()
                     true
                 }
                 R.id.action_modes -> {
@@ -1174,6 +1188,7 @@ class SurveyActivity : AppCompatActivity() {
         binding.surveyToolbar.menu.findItem(R.id.action_scale)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_note)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_photo)?.isEnabled = hasMap && idle
+        binding.surveyToolbar.menu.findItem(R.id.action_compare)?.isEnabled = hasMap && idle && !compareView.active
         binding.surveyToolbar.menu.findItem(R.id.action_modes)?.isEnabled = hasMap && idle
         binding.modeChipButton.isEnabled = hasMap && idle
         binding.floorDropdown.isEnabled = hasMap && idle

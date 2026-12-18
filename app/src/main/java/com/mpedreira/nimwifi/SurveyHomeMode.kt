@@ -31,14 +31,16 @@ internal class SurveyHomeMode(
     private val rememberSsid: (String) -> Unit,
     /** Starts a new dated measurement with the given node layout and tells which one was left (the baseline). */
     private val startMeasurement: (name: String, nodes: List<MeasurementNode>, then: (baselineId: String?) -> Unit) -> Unit,
-    /** Compares the measurement left (baseline) with the active one. */
-    private val showComparison: (baselineId: String) -> Unit,
     /** Saves the node layout with a measurement (null: the active one), so two dates can be explained. */
     private val saveLayout: (measurementId: String?, nodes: List<MeasurementNode>) -> Unit,
     /** The router placed with *Place the APs*, in plan pixels. */
     private val routerSpot: () -> HomeSpot?,
-    /** Adds the AP the user was told to place to the floor's APs (*I placed it*). */
-    private val addAp: (x: Float, y: Float) -> Unit
+    /** Adds the AP the user was told to place to the floor's APs, at the recommended spot; returns its id. */
+    private val addAp: (x: Float, y: Float) -> String?,
+    /** Opens *Place the APs*; [onDone] runs when the user presses *Done* there. */
+    private val placeAps: (onDone: () -> Unit) -> Unit,
+    /** Where the AP is now (plan pixels), or null if it was deleted. */
+    private val apSpot: (id: String) -> HomeSpot?
 ) {
     private var controller: HomeModeController? = null
     private var jobs = emptyList<Job>()
@@ -292,7 +294,6 @@ internal class SurveyHomeMode(
             HomeAction.MEASURE_HERE -> R.string.home_action_measure_here
             HomeAction.SEE_RESULT -> R.string.home_action_see_result
             HomeAction.I_PLACED_IT -> R.string.home_action_placed_it
-            HomeAction.SEE_COMPARISON -> R.string.home_action_see_comparison
         }
         binding.continuousActionButton.visibility = if (label != null) View.VISIBLE else View.INVISIBLE
         label?.let(binding.continuousActionButton::setText)
@@ -311,7 +312,6 @@ internal class SurveyHomeMode(
         HomeStatus.MARK_NEW_NODE -> activity.getString(R.string.home_status_mark_new_node)
         HomeStatus.SCAN_NEW_NODE -> activity.getString(R.string.home_status_scan_new_node)
         HomeStatus.CHECK_RING -> activity.getString(R.string.home_status_check_ring, view.target - view.measured)
-        HomeStatus.CHECK_READY -> activity.getString(R.string.home_status_check_ready)
     }
 
     // --- Events and dialogs --------------------------------------------------------------------------
@@ -337,17 +337,22 @@ internal class SurveyHomeMode(
             is HomeModeController.Event.PlacedIt -> {
                 // The layout the measurement being left was taken with, so two dates can be explained.
                 val layout = event.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) }
-                addAp(event.x, event.y)
-                startMeasurement(activity.getString(R.string.home_check_measurement_name), layout) { baseline ->
-                    // The measurement that was left was taken with these nodes (the new one is not in yet).
-                    if (baseline != null) saveLayout(baseline, layout)
-                    if (baseline != null) controller?.checkStarted(baseline, event.x, event.y)
+                // The recommended AP is added where it was recommended; the user places it for real in *Place the APs*
+                // (moving it if needed), and only then does the next dated measurement start.
+                val apId = addAp(event.x, event.y)
+                Toast.makeText(activity, R.string.home_place_new_ap, Toast.LENGTH_LONG).show()
+                placeAps {
+                    val at = apId?.let(apSpot) ?: return@placeAps // the AP was deleted: nothing starts
+                    startMeasurement(activity.getString(R.string.home_check_measurement_name), layout) { baseline ->
+                        // The measurement that was left was taken with these nodes (the new one is not in yet).
+                        if (baseline != null) saveLayout(baseline, layout)
+                        if (baseline != null) controller?.checkStarted(baseline, at.x, at.y)
+                    }
                 }
             }
             is HomeModeController.Event.LayoutChanged -> {
                 saveLayout(null, event.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) })
             }
-            is HomeModeController.Event.ShowComparison -> showComparison(event.baselineId)
         }
     }
 

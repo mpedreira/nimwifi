@@ -379,7 +379,8 @@ class HomePlannerTest {
         val closet = HomePlanner.status(HomeInput(HomeFloor(3.0, 3.0), listOf(HomeNode("r", 1.5, 1.5, setOf("r-5"))), listOf(HomeReading(1.0, 1.0, listOf(HomeSignal("r-5", WifiBands.B5, -50)))))).first().needs
         assertTrue(closet.readings in 3 until params.minReadings)
         val big = HomePlanner.status(HomeInput(flat(1).floor, listOf(flat(1).node("r", 1.5, 1.5)), readings)).first().needs
-        assertEquals(GateNeeds(params.minReadings, params.minDistanceBands, params.minSectors), big)
+        // Without an outline the plan is not the house, so the spread asked for is a reasonable minimum, not the whole image.
+        assertEquals(GateNeeds(params.minReadings, 2, 3), big)
     }
 
     @Test
@@ -389,5 +390,44 @@ class HomePlannerTest {
         val (input, advice) = walkUntilAdvice(house, listOf(router), firstReadings(house, listOf(router)))
         assertNotNull(advice)
         assertEquals(advice, HomePlanner.advise(input))
+    }
+
+    // --- A plan much bigger than the house (no outline): the walk must end -----------------------------
+
+    @Test
+    fun onAPlanBiggerThanTheHouseTheWalkEndsWithFewDroppedSpots() {
+        // The plan image is 40 × 30 m but the house 14 × 9: spots outside the walls are «can't measure here».
+        for ((rx, ry) in listOf(1.5 to 1.5, 7.0 to 4.5, 12.5 to 7.5)) for (seed in 1L..3L) {
+            val house = flat(seed)
+            val router = house.node("r", rx, ry)
+            val floor = HomeFloor(40.0, 30.0, null, emptyList())
+            var readings = listOf(house.scan(listOf(router), rx + 0.5, ry + 0.5))
+            var blocked = listOf<HomePoint>()
+            var drops = 0
+            fun input() = HomeInput(floor, listOf(router), readings, blocked = blocked)
+            var advice = HomePlanner.advise(input())
+            var steps = 0
+            while (advice is NeedMoreReadings && steps++ < 60) {
+                val spot = HomePlanner.suggestReadings(input()).firstOrNull() ?: break
+                if (spot.x in 0.0..14.0 && spot.y in 0.0..9.0) readings = readings + house.scan(listOf(router), spot.x, spot.y)
+                else { blocked = blocked + HomePoint(spot.x, spot.y); drops++ }
+                advice = HomePlanner.advise(input())
+            }
+            assertTrue("router ($rx,$ry) seed $seed: no advice after $steps steps, $drops dropped", advice is HomeRecommendation)
+            assertTrue("router ($rx,$ry) seed $seed: $drops spots dropped", drops <= 15)
+        }
+    }
+
+    @Test
+    fun aDroppedSpotTakesWhatLiesBehindItInTheSameDirectionOutOfTheSuggestions() {
+        val house = flat(1, walls = false)
+        val router = house.node("r", 2.0, 4.5)
+        val floor = HomeFloor(40.0, 30.0, null, emptyList())
+        val readings = listOf(house.scan(listOf(router), 3.0, 4.5), house.scan(listOf(router), 5.0, 4.5))
+        val before = HomePlanner.suggestReadings(HomeInput(floor, listOf(router), readings), count = 40)
+        val dropped = HomePoint(9.0, 4.5)
+        val after = HomePlanner.suggestReadings(HomeInput(floor, listOf(router), readings, blocked = listOf(dropped)), count = 40)
+        assertTrue(before.any { it.x > 11.0 && Math.abs(it.y - 4.5) < 2.0 })
+        assertTrue("nothing further east in the same direction", after.none { it.x > 11.0 && Math.abs(it.y - 4.5) < 2.0 })
     }
 }

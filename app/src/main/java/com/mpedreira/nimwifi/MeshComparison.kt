@@ -30,7 +30,12 @@ data class MeshCompareParams(
     val fewPoints: Int = 5,
     val listed: Int = 5,
     /** The mean change counts as real beyond this many standard errors. */
-    val significanceSigmas: Double = 2.0
+    val significanceSigmas: Double = 2.0,
+    /**
+     * Points that are not the same physical point in both measurements (a free Stop-and-Go point, a route)
+     * are paired with the closest unpaired reading of the other one within this distance, one to one.
+     */
+    val matchRadiusM: Double = 2.0
 )
 
 enum class Change { IMPROVED, SAME, WORSE, NOW_HEARD, NO_LONGER_HEARD }
@@ -76,7 +81,7 @@ data class BandChange(
     val servedAfter: Map<String, Int>
 )
 
-enum class ComparisonWarning { FEW_COMPARABLE_POINTS, BAND_IN_ONE_MEASUREMENT_ONLY }
+enum class ComparisonWarning { FEW_COMPARABLE_POINTS, BAND_IN_ONE_MEASUREMENT_ONLY, PAIRED_BY_DISTANCE }
 
 data class MeshComparisonResult(
     val changes: List<PointChange>,
@@ -85,7 +90,11 @@ data class MeshComparisonResult(
     val notComparable: List<String>,
     /** Bands heard in one measurement but not in the other (e.g. a phone that cannot scan 6 GHz): left out. */
     val skippedBands: List<String>,
-    val warnings: List<ComparisonWarning>
+    val warnings: List<ComparisonWarning>,
+    /** Pairs made by distance, not by being the same point: less reliable than the same spot measured twice. */
+    val pairedByDistance: Int = 0,
+    /** Largest distance (metres) between the two readings of a pair made by distance. */
+    val pairedFarthestM: Double = 0.0
 )
 
 /** Change of the signal over the floor, only where measured points support it. */
@@ -98,8 +107,12 @@ object MeshComparison {
     fun compare(before: MeshSet, after: MeshSet, params: MeshCompareParams = MeshCompareParams()): MeshComparisonResult {
         val a = latestPerPoint(before)
         val b = latestPerPoint(after)
-        val shared = a.keys.filter { it in b }.sorted()
-        val notComparable = (a.keys + b.keys).filter { (it in a) != (it in b) }.distinct().sorted()
+        // The same point in both comes first; what is left is paired by distance (measurements of any mode).
+        val sameIds = a.keys.filter { it in b }.sorted()
+        val near = pairByDistance(a.filterKeys { it !in b }.values.toList(), b.filterKeys { it !in a }.values.toList(), params.matchRadiusM)
+        val pairs = sameIds.map { a.getValue(it) to b.getValue(it) } + near.map { it.first to it.second }
+        val paired = near.flatMap { listOf(it.first.pointId, it.second.pointId) }.toSet()
+        val notComparable = (a.keys + b.keys).filter { (it in a) != (it in b) && it !in paired }.distinct().sorted()
 
         val heardBefore = params.bands.filter { band -> before.scans.any { s -> s.signals.any { it.band == band } } }.toSet()
         val heardAfter = params.bands.filter { band -> after.scans.any { s -> s.signals.any { it.band == band } } }.toSet()
@@ -108,15 +121,26 @@ object MeshComparison {
 
         val changes = mutableListOf<PointChange>()
         val summaries = bands.map { band ->
-            val perPoint = shared.map { id -> change(a.getValue(id), b.getValue(id), band, before.nodes, after.nodes, params) }
+            val perPoint = pairs.map { (was, now) -> change(was, now, band, before.nodes, after.nodes, params) }
             changes += perPoint.filter { it.beforeDbm != null || it.afterDbm != null }
-            summarise(band, perPoint, params, shared.size)
+            summarise(band, perPoint, params, pairs.size)
         }
         val warnings = buildList {
-            if (shared.size < params.fewPoints) add(ComparisonWarning.FEW_COMPARABLE_POINTS)
+            if (pairs.size < params.fewPoints) add(ComparisonWarning.FEW_COMPARABLE_POINTS)
+            if (near.isNotEmpty()) add(ComparisonWarning.PAIRED_BY_DISTANCE)
             if (skipped.isNotEmpty()) add(ComparisonWarning.BAND_IN_ONE_MEASUREMENT_ONLY)
         }
-        return MeshComparisonResult(changes, summaries, notComparable, skipped, warnings)
+        return MeshComparisonResult(changes, summaries, notComparable, skipped, warnings, near.size, near.maxOfOrNull { it.third } ?: 0.0)
+    }
+
+    /** Greedy one-to-one pairing by distance, the closest pairs first; nothing farther than [radiusM] is paired. */
+    private fun pairByDistance(left: List<MeshScan>, right: List<MeshScan>, radiusM: Double): List<Triple<MeshScan, MeshScan, Double>> {
+        if (radiusM <= 0.0 || left.isEmpty() || right.isEmpty()) return emptyList()
+        val candidates = left.flatMap { l -> right.map { r -> Triple(l, r, Math.hypot(l.x - r.x, l.y - r.y)) } }
+            .filter { it.third <= radiusM }.sortedBy { it.third }
+        val usedL = HashSet<String>()
+        val usedR = HashSet<String>()
+        return candidates.filter { (l, r, _) -> usedL.add(l.pointId) && usedR.add(r.pointId).also { ok -> if (!ok) usedL.remove(l.pointId) } }
     }
 
     /** The last valid scan of each point in a measurement: repeating a point in it replaces, not adds. */

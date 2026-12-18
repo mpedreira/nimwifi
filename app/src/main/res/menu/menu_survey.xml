@@ -16,6 +16,10 @@
         android:title="@string/action_modes"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_compare"
+        android:title="@string/action_compare"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_measurements"
         android:title="@string/action_measurements"
         app:showAsAction="never" />

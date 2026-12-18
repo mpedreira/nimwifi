@@ -53,17 +53,28 @@ internal class SurveyApMode(
         moving = null
     }
 
-    fun enter() {
+    /** What to do when the user presses *Done* (e.g. go back to Home): set by whoever sent them here. */
+    private var onDone: (() -> Unit)? = null
+
+    fun enter(done: (() -> Unit)? = null) {
         active = true
         moving = null
+        onDone = done
         rerender()
     }
 
-    fun exit() {
+    /** Leaves the placement; [runDone] is false when the user went somewhere else instead of pressing *Done*. */
+    fun exit(runDone: Boolean = true) {
         active = false
         moving = null
+        val done = onDone
+        onDone = null
         rerender()
+        if (runDone) done?.invoke()
     }
+
+    /** Where the AP [id] is now, in plan pixels, or null if it was deleted. */
+    fun spot(id: String): HomeSpot? = layout.aps.firstOrNull { it.id == id }?.let { HomeSpot(it.x, it.y) }
 
     /** What the plan draws: every AP, the one being moved highlighted by name. */
     fun dots(): List<PointsOverlayView.ApDot> =
@@ -116,7 +127,11 @@ internal class SurveyApMode(
     }
 
     /** Adds an AP from outside (Home's *I placed it*): the recommended spot becomes an AP of the floor. */
-    fun addAt(x: Float, y: Float) = change(ApLayoutOps.add(layout, x, y))
+    fun addAt(x: Float, y: Float): String? {
+        val before = layout.aps.map { it.id }.toSet()
+        change(ApLayoutOps.add(layout, x, y))
+        return layout.aps.firstOrNull { it.id !in before }?.id
+    }
 
     private fun change(next: ApLayout) {
         layout = next

@@ -69,6 +69,38 @@ internal class SurveyMeasurements(
         }
     }
 
+    /**
+     * *Compare measurements* from the main menu: any two dated measurements of this plan, whatever mode
+     * took them. The first list is the older one (before), the second the newer one (after).
+     */
+    fun chooseComparison() {
+        val (s, floorId) = store() ?: return
+        val live = viewModel.measurementData()
+        activity.lifecycleScope.launch {
+            val index = withContext(Dispatchers.IO) { runCatching { s.index(floorId, live) }.getOrNull() } ?: return@launch error(null)
+            val items = index.measurements.sortedBy { it.createdAt }
+            if (items.size < 2) return@launch Toast.makeText(activity, R.string.compare_needs_two, Toast.LENGTH_LONG).show()
+            val labels = items.map { label(it) + " · " + dates.format(Date(it.createdAt)) }.toTypedArray()
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.compare_pick_before)
+                .setItems(labels) { _, first ->
+                    val rest = items.filterIndexed { i, _ -> i != first }
+                    MaterialAlertDialogBuilder(activity)
+                        .setTitle(R.string.compare_pick_after)
+                        .setItems(rest.map { label(it) + " · " + dates.format(Date(it.createdAt)) }.toTypedArray()) { _, second ->
+                            val a = items[first]
+                            val b = rest[second]
+                            // «Before» is always the older of the two, whatever the order they were picked in.
+                            if (a.createdAt <= b.createdAt) compare(a.id, b.id, index) else compare(b.id, a.id, index)
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
     private fun itemActions(index: MeasurementIndex, m: MeasurementMeta) {
         val active = m.id == index.activeId
         val actions = buildList {
@@ -280,6 +312,7 @@ internal class SurveyMeasurements(
         }
         if (result.notComparable.isNotEmpty()) lines += activity.getString(R.string.compare_not_comparable, result.notComparable.size)
         result.skippedBands.forEach { lines += activity.getString(R.string.compare_skipped_band, it) }
+        if (result.pairedByDistance > 0) lines += activity.getString(R.string.compare_paired, result.pairedByDistance, result.pairedFarthestM)
         if (ComparisonWarning.FEW_COMPARABLE_POINTS in result.warnings) lines += activity.getString(R.string.compare_few)
         lines += activity.getString(R.string.compare_signal_only)
         return lines.joinToString("\n")

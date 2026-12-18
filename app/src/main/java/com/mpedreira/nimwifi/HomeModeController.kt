@@ -50,8 +50,6 @@ class HomeModeController(
         /** A node's radios were learned: the layout of the measurement in force is now this one. */
         data class LayoutChanged(val nodes: List<HomeNodeMark>) : Event
 
-        /** The check measuring is done: the screen compares the new measurement with [baselineId]. */
-        data class ShowComparison(val baselineId: String) : Event
     }
 
     enum class Tap { PLACE_APS, USE_THE_BUTTON, IGNORED }
@@ -152,12 +150,6 @@ class HomeModeController(
                 val map = viewModel.screenState.value
                 val at = recommendedSpot ?: best?.let { HomeBridge.toPixel(it, map.metersPerUnit) } ?: HomeSpot(s.nodes.first().x, s.nodes.first().y)
                 _events.tryEmit(Event.PlacedIt(at.x, at.y, s.nodes.filter { it.known }))
-                Press.CHANGED_STEP
-            }
-            HomeAction.SEE_COMPARISON -> {
-                val baseline = s.baselineId ?: return Press.NOTHING
-                _events.tryEmit(Event.ShowComparison(baseline))
-                apply(HomeFlow.finishCheck(s))
                 Press.CHANGED_STEP
             }
         }
@@ -275,7 +267,8 @@ class HomeModeController(
         job = scope.launch {
             val view = withContext(computeOn) { HomeCoach.view(s, state.scanPoints, map, state.metersPerUnit, params, state.plannedPoints) }
             if (session != s) return@launch // something changed while computing: a newer pass owns the screen
-            viewModel.replaceHomeRings(if (s.step == HomeStep.MEASURE && !s.checking) view.rings else emptyList())
+            // Only the suggested rings go on the plan: the copies of the previous measurement are already there.
+            viewModel.replaceHomeRings(if (s.step == HomeStep.MEASURE) view.rings.filter(HomeFlow::isSuggestedRing) else emptyList())
             _ui.value = Ui(s, view)
         }
     }

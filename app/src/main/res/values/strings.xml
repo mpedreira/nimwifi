@@ -93,8 +93,6 @@
     <string name="home_status_mark_new_node">Move the new AP in Place the APs if it is not where it was recommended</string>
     <string name="home_status_scan_new_node">Stand at the new node and press Scan here</string>
     <string name="home_status_check_ring">Measure the same spots again · %1$d left</string>
-    <string name="home_status_check_ready">Done. Press See comparison</string>
-    <string name="home_action_see_comparison">See comparison</string>
     <string name="home_check_measurement_name">With the new node</string>
     <string name="home_status_need_network">Choose your network</string>
     <string name="home_status_approximate">%1$s · distances are approximate (no scale)</string>
@@ -102,7 +100,7 @@
     <string name="home_action_scan_here">Scan here</string>
     <string name="home_action_measure_here">Measure here</string>
     <string name="home_action_see_result">See result</string>
-    <string name="home_action_placed_it">I placed it</string>
+    <string name="home_action_placed_it">Place the recommended AP</string>
     <string name="home_drop">Can\'t measure here</string>
     <string name="home_use_the_button">At this step, measure with the Measure here button</string>
     <string name="home_choose_network_title">Which is your network?</string>
@@ -721,4 +719,12 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="aps_radios_hint">One MAC per line, e.g. aa:bb:cc:00:11:22</string>
     <string name="action_rogue">Show foreign APs (rogue)</string>
     <string name="rogue_needs_radios">Foreign APs can be told apart once your APs have their radios: edit an AP (long press in Place the APs) or measure first so they are proposed.</string>
+    <string name="compare_paired">%1$d points were paired by distance (up to %2$.1f m apart), not by being the same spot: less reliable than measuring the same spots again.</string>
+    <string name="home_place_router_first">Home starts from the router: tap the plan where it is, then press Done</string>
+    <string name="home_router_missing">Home needs the router: mark one AP as the router in Place the APs</string>
+    <string name="home_place_new_ap">The recommended AP is on the plan: move it if it is not where you put it, then press Done</string>
+    <string name="action_compare">Compare measurements…</string>
+    <string name="compare_needs_two">Comparing needs at least two measurements of this plan: start another with New layer.</string>
+    <string name="compare_pick_before">Compare: which is the earlier measurement?</string>
+    <string name="compare_pick_after">…and which is the later one?</string>
 </resources>

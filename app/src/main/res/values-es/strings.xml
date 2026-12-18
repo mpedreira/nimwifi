@@ -90,8 +90,6 @@
     <string name="home_status_mark_new_node">Si el AP nuevo no está donde se recomendó, muévelo en «Ubicar APs»</string>
     <string name="home_status_scan_new_node">Ponte junto al nodo nuevo y pulsa Escanear aquí</string>
     <string name="home_status_check_ring">Mide otra vez los mismos sitios · quedan %1$d</string>
-    <string name="home_status_check_ready">Listo. Pulsa Ver comparación</string>
-    <string name="home_action_see_comparison">Ver comparación</string>
     <string name="home_check_measurement_name">Con el nodo nuevo</string>
     <string name="home_status_need_network">Elige tu red</string>
     <string name="home_status_approximate">%1$s · distancias aproximadas (sin escala)</string>
@@ -99,7 +97,7 @@
     <string name="home_action_scan_here">Escanear aquí</string>
     <string name="home_action_measure_here">Medir aquí</string>
     <string name="home_action_see_result">Ver resultado</string>
-    <string name="home_action_placed_it">Ya lo coloqué</string>
+    <string name="home_action_placed_it">Ubicar el AP recomendado</string>
     <string name="home_drop">No puedo medir aquí</string>
     <string name="home_use_the_button">En este paso se mide con el botón «Medir aquí»</string>
     <string name="home_choose_network_title">¿Cuál es tu red?</string>
@@ -721,4 +719,12 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="aps_radios_hint">Una MAC por línea, p. ej. aa:bb:cc:00:11:22</string>
     <string name="action_rogue">Ver APs ajenos (rogue)</string>
     <string name="rogue_needs_radios">Los APs ajenos se distinguen cuando tus APs tienen sus radios: edita un AP (pulsación larga en Ubicar APs) o mide antes para que se propongan.</string>
+    <string name="compare_paired">%1$d puntos se emparejaron por distancia (hasta %2$.1f m entre sí), no por ser el mismo sitio: menos fiable que volver a medir los mismos sitios.</string>
+    <string name="home_place_router_first">Casa parte del router: toca el plano donde está y pulsa Listo</string>
+    <string name="home_router_missing">Casa necesita el router: marca un AP como router en Ubicar APs</string>
+    <string name="home_place_new_ap">El AP recomendado está en el plano: muévelo si no está donde lo has puesto y pulsa Listo</string>
+    <string name="action_compare">Comparar mediciones…</string>
+    <string name="compare_needs_two">Para comparar hacen falta al menos dos mediciones de este plano: empieza otra con Nueva capa.</string>
+    <string name="compare_pick_before">Comparar: ¿cuál es la medición anterior?</string>
+    <string name="compare_pick_after">…y ¿cuál es la posterior?</string>
 </resources>
