@@ -100,6 +100,20 @@ class SurveyActivity : AppCompatActivity() {
         )
     }
 
+    /** After the first readings the APs without radios get the app's proposal (the network of Home, else the map's). */
+    private fun proposeApRadios(state: SurveyScreenState) {
+        if (state.scanPoints.isEmpty() || !apMode.hasOpenAps()) return
+        val ssid = homeMode.network() ?: mapSsid(state) ?: return
+        val scale = state.metersPerUnit?.takeIf { it > 0.0 }
+        val map = state.mapInfo ?: return
+        // About 8 m from the AP, or a sixth of the plan's width without a scale.
+        val reach = scale?.let { (AP_RADIO_REACH_METERS / it).toFloat() } ?: (map.width / 6f)
+        apMode.proposeRadios(state.scanPoints, ssid, reach)
+    }
+
+    /** *Rogue APs* on the plan: the foreign radios heard at each point (needs the APs' radios). */
+    private var showRogue = false
+
     private fun hasScale(): Boolean = (viewModel.screenState.value.metersPerUnit ?: 0.0) > 0.0
 
     /** Puts the screen in [choice]; false when it cannot be used now (the reason is shown). */
@@ -426,6 +440,7 @@ class SurveyActivity : AppCompatActivity() {
                     renderPointMarkers(state, guideSettings)
                     binding.pointsOverlay.setCompletedTracks(state.continuousScanSessions)
                     renderSurveyGuide(state, guideSettings)
+                    proposeApRadios(state)
                     activeTests.render(state, previous)
                     binding.pointsOverlay.setActiveTrack(
                         state.activeTrackPoints.map { android.graphics.PointF(it.x, it.y) }
@@ -541,6 +556,16 @@ class SurveyActivity : AppCompatActivity() {
                 }
                 R.id.action_note -> {
                     viewModel.beginNotePlacement()
+                    true
+                }
+                R.id.action_rogue -> {
+                    if (!RogueAps.available(apMode.layout)) {
+                        Toast.makeText(this, R.string.rogue_needs_radios, Toast.LENGTH_LONG).show()
+                    } else {
+                        showRogue = !showRogue
+                        item.isChecked = showRogue
+                        renderMap(viewModel.screenState.value)
+                    }
                     true
                 }
                 R.id.action_modes -> {
@@ -759,6 +784,10 @@ class SurveyActivity : AppCompatActivity() {
         }
         binding.mapImageView.setOnLongClickListener {
             val state = viewModel.screenState.value
+            if (apMode.active && state.interaction is SurveyInteraction.Idle) {
+                val at = getOriginalImageCoordinates(binding.mapImageView, lastMapDownX, lastMapDownY) ?: return@setOnLongClickListener false
+                return@setOnLongClickListener apMode.onLongPress(at[0], at[1])
+            }
             if (homeMode.active && state.interaction is SurveyInteraction.Idle) {
                 // In Home mode a long press moves the recommended spot of the next node.
                 val at = getOriginalImageCoordinates(binding.mapImageView, lastMapDownX, lastMapDownY) ?: return@setOnLongClickListener false
@@ -1082,6 +1111,7 @@ class SurveyActivity : AppCompatActivity() {
             moved = !homeOn && state.movedSuggestion != null
         )
         binding.pointsOverlay.setAps(apMode.dots())
+        binding.pointsOverlay.setRogue(if (showRogue && RogueAps.available(apMode.layout)) RogueAps.spots(state.scanPoints, apMode.layout) else emptyList())
         binding.pointsOverlay.setHomeZone(if (homeOn) homeMode.zone else emptyList(), homeMode.zoneCellPx, if (homeOn) homeMode.shownBest else null)
         binding.pointsOverlay.setHomeArea(if (homeOn) homeMode.area else emptyList(), homeMode.areaCellPx)
         binding.pointsOverlay.setHomeLimits(if (homeOn) homeMode.limits else emptyList(), if (homeOn) homeMode.draftPoints else emptyList())
@@ -2306,6 +2336,7 @@ class SurveyActivity : AppCompatActivity() {
 
     companion object {
         private const val POINT_TOUCH_RADIUS_DP = 20f
+        private const val AP_RADIO_REACH_METERS = 8.0
         /** The dragged point is drawn this far above the finger. */
         private const val DRAG_OFFSET_DP = 56f
         private const val PROJECT_URL = "https://github.com/mpedreira/nimwifi"

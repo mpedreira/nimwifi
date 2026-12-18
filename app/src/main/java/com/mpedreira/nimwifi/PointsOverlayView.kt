@@ -122,6 +122,17 @@ class PointsOverlayView @JvmOverloads constructor(
     data class ApDot(val at: PointF, val name: String, val router: Boolean, val moving: Boolean)
 
     private var apDots: List<ApDot> = emptyList()
+    private var rogueSpots: List<RogueAps.Spot> = emptyList()
+    private val rogueFill = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
+    private val rogueRing = Paint().apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 2f * density; isAntiAlias = true }
+    private val rogueText = Paint().apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 9f * density; isFakeBoldText = true; isAntiAlias = true }
+
+    /** The strongest foreign (rogue) radio heard at each point, drawn as a dot with its level; empty hides it. */
+    fun setRogue(spots: List<RogueAps.Spot>) {
+        if (spots == rogueSpots) return
+        rogueSpots = spots
+        invalidate()
+    }
     private val apFill = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
     private val apRing = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3f * density; isAntiAlias = true }
     private val apText = Paint().apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 9f * density; isFakeBoldText = true; isAntiAlias = true }
@@ -640,6 +651,16 @@ class PointsOverlayView @JvmOverloads constructor(
             canvas.drawCircle(t[0], t[1], r, changeDotPaint)
             canvas.drawCircle(t[0], t[1], r, changeRingPaint)
             canvas.drawText(m.label, t[0], t[1] - (changeTextPaint.ascent() + changeTextPaint.descent()) / 2f, changeTextPaint)
+        }
+
+        // 5a''. Foreign radios: the strongest one at each point, coloured by its level
+        for (r in rogueSpots) {
+            val t = transformPoint(r.x, r.y, currentMatrix)
+            val radius = 13f * density
+            rogueFill.color = SurveyGuide.rssiColor(r.bestDbm)
+            canvas.drawCircle(t[0], t[1], radius, rogueFill)
+            canvas.drawCircle(t[0], t[1], radius, rogueRing)
+            canvas.drawText(r.bestDbm.toString(), t[0], t[1] - (rogueText.ascent() + rogueText.descent()) / 2f, rogueText)
         }
 
         // 5a'. The APs the user placed: a rounded badge «AP» (dark for the router) with its name below

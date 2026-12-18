@@ -16,7 +16,9 @@ data class ApMark(
     /** The main router of the network (at most one per floor); Home mode starts from it. */
     val router: Boolean = false,
     /** Radios (BSSIDs, lower case) this AP is known by; optional, they let the analysis name what it hears. */
-    val bssids: List<String> = emptyList()
+    val bssids: List<String> = emptyList(),
+    /** The user chose this AP's radios (even none): the app's proposal never touches them again. */
+    val radiosEdited: Boolean = false
 )
 
 @JsonModel
@@ -26,7 +28,8 @@ data class ApLayout(val aps: List<ApMark> = emptyList()) {
 
 /** Edits of an [ApLayout]. Pure: every call returns a new layout, nothing is shared. */
 object ApLayoutOps {
-    const val MAX_APS = 200
+    /** Not a usage limit (a big site has dozens): only a bound to reject a corrupt file. */
+    const val MAX_APS = 2_000
 
     /** Adds an AP at [x],[y] named «AP n» with the lowest free number; refused (same layout) beyond [MAX_APS]. */
     fun add(layout: ApLayout, x: Float, y: Float, name: String? = null, router: Boolean = false): ApLayout {
@@ -60,8 +63,8 @@ object ApLayoutOps {
 
     fun setBssids(layout: ApLayout, id: String, bssids: List<String>): ApLayout {
         val clean = bssids.map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.distinct()
-        // A radio belongs to one AP: it leaves the others.
-        return layout.copy(aps = layout.aps.map { if (it.id == id) it.copy(bssids = clean) else it.copy(bssids = it.bssids - clean.toSet()) })
+        // A radio belongs to one AP: it leaves the others. Setting them by hand protects them from the proposal.
+        return layout.copy(aps = layout.aps.map { if (it.id == id) it.copy(bssids = clean, radiosEdited = true) else it.copy(bssids = it.bssids - clean.toSet()) })
     }
 
     fun remove(layout: ApLayout, id: String) = layout.copy(aps = layout.aps.filterNot { it.id == id })
@@ -73,4 +76,73 @@ object ApLayoutOps {
 
     private fun update(layout: ApLayout, id: String, change: (ApMark) -> ApMark) =
         layout.copy(aps = layout.aps.map { if (it.id == id) change(it) else it })
+}
+
+/**
+ * The app's proposal of which radios (BSSIDs) belong to which placed AP, made after the first readings:
+ * a radio is taken to belong to the AP closest to where it was heard strongest, and the radios of one
+ * AP share their MAC apart from the last byte, so a family follows its strongest member. Only APs whose
+ * radios were never chosen are filled; the user edits them with a long press. Pure, tested on the JVM.
+ */
+object ApRadios {
+    private class Heard(val bssid: String, val level: Int, val x: Float, val y: Float)
+
+    /**
+     * [ssid] is the network being surveyed (other networks are the neighbours'); [maxDistancePx] is how
+     * far from an AP the strongest reading of a radio may be for the AP to claim it.
+     */
+    fun propose(layout: ApLayout, scans: List<ScanPoint>, ssid: String, maxDistancePx: Float): ApLayout {
+        val open = layout.aps.filter { !it.radiosEdited && it.bssids.isEmpty() }
+        if (open.isEmpty() || ssid.isBlank()) return layout
+        val taken = layout.aps.flatMap { it.bssids }.toSet()
+        val strongest = HashMap<String, Heard>()
+        for (scan in scans) for (n in scan.wifiNetworks) {
+            if (n.ssid != ssid) continue
+            val b = n.bssid.lowercase()
+            if (b in taken) continue
+            val best = strongest[b]
+            if (best == null || n.level > best.level) strongest[b] = Heard(b, n.level, scan.x, scan.y)
+        }
+        // A family (same MAC but the last byte) is one AP: it follows the AP of its strongest radio.
+        val families = strongest.values.groupBy { family(it.bssid) }
+        val assigned = HashMap<String, MutableList<String>>()
+        for (members in families.values) {
+            val lead = members.maxByOrNull { it.level } ?: continue
+            val ap = open.minByOrNull { Math.hypot((it.x - lead.x).toDouble(), (it.y - lead.y).toDouble()) } ?: continue
+            if (Math.hypot((ap.x - lead.x).toDouble(), (ap.y - lead.y).toDouble()) > maxDistancePx) continue
+            assigned.getOrPut(ap.id) { mutableListOf() }.addAll(members.map { it.bssid })
+        }
+        if (assigned.isEmpty()) return layout
+        return layout.copy(aps = layout.aps.map { ap -> assigned[ap.id]?.let { ap.copy(bssids = it.sorted()) } ?: ap })
+    }
+
+    /** The MAC without its last byte: the radios of one AP usually differ only there. */
+    fun family(bssid: String): String = bssid.lowercase().substringBeforeLast(':')
+}
+
+/**
+ * *Rogue APs*: the radios heard at a point that belong to none of the user's placed APs (neighbours,
+ * an unplaced AP of the same network, a rogue). It needs the radios of the APs to be known: without
+ * them nothing can be called foreign, so [available] is false. Pure, tested on the JVM.
+ */
+object RogueAps {
+    /** What is heard at one measured point: the strongest foreign radio, how many there are and which network. */
+    data class Spot(val x: Float, val y: Float, val bestDbm: Int, val radios: Int, val ssid: String)
+
+    fun mine(layout: ApLayout): Set<String> = layout.aps.flatMapTo(HashSet()) { it.bssids }
+
+    /** Foreign radios can only be told apart once at least one AP has its radios. */
+    fun available(layout: ApLayout) = mine(layout).isNotEmpty()
+
+    /** One spot per measured point (its latest scan) that hears at least one foreign radio. */
+    fun spots(scans: List<ScanPoint>, layout: ApLayout): List<Spot> {
+        val own = mine(layout)
+        if (own.isEmpty()) return emptyList()
+        val latest = scans.groupBy { it.pointId ?: "${it.x}-${it.y}" }.values.mapNotNull { it.maxByOrNull { s -> s.timestamp } }
+        return latest.mapNotNull { scan ->
+            val foreign = scan.wifiNetworks.filter { it.bssid.lowercase() !in own }
+            val best = foreign.maxByOrNull { it.level } ?: return@mapNotNull null
+            Spot(scan.x, scan.y, best.level, foreign.map { it.bssid.lowercase() }.distinct().size, best.ssid)
+        }
+    }
 }

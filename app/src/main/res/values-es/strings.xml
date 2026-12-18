@@ -702,7 +702,7 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="picker_needs_scale">Marca antes la escala del plano (menú ⋮ → Escala) para usar los modos guiados: Casa, ubicar APs y los límites de la casa.</string>
     <string name="btn_project_defaults">Configuración por defecto de los proyectos</string>
     <string name="home_best_moved">Punto recomendado movido</string>
-    <string name="aps_status">Ubicar APs: toca el plano para añadir uno, toca un AP para editarlo (%1$d ubicados)</string>
+    <string name="aps_status">Ubicar APs: toca el plano para añadir uno, mantén pulsado un AP para editarlo (%1$d ubicados)</string>
     <string name="aps_status_moving">Toca el nuevo sitio del AP</string>
     <string name="aps_done">Listo</string>
     <string name="aps_too_many">Como máximo %1$d APs por plano</string>
@@ -714,7 +714,11 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="aps_radios">Radios (%1$d)…</string>
     <string name="aps_delete">Eliminar</string>
     <string name="aps_name_taken">El nombre está vacío o ya se usa</string>
-    <string name="aps_no_scans">Mide antes cerca de este AP: sus radios se eligen de lo que se oyó allí.</string>
+    <string name="aps_no_scans">Puedes escribir los radios ya; tras la primera lectura se proponen</string>
     <string name="aps_radios_title">Radios de este AP</string>
     <string name="home_place_aps_hint">Los APs se ubican en «Ubicar APs» (menú ⋮ → Añadir tipo de medición…); Casa solo recomienda dónde va el siguiente</string>
+    <string name="aps_radios_type">Escribirlos</string>
+    <string name="aps_radios_hint">Una MAC por línea, p. ej. aa:bb:cc:00:11:22</string>
+    <string name="action_rogue">Ver APs ajenos (rogue)</string>
+    <string name="rogue_needs_radios">Los APs ajenos se distinguen cuando tus APs tienen sus radios: edita un AP (pulsación larga en Ubicar APs) o mide antes para que se propongan.</string>
 </resources>

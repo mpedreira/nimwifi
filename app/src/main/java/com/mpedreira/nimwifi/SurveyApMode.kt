@@ -86,14 +86,33 @@ internal class SurveyApMode(
             moving = null
             return
         }
-        val hit = ApLayoutOps.nearest(layout, x, y, touchRadiusPx(x, y))
-        if (hit != null) return edit(hit)
+        // A tap on an AP does nothing (editing is a long press), so a clumsy tap never adds a second one on top.
+        if (ApLayoutOps.nearest(layout, x, y, touchRadiusPx(x, y)) != null) return
         if (layout.aps.size >= ApLayoutOps.MAX_APS) {
             Toast.makeText(activity, activity.getString(R.string.aps_too_many, ApLayoutOps.MAX_APS), Toast.LENGTH_SHORT).show()
             return
         }
         // The first AP placed is taken for the router (it can be changed); the name can be edited by tapping it.
         change(ApLayoutOps.add(layout, x, y, router = layout.aps.isEmpty()))
+    }
+
+    /** A long press on an AP opens its menu. True when there was one (the press is consumed). */
+    fun hasOpenAps() = layout.aps.any { !it.radiosEdited && it.bssids.isEmpty() }
+
+    fun onLongPress(x: Float, y: Float): Boolean {
+        val hit = ApLayoutOps.nearest(layout, x, y, touchRadiusPx(x, y)) ?: return false
+        edit(hit)
+        return true
+    }
+
+    /**
+     * After readings exist, proposes the radios of the APs that have none (the user's choices are kept).
+     * [ssid] is the network being surveyed; [maxDistancePx] how far from an AP its radios can be heard strongest.
+     */
+    fun proposeRadios(scans: List<ScanPoint>, ssid: String, maxDistancePx: Float) {
+        if (scans.isEmpty() || layout.aps.none { !it.radiosEdited && it.bssids.isEmpty() }) return
+        val next = ApRadios.propose(layout, scans, ssid, maxDistancePx)
+        if (next != layout) change(next)
     }
 
     /** Adds an AP from outside (Home's *I placed it*): the recommended spot becomes an AP of the floor. */
@@ -141,10 +160,7 @@ internal class SurveyApMode(
         val scans = viewModel.screenState.value.scanPoints
         val nearest = scans.minByOrNull { Math.hypot((it.x - ap.x).toDouble(), (it.y - ap.y).toDouble()) }
         val heard = nearest?.wifiNetworks.orEmpty().sortedByDescending { it.level }.distinctBy { it.bssid.lowercase() }.take(MAX_CHOICES)
-        if (heard.isEmpty()) {
-            Toast.makeText(activity, R.string.aps_no_scans, Toast.LENGTH_LONG).show()
-            return
-        }
+        if (heard.isEmpty()) return typeRadios(ap)
         val labels = heard.map { "${it.ssid.ifBlank { "·" }} · ${it.bssid} · ${it.level} dBm" }.toTypedArray()
         val checked = BooleanArray(heard.size) { heard[it].bssid.lowercase() in ap.bssids }
         MaterialAlertDialogBuilder(activity)
@@ -156,11 +172,31 @@ internal class SurveyApMode(
                 val picked = heard.filterIndexed { i, _ -> checked[i] }.map { it.bssid.lowercase() }
                 change(ApLayoutOps.setBssids(layout, ap.id, ap.bssids.filter { it !in offered } + picked))
             }
+            .setNeutralButton(R.string.aps_radios_type) { _, _ -> typeRadios(ap) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Radios written by hand (one MAC per line or separated by commas): the only way before the first reading. */
+    private fun typeRadios(ap: ApMark) {
+        val input = EditText(activity).apply {
+            setText(ap.bssids.joinToString("\n"))
+            hint = activity.getString(R.string.aps_radios_hint)
+            minLines = 3
+        }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.aps_radios_title)
+            .setView(input)
+            .setPositiveButton(R.string.action_ok) { _, _ ->
+                val macs = input.text.toString().split('\n', ',', ';', ' ').map { it.trim().lowercase() }.filter { MAC.matches(it) }
+                change(ApLayoutOps.setBssids(layout, ap.id, macs))
+            }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
     private companion object {
-        const val MAX_CHOICES = 25
+        val MAC = Regex("([0-9a-f]{2}:){5}[0-9a-f]{2}")
+        const val MAX_CHOICES = 40
     }
 }

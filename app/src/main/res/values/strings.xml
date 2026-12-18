@@ -702,7 +702,7 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="picker_needs_scale">Set the plan\'s scale first (⋮ menu → Scale) to use the guided modes: Home, placing the APs and the house limits.</string>
     <string name="btn_project_defaults">Default settings for projects</string>
     <string name="home_best_moved">Recommended spot moved</string>
-    <string name="aps_status">Place the APs: tap the plan to add one, tap an AP to edit it (%1$d placed)</string>
+    <string name="aps_status">Place the APs: tap the plan to add one, long-press an AP to edit it (%1$d placed)</string>
     <string name="aps_status_moving">Tap the new place of the AP</string>
     <string name="aps_done">Done</string>
     <string name="aps_too_many">At most %1$d APs per plan</string>
@@ -714,7 +714,11 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="aps_radios">Radios (%1$d)…</string>
     <string name="aps_delete">Delete</string>
     <string name="aps_name_taken">That name is empty or already used</string>
-    <string name="aps_no_scans">Measure near this AP first: its radios are chosen from what was heard there.</string>
+    <string name="aps_no_scans">Radios can be typed now; after the first reading they are proposed</string>
     <string name="aps_radios_title">Radios of this AP</string>
     <string name="home_place_aps_hint">APs are placed in «Place the APs» (⋮ menu → Add a kind of measurement…); Home only recommends where the next one goes</string>
+    <string name="aps_radios_type">Type them</string>
+    <string name="aps_radios_hint">One MAC per line, e.g. aa:bb:cc:00:11:22</string>
+    <string name="action_rogue">Show foreign APs (rogue)</string>
+    <string name="rogue_needs_radios">Foreign APs can be told apart once your APs have their radios: edit an AP (long press in Place the APs) or measure first so they are proposed.</string>
 </resources>
