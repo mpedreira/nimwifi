@@ -896,4 +896,17 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="home_mixed_ask_title">The new access point</string>
     <string name="home_mixed_ask_message">In the Mixed mode, how will the new AP connect? Wired needs Ethernet where it goes; wireless needs a good link to another AP.</string>
     <string name="home_mixed_ask_later">Later (planned as wireless)</string>
+    <string name="action_rogue_list">Foreign APs: list…</string>
+    <string name="rogue_list_none">No foreign radios at %1$d dBm or more.</string>
+    <string name="rogue_list_intro">%1$d foreign radios heard at %2$d dBm or more (they belong to none of your placed APs):</string>
+    <string name="rogue_list_own">⚠ %1$d have the name of YOUR network without being one of your placed APs: usually an AP of yours that was never placed (place it and tick its radios).</string>
+    <string name="rogue_list_item">%1$s · %2$s ch %3$s · best %4$d dBm · in %5$d points · %6$s</string>
+    <string name="rogue_hidden">(hidden)</string>
+    <string name="rogue_list_more">…and %1$d more.</string>
+    <string name="config_rogue_header">Foreign APs (rogue)</string>
+    <string name="config_rogue_hint">The radios you hear that belong to none of your placed APs (neighbours, an AP of yours you never placed, an intruder). It needs your APs to have their radios, and uses the layout of the APs in force when each reading was taken.</string>
+    <string name="config_rogue_show">Show them on the plan</string>
+    <string name="config_rogue_min">Weakest signal that counts: %1$d dBm</string>
+    <string name="config_rogue_min_label">Weakest foreign signal that counts (dBm)</string>
+    <string name="config_rogue_own">Tell apart radios with the name of my own network</string>
 </resources>

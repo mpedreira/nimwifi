@@ -125,6 +125,7 @@ class PointsOverlayView @JvmOverloads constructor(
     private var rogueSpots: List<RogueAps.Spot> = emptyList()
     private val rogueFill = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
     private val rogueRing = Paint().apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 2f * density; isAntiAlias = true }
+    private val rogueOwnRing = Paint().apply { color = Color.rgb(200, 30, 30); style = Paint.Style.STROKE; strokeWidth = 3f * density; isAntiAlias = true }
     private val rogueText = Paint().apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 9f * density; isFakeBoldText = true; isAntiAlias = true }
 
     /** The strongest foreign (rogue) radio heard at each point, drawn as a dot with its level; empty hides it. */
@@ -698,6 +699,8 @@ class PointsOverlayView @JvmOverloads constructor(
             rogueFill.color = SurveyGuide.rssiColor(r.bestDbm)
             canvas.drawCircle(t[0], t[1], radius, rogueFill)
             canvas.drawCircle(t[0], t[1], radius, rogueRing)
+            // A foreign radio with the name of YOUR network (usually an AP of yours that was never placed): a second, red ring.
+            if (r.kind == RogueAps.Kind.SAME_NETWORK_UNPLACED) canvas.drawCircle(t[0], t[1], radius + 4f * density, rogueOwnRing)
             canvas.drawText(r.bestDbm.toString(), t[0], t[1] - (rogueText.ascent() + rogueText.descent()) / 2f, rogueText)
         }
 

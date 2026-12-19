@@ -114,8 +114,27 @@ class SurveyActivity : AppCompatActivity() {
         apMode.proposeRadios(state.scanPoints, ssid, reach)
     }
 
-    /** *Rogue APs* on the plan: the foreign radios heard at each point (needs the APs' radios). */
-    private var showRogue = false
+    /** The network being surveyed, for telling a foreign radio with its name from a neighbour's. Blank when that is switched off. */
+    private fun rogueOwnSsid(state: SurveyScreenState): String =
+        if (surveyGuideStore.rogueFlagOwnNetwork()) (homeMode.network() ?: mapSsid(state)).orEmpty() else ""
+
+    /** The foreign radios of the floor: the ones that own the network's name first, then the strongest, with channel and where they are heard. */
+    private fun showRogueList() {
+        val state = viewModel.screenState.value
+        if (!RogueAps.available(apMode.history)) return Toast.makeText(this, R.string.rogue_needs_radios, Toast.LENGTH_LONG).show()
+        val radios = RogueAps.radios(state.scanPoints, apMode.history, surveyGuideStore.rogueMinDbm(), rogueOwnSsid(state))
+        if (radios.isEmpty()) return Toast.makeText(this, getString(R.string.rogue_list_none, surveyGuideStore.rogueMinDbm()), Toast.LENGTH_LONG).show()
+        val lines = mutableListOf(getString(R.string.rogue_list_intro, radios.size, surveyGuideStore.rogueMinDbm()))
+        val own = radios.filter { it.kind == RogueAps.Kind.SAME_NETWORK_UNPLACED }
+        if (own.isNotEmpty()) lines += getString(R.string.rogue_list_own, own.size)
+        radios.take(MAX_ROGUE_LISTED).forEach { r ->
+            val mark = if (r.kind == RogueAps.Kind.SAME_NETWORK_UNPLACED) "⚠ " else ""
+            lines += mark + getString(R.string.rogue_list_item, r.ssid.ifBlank { getString(R.string.rogue_hidden) }, r.band?.let(WifiBands::label) ?: "?", r.channel?.toString() ?: "?", r.bestDbm, r.points, r.bssid)
+        }
+        if (radios.size > MAX_ROGUE_LISTED) lines += getString(R.string.rogue_list_more, radios.size - MAX_ROGUE_LISTED)
+        MaterialAlertDialogBuilder(this).setTitle(R.string.action_rogue_list).setMessage(lines.joinToString("\n"))
+            .setPositiveButton(R.string.home_result_close, null).show()
+    }
 
     /** The full settings screen, of this project (its own options over the defaults) and the general ones. */
     private fun openConfiguration() {
@@ -124,6 +143,7 @@ class SurveyActivity : AppCompatActivity() {
 
     /** The menu's ticks follow the settings screen (GPS, points coloured by verdict). */
     private fun syncOptionChecks() {
+        binding.surveyToolbar.menu.findItem(R.id.action_rogue)?.isChecked = surveyGuideStore.rogueEnabled()
         binding.surveyToolbar.menu.findItem(R.id.action_record_gps)?.isChecked = surveyGuideStore.recordGps()
         binding.surveyToolbar.menu.findItem(R.id.action_points_by_verdict)?.isChecked = surveyGuideStore.pointsByVerdict()
     }
@@ -660,21 +680,18 @@ class SurveyActivity : AppCompatActivity() {
                     true
                 }
                 R.id.action_rogue -> {
-                    if (!RogueAps.available(apMode.layout)) {
+                    if (!RogueAps.available(apMode.history)) {
                         Toast.makeText(this, R.string.rogue_needs_radios, Toast.LENGTH_LONG).show()
                     } else {
-                        showRogue = !showRogue
-                        item.isChecked = showRogue
+                        val on = !surveyGuideStore.rogueEnabled()
+                        surveyGuideStore.setRogueEnabled(on)
+                        item.isChecked = on
                         renderMap(viewModel.screenState.value)
                     }
                     true
                 }
-                R.id.action_ap_versions -> {
-                    apMode.showVersions()
-                    true
-                }
-                R.id.action_compare -> {
-                    measurements.chooseComparison()
+                R.id.action_rogue_list -> {
+                    showRogueList()
                     true
                 }
                 R.id.action_modes -> {
@@ -1215,7 +1232,9 @@ class SurveyActivity : AppCompatActivity() {
             moved = !homeOn && state.movedSuggestion != null
         )
         binding.pointsOverlay.setAps(apMode.dots())
-        binding.pointsOverlay.setRogue(if (showRogue && RogueAps.available(apMode.layout)) RogueAps.spots(state.scanPoints, apMode.layout) else emptyList())
+        binding.pointsOverlay.setRogue(
+            if (surveyGuideStore.rogueEnabled() && RogueAps.available(apMode.history)) RogueAps.spots(state.scanPoints, apMode.history, surveyGuideStore.rogueMinDbm(), rogueOwnSsid(state)) else emptyList()
+        )
         binding.pointsOverlay.setReconfig(if (homeOn) homeMode.moveFrom else null, if (homeOn) homeMode.improvedCells else emptyList(), if (homeOn) homeMode.regressedCells else emptyList(), homeMode.zoneCellPx)
         binding.pointsOverlay.setHomeZone(if (homeOn) homeMode.zone else emptyList(), homeMode.zoneCellPx, if (homeOn) homeMode.shownBest else null)
         binding.pointsOverlay.setHomeArea(if (homeOn) homeMode.area else emptyList(), homeMode.areaCellPx)
@@ -2449,6 +2468,7 @@ class SurveyActivity : AppCompatActivity() {
 
     companion object {
         private const val POINT_TOUCH_RADIUS_DP = 20f
+        private const val MAX_ROGUE_LISTED = 25
         private const val AP_RADIO_REACH_METERS = 8.0
         /** The dragged point is drawn this far above the finger. */
         private const val DRAG_OFFSET_DP = 56f

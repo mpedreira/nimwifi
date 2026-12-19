@@ -12,6 +12,10 @@
         android:title="@string/action_rogue"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_rogue_list"
+        android:title="@string/action_rogue_list"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_modes"
         android:title="@string/action_modes"
         app:showAsAction="never" />

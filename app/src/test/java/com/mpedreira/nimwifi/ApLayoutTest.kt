@@ -124,13 +124,15 @@ class ApRadiosTest {
 }
 
 class RogueApsTest {
-    private fun net(ssid: String, bssid: String, level: Int) = WifiNetworkInfo(ssid, bssid, level, 2_437, "WPA2", emptyList(), "")
+    private fun net(ssid: String, bssid: String, level: Int, freq: Int = 2_437) = WifiNetworkInfo(ssid, bssid, level, freq, "WPA2", emptyList(), "")
     private val layout = ApLayoutOps.setBssids(ApLayoutOps.add(ApLayout(), 0f, 0f), "ap-1", listOf("aa:00:00:00:00:01"))
+    private val history = ApHistoryOps.initial(layout, "v1")
 
     @Test fun `without radios assigned nothing can be called foreign`() {
-        val bare = ApLayoutOps.add(ApLayout(), 0f, 0f)
-        assertFalse(RogueApsAvailable.of(bare))
+        val bare = ApHistoryOps.initial(ApLayoutOps.add(ApLayout(), 0f, 0f), "v1")
+        assertFalse(RogueAps.available(bare))
         assertTrue(RogueAps.spots(listOf(ScanPoint(1, 5f, 5f, listOf(net("Vecino", "cc:00:00:00:00:01", -50)), pointId = "p")), bare).isEmpty())
+        assertTrue(RogueAps.radios(listOf(ScanPoint(1, 5f, 5f, listOf(net("Vecino", "cc:00:00:00:00:01", -50)), pointId = "p")), bare).isEmpty())
     }
 
     @Test fun `the strongest foreign radio of each point is reported and mine are ignored`() {
@@ -138,7 +140,7 @@ class RogueApsTest {
             ScanPoint(1, 10f, 10f, listOf(net("Casa", "aa:00:00:00:00:01", -40), net("Vecino", "cc:00:00:00:00:01", -70), net("Otro", "dd:00:00:00:00:01", -62)), pointId = "p1"),
             ScanPoint(2, 20f, 20f, listOf(net("Casa", "AA:00:00:00:00:01", -45)), pointId = "p2")
         )
-        val spots = RogueAps.spots(scans, layout)
+        val spots = RogueAps.spots(scans, history)
         assertEquals(1, spots.size)
         assertEquals(-62, spots[0].bestDbm)
         assertEquals("Otro", spots[0].ssid)
@@ -150,8 +152,46 @@ class RogueApsTest {
             ScanPoint(1, 10f, 10f, listOf(net("Vecino", "cc:00:00:00:00:01", -50)), pointId = "p1"),
             ScanPoint(9, 10f, 10f, listOf(net("Casa", "aa:00:00:00:00:01", -40)), pointId = "p1")
         )
-        assertTrue(RogueAps.spots(scans, layout).isEmpty())
+        assertTrue(RogueAps.spots(scans, history).isEmpty())
+    }
+
+    @Test fun `a radio weaker than the minimum is not counted`() {
+        val scans = listOf(ScanPoint(1, 10f, 10f, listOf(net("Lejos", "cc:00:00:00:00:09", -92), net("Cerca", "cc:00:00:00:00:08", -60)), pointId = "p1"))
+        assertEquals(listOf("cc:00:00:00:00:08"), RogueAps.radios(scans, history, minDbm = -85).map { it.bssid })
+        assertEquals(2, RogueAps.radios(scans, history, minDbm = -95).size)
+    }
+
+    @Test fun `a radio with the name of my network that no placed AP owns is told apart and listed first`() {
+        val scans = listOf(
+            ScanPoint(1, 10f, 10f, listOf(net("Vecino", "cc:00:00:00:00:01", -50), net("Casa", "ee:00:00:00:00:07", -66)), pointId = "p1"),
+            ScanPoint(2, 30f, 10f, listOf(net("Casa", "ee:00:00:00:00:07", -58)), pointId = "p2")
+        )
+        val radios = RogueAps.radios(scans, history, ownSsid = "Casa")
+        assertEquals("ee:00:00:00:00:07", radios.first().bssid)
+        assertEquals(RogueAps.Kind.SAME_NETWORK_UNPLACED, radios.first().kind)
+        assertEquals(2, radios.first().points)
+        assertEquals(-58, radios.first().bestDbm)
+        assertEquals("2.4", radios.first().band)
+        assertEquals(6, radios.first().channel)
+        // The spot says so too, even though the neighbour is stronger at the first point.
+        val spot = RogueAps.spots(scans, history, ownSsid = "Casa").first { it.x == 10f }
+        assertEquals(RogueAps.Kind.SAME_NETWORK_UNPLACED, spot.kind)
+        assertEquals(-66, spot.bestDbm)
+        // Telling them apart can be switched off.
+        assertTrue(RogueAps.radios(scans, history).all { it.kind == RogueAps.Kind.OTHER_NETWORK })
+    }
+
+    @Test fun `a radio is mine or foreign according to the layout in force when the scan was taken`() {
+        val day = 86_400_000L
+        // The router had radio :01 until day 10, then it was replaced by a unit with radio :02.
+        var h = ApHistoryOps.initial(layout, "v1")
+        val swapped = ApLayoutOps.setBssids(h.current, "ap-1", listOf("aa:00:00:00:00:02"))
+        h = ApHistoryOps.newVersion(h, swapped, 10 * day, "unit replaced", "v2", 20 * day)!!
+        val early = ScanPoint(2 * day, 10f, 10f, listOf(net("Casa", "aa:00:00:00:00:01", -40), net("Casa", "aa:00:00:00:00:02", -45)), pointId = "e")
+        val late = ScanPoint(15 * day, 20f, 10f, listOf(net("Casa", "aa:00:00:00:00:01", -40), net("Casa", "aa:00:00:00:00:02", -45)), pointId = "l")
+        // Early on :02 was somebody else's; later :01 is the stranger.
+        assertEquals(listOf("aa:00:00:00:00:02"), RogueAps.radios(listOf(early), h).map { it.bssid })
+        assertEquals(listOf("aa:00:00:00:00:01"), RogueAps.radios(listOf(late), h).map { it.bssid })
     }
 }
 
-private object RogueApsAvailable { fun of(l: ApLayout) = RogueAps.available(l) }

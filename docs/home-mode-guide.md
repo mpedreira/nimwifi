@@ -65,8 +65,7 @@ The layout of the APs has a **history**, with a date for each change. When you o
 Moving or renaming an AP keeps it the same AP; a deleted AP's number is never given to another. The plan draws the layout that was in force for the layer you are looking at. A project from before versions has one layout whose past is unknown (the app says so and does not invent dates). A comparison says which APs moved, were added or removed between the two dates, and warns if a measurement was taken across a change.
 
 The APs are drawn on the plan in every mode and exported (`wiprober-aps.json`).
-**Foreign APs**: menu → *Show foreign APs (rogue)* shows, at every measured point, the strongest radio that belongs to none of
-your APs (neighbours, an AP of yours you have not placed, an intruder). It needs the radios of your APs.
+**Foreign APs**: menu → *Show foreign APs (rogue)* shows, at every measured point, the strongest radio that belongs to none of your APs *as they were when the reading was taken* (neighbours, an AP of yours you have not placed, an intruder), and *Foreign APs: list…* lists them with network, channel, best signal and where they are heard. It needs the radios of your APs. In the configuration (*Foreign APs (rogue)*) you set the weakest signal that counts (−85 dBm by default) and whether radios with the name of **your own network** are told apart: those are flagged (red ring, first in the list), because they are usually an AP of yours that was never placed.
 
 ## Home mode
 

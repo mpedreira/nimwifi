@@ -143,23 +143,74 @@ object ApRadios {
  * them nothing can be called foreign, so [available] is false. Pure, tested on the JVM.
  */
 object RogueAps {
-    /** What is heard at one measured point: the strongest foreign radio, how many there are and which network. */
-    data class Spot(val x: Float, val y: Float, val bestDbm: Int, val radios: Int, val ssid: String)
+    const val DEFAULT_MIN_DBM = -85
+    const val MIN_ALLOWED_DBM = -100
+    const val MAX_ALLOWED_DBM = -40
 
+    /** What a foreign radio is: another network's (a neighbour, a rogue), or one with the name of **your** network that no placed AP owns. */
+    enum class Kind { OTHER_NETWORK, SAME_NETWORK_UNPLACED }
+
+    /** What is heard at one measured point: the strongest foreign radio, how many there are and which network. */
+    data class Spot(val x: Float, val y: Float, val bestDbm: Int, val radios: Int, val ssid: String, val kind: Kind = Kind.OTHER_NETWORK)
+
+    /** One foreign radio over the whole floor: where it is heard and how strongly. */
+    data class Radio(
+        val bssid: String, val ssid: String, val band: String?, val channel: Int?,
+        val points: Int, val bestDbm: Int, val kind: Kind
+    )
+
+    /** The radios of the APs placed in [layout]. */
     fun mine(layout: ApLayout): Set<String> = layout.aps.flatMapTo(HashSet()) { it.bssids }
 
     /** Foreign radios can only be told apart once at least one AP has its radios. */
     fun available(layout: ApLayout) = mine(layout).isNotEmpty()
 
+    fun available(history: ApHistory) = history.versions.any { available(it.layout) }
+
+    private fun latestPerPoint(scans: List<ScanPoint>) =
+        scans.groupBy { it.pointId ?: "${it.x}-${it.y}" }.values.mapNotNull { it.maxByOrNull { s -> s.timestamp } }
+
+    /**
+     * What is foreign at each scan: radios that belong to none of the APs **in force when the scan was taken** (so a radio that
+     * was yours then is not foreign now, and the other way round), heard at [minDbm] or more. [ownSsid] is the network being
+     * surveyed: a foreign radio with its name is told apart (it is usually one of your APs that was never placed).
+     */
+    private fun foreignAt(scan: ScanPoint, history: ApHistory, minDbm: Int): List<WifiNetworkInfo> {
+        val own = mine(history.layoutAt(scan.timestamp))
+        return scan.wifiNetworks.filter { it.level >= minDbm && it.bssid.lowercase() !in own }
+    }
+
+    private fun kind(n: WifiNetworkInfo, ownSsid: String) =
+        if (ownSsid.isNotBlank() && n.ssid == ownSsid) Kind.SAME_NETWORK_UNPLACED else Kind.OTHER_NETWORK
+
     /** One spot per measured point (its latest scan) that hears at least one foreign radio. */
-    fun spots(scans: List<ScanPoint>, layout: ApLayout): List<Spot> {
-        val own = mine(layout)
-        if (own.isEmpty()) return emptyList()
-        val latest = scans.groupBy { it.pointId ?: "${it.x}-${it.y}" }.values.mapNotNull { it.maxByOrNull { s -> s.timestamp } }
-        return latest.mapNotNull { scan ->
-            val foreign = scan.wifiNetworks.filter { it.bssid.lowercase() !in own }
+    fun spots(scans: List<ScanPoint>, history: ApHistory, minDbm: Int = DEFAULT_MIN_DBM, ownSsid: String = ""): List<Spot> {
+        if (!available(history)) return emptyList()
+        return latestPerPoint(scans).mapNotNull { scan ->
+            val foreign = foreignAt(scan, history, minDbm)
             val best = foreign.maxByOrNull { it.level } ?: return@mapNotNull null
-            Spot(scan.x, scan.y, best.level, foreign.map { it.bssid.lowercase() }.distinct().size, best.ssid)
+            // A radio with the name of your own network is the one that matters most: it makes the spot say so even if a neighbour is stronger.
+            val unplaced = foreign.filter { kind(it, ownSsid) == Kind.SAME_NETWORK_UNPLACED }.maxByOrNull { it.level }
+            val shown = unplaced ?: best
+            Spot(scan.x, scan.y, shown.level, foreign.map { it.bssid.lowercase() }.distinct().size, shown.ssid, kind(shown, ownSsid))
         }
+    }
+
+    /** The foreign radios of the whole floor, strongest first, with where and how strongly each is heard. */
+    fun radios(scans: List<ScanPoint>, history: ApHistory, minDbm: Int = DEFAULT_MIN_DBM, ownSsid: String = ""): List<Radio> {
+        if (!available(history)) return emptyList()
+        class Acc(val first: WifiNetworkInfo, val points: MutableSet<String> = HashSet(), var best: Int = Int.MIN_VALUE)
+        val by = LinkedHashMap<String, Acc>()
+        for (scan in latestPerPoint(scans)) {
+            val id = scan.pointId ?: "${scan.x}-${scan.y}"
+            for (n in foreignAt(scan, history, minDbm)) {
+                val a = by.getOrPut(n.bssid.lowercase()) { Acc(n) }
+                a.points += id
+                if (n.level > a.best) a.best = n.level
+            }
+        }
+        return by.map { (bssid, a) ->
+            Radio(bssid, a.first.ssid, WifiBands.of(a.first.frequency), WifiChannels.channel(a.first.frequency), a.points.size, a.best, kind(a.first, ownSsid))
+        }.sortedWith(compareBy<Radio>({ it.kind != Kind.SAME_NETWORK_UNPLACED }, { -it.bestDbm }))
     }
 }

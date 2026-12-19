@@ -59,8 +59,8 @@ La distribución de los APs tiene un **histórico**, con fecha para cada cambio.
 Mover o renombrar un AP lo deja siendo el mismo AP; el número de un AP borrado no se da a otro. El plano dibuja la distribución que estaba en vigor para la capa que miras. Un proyecto anterior a las versiones tiene una distribución de pasado desconocido (la app lo dice y no inventa fechas). Una comparación dice qué APs se movieron, se añadieron o se quitaron entre las dos fechas, y avisa si una medición se hizo a caballo de un cambio.
 
 Los APs se dibujan en el plano en todos los modos y se exportan (`wiprober-aps.json`).
-**APs ajenos**: menú → *Ver APs ajenos (rogue)* muestra, en cada punto medido, el radio más fuerte que no es de ninguno de tus APs (vecinos, un AP
-tuyo sin ubicar, un intruso). Necesita los radios de tus APs.
+**APs ajenos**: menú → *Ver APs ajenos (rogue)* muestra, en cada punto medido, el radio más fuerte que no es de ninguno de tus APs *tal y como estaban cuando se hizo la lectura* (vecinos, un AP
+tuyo sin ubicar, un intruso), y *APs ajenos: lista…* los lista con red, canal, mejor señal y dónde se oyen. Necesita los radios de tus APs. En la configuración (*APs ajenos (rogue)*) fijas la señal más débil que cuenta (−85 dBm por defecto) y si se distinguen los radios con el nombre de **tu propia red**: esos se señalan (anillo rojo, primeros de la lista), porque suelen ser un AP tuyo que nunca ubicaste.
 
 ## Modo Casa
 

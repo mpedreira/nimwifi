@@ -90,6 +90,7 @@ class ConfigurationActivity : AppCompatActivity() {
 
         measurementSection(content)
         optimizationSection(content)
+        rogueSection(content)
         performanceSection(content)
 
         content.addView(note(getString(R.string.config_screen_hint)))
@@ -237,6 +238,27 @@ class ConfigurationActivity : AppCompatActivity() {
                 throw ConfigException(getString(R.string.guide_custom_invalid, WifiOptimization.MIN_BACKHAUL_DBM, WifiOptimization.MAX_BACKHAUL_DBM))
             }
             guideStore.saveOptimization(opt.copy(backhaulMinDbm = dbm))
+        }
+    }
+
+    /** Foreign (rogue) APs: show them, how weak a signal still counts, and whether radios with your network's name are told apart. */
+    private fun rogueSection(content: LinearLayout) {
+        content.addView(header(getString(R.string.config_rogue_header)))
+        content.addView(note(getString(R.string.config_rogue_hint)))
+        content.addView(switchRow(getString(R.string.config_rogue_show), guideStore.rogueEnabled()) { guideStore.setRogueEnabled(it) })
+        content.addView(row(getString(R.string.config_rogue_min, guideStore.rogueMinDbm()), getString(R.string.config_edit) to { editRogueMin() }))
+        content.addView(switchRow(getString(R.string.config_rogue_own), guideStore.rogueFlagOwnNetwork()) { guideStore.setRogueFlagOwnNetwork(it) })
+    }
+
+    private fun editRogueMin() {
+        val form = Form()
+        val field = form.text(getString(R.string.config_rogue_min_label), guideStore.rogueMinDbm().toString())
+        form.show(getString(R.string.config_rogue_min_label)) {
+            val dbm = field.value().toIntOrNull()?.let { if (it > 0) -it else it }
+            if (dbm == null || dbm !in RogueAps.MIN_ALLOWED_DBM..RogueAps.MAX_ALLOWED_DBM) {
+                throw ConfigException(getString(R.string.guide_custom_invalid, RogueAps.MIN_ALLOWED_DBM, RogueAps.MAX_ALLOWED_DBM))
+            }
+            guideStore.setRogueMinDbm(dbm)
         }
     }
 

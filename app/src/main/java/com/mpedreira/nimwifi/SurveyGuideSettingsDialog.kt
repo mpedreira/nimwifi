@@ -33,6 +33,14 @@ class SurveyGuideSettingsStore(context: Context, projectId: String? = null) {
 
     private fun putBool(key: String, v: Boolean) = prefs.edit { putBoolean(scoped(key) ?: key, v) }
 
+    /** *Foreign APs*: show them on the plan, the weakest signal that counts, and whether radios with your own network's name are told apart. */
+    fun rogueEnabled(): Boolean = bool(ROGUE_ENABLED, false)
+    fun setRogueEnabled(v: Boolean) = putBool(ROGUE_ENABLED, v)
+    fun rogueMinDbm(): Int = (int(ROGUE_MIN) ?: RogueAps.DEFAULT_MIN_DBM).coerceIn(RogueAps.MIN_ALLOWED_DBM, RogueAps.MAX_ALLOWED_DBM)
+    fun setRogueMinDbm(v: Int) { prefs.edit { putInt(scoped(ROGUE_MIN) ?: ROGUE_MIN, v.coerceIn(RogueAps.MIN_ALLOWED_DBM, RogueAps.MAX_ALLOWED_DBM)) } }
+    fun rogueFlagOwnNetwork(): Boolean = bool(ROGUE_OWN, true)
+    fun setRogueFlagOwnNetwork(v: Boolean) = putBool(ROGUE_OWN, v)
+
     /** The Wi-Fi optimization options (profile, connection mode, backhaul), the project's over the defaults. */
     fun optimization(): WifiOptimization = WifiOptimization(
         profile = OptimizationProfile.of(string(OPT_PROFILE)),
@@ -124,6 +132,9 @@ class SurveyGuideSettingsStore(context: Context, projectId: String? = null) {
     fun setMeasureWithPerformance(value: Boolean) = putBool(MEASURE_PERF, value)
 
     private companion object {
+        const val ROGUE_ENABLED = "rogue_enabled"
+        const val ROGUE_MIN = "rogue_min_dbm"
+        const val ROGUE_OWN = "rogue_flag_own"
         const val OPT_PROFILE = "opt_profile"
         const val OPT_CONNECTION = "opt_connection"
         const val OPT_BACKHAUL_BAND = "opt_backhaul_band"

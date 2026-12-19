@@ -896,4 +896,17 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="home_mixed_ask_title">El punto de acceso nuevo</string>
     <string name="home_mixed_ask_message">En el modo Mixto, ¿cómo se conectará el AP nuevo? Cableado necesita Ethernet donde vaya; inalámbrico necesita un buen enlace con otro AP.</string>
     <string name="home_mixed_ask_later">Luego (se planifica como inalámbrico)</string>
+    <string name="action_rogue_list">APs ajenos: lista…</string>
+    <string name="rogue_list_none">No hay radios ajenos a %1$d dBm o más.</string>
+    <string name="rogue_list_intro">%1$d radios ajenos oídos a %2$d dBm o más (no son de ninguno de tus APs ubicados):</string>
+    <string name="rogue_list_own">⚠ %1$d tienen el nombre de TU red sin ser de tus APs ubicados: suele ser un AP tuyo que nunca ubicaste (ubícalo y marca sus radios).</string>
+    <string name="rogue_list_item">%1$s · %2$s canal %3$s · mejor %4$d dBm · en %5$d puntos · %6$s</string>
+    <string name="rogue_hidden">(oculta)</string>
+    <string name="rogue_list_more">…y %1$d más.</string>
+    <string name="config_rogue_header">APs ajenos (rogue)</string>
+    <string name="config_rogue_hint">Los radios que oyes y no son de ninguno de tus APs ubicados (vecinos, un AP tuyo que nunca ubicaste, un intruso). Necesita que tus APs tengan sus radios, y usa la distribución de los APs en vigor cuando se hizo cada lectura.</string>
+    <string name="config_rogue_show">Mostrarlos en el plano</string>
+    <string name="config_rogue_min">Señal más débil que cuenta: %1$d dBm</string>
+    <string name="config_rogue_min_label">Señal ajena más débil que cuenta (dBm)</string>
+    <string name="config_rogue_own">Distinguir los radios con el nombre de mi propia red</string>
 </resources>
