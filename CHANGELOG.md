@@ -20,9 +20,6 @@ A minor version in four parts: **Wi-Fi optimization** (profiles, connection mode
 - In **Mixed** mode, *Place a new access point* asks once how the new AP will connect (wired: no wireless link required, the place needs Ethernet; wireless: the link is estimated); until then it is planned as wireless, the stricter case.
 - *Place the recommended AP* in Home records a **new version of the layout** (confirmed, with its date).
 
-### Fixed
-- Several "Unreleased" notes of this version were never written to this file (a failed replace); this section is the complete list.
-
 ## 5.3.0 — 2026-12-18
 
 A minor version: **layers** listed under the floor selector (new and delete there), **compare from the projects screen**, Stop-and-Go without a question at each point and the Internet test server shown in the settings. Results format unchanged. **Not tried on a device yet**: see the release notes.
