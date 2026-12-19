@@ -73,7 +73,7 @@ your APs (neighbours, an AP of yours you have not placed, an intruder). It needs
 Home measures where the app asks and recommends **where the next AP should go**. It does not place anything itself:
 the APs are placed with *Place the APs*.
 
-1. **The router.** Home starts from the router you placed. If there is none, it sends you to *Place the APs* and
+1. **The router.** Home works from the APs you placed in *Place the APs* (one inventory: it keeps no list of its own). It starts from the router you placed; **if the router already has its radios and the network is known, there is nothing to mark or scan**. If there is none, it sends you to *Place the APs* and
    brings you back when you press *Done*. Stand next to the router and press **Scan here**: the app learns your
    network from that scan (it asks which one if it cannot tell) and which radios are the router's.
 2. **Readings.** One highlighted ring at a time ("Reading 3 of 10"). Walk to it and press **Measure here**. A tap on
@@ -101,6 +101,8 @@ Choosing **Home** opens three ways on: **Place a new access point** (the flow ab
 - **Judging it**: when they are all measured, *See the result of the move* compares the two measurements **on the physical points they share** (a share of points, never mixed with the estimated share of the house), sets the forecast against what was measured at those points, and concludes: **keep the new configuration**, **revert to the previous configuration** (a new version equal to the old one: the history of the move stays) or **more measurements required**. A gain in the band that matters never hides a serious loss in another. You can then repeat the process with another AP.
 
 **This is experimental.** The model cannot take one AP cleanly out of the signal of all of them, and it knows nothing about the walls at the new place, so the estimate is deliberately conservative; it is a hypothesis to check by measuring, not a radio simulation, and the result is only "validated" when you have measured again.
+
+In **Mixed** connection mode, *Place a new access point* asks once how the new AP will connect: wired (no wireless link is required; the place needs Ethernet) or wireless (the link is estimated). Until you say, it is planned as wireless, the stricter case. A band the phone **cannot scan** (6 GHz) is listed as unsupported and left out, which is not the same as a band that was not detected.
 
 ## Compare measurements
 

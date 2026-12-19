@@ -46,6 +46,8 @@ internal class SurveyHomeMode(
     private val apSpot: (id: String) -> HomeSpot?,
     /** The APs placed on the floor (the layout in force): *Reconfigure* works from them. */
     private val apsLayout: () -> ApLayout,
+    /** The radios learned by scanning at a node go to that AP of the inventory (the node id is the AP's; `router` is the router AP). */
+    private val setApRadios: (nodeId: String, bssids: List<String>) -> Unit,
     /** The name of an AP, for the sentences. */
     private val apName: (id: String) -> String,
     /** *I've moved the AP*: opens the placement with that AP already moved, as a new version; [done] runs when confirmed. */
@@ -130,7 +132,7 @@ internal class SurveyHomeMode(
     /** A floor was opened: pick up its session and start listening. */
     fun attach(projectDirectory: File, floorId: String) {
         jobs.forEach(Job::cancel)
-        val c = HomeModeController(viewModel, HomeSessionStore(projectDirectory), activity.lifecycleScope, params = homeParams, routerSpot = routerSpot, aps = apsLayout)
+        val c = HomeModeController(viewModel, HomeSessionStore(projectDirectory), activity.lifecycleScope, settingsParams = homeParams, routerSpot = routerSpot, aps = apsLayout, ssidHint = settingsSsid)
         controller = c
         c.open(floorId)
         jobs = listOf(
@@ -165,6 +167,9 @@ internal class SurveyHomeMode(
     fun paramsChanged() = controller?.paramsChanged()
 
     /** *Reconfigure my access points*: works from the APs already placed (those with radios), at the network of the settings. */
+    /** In Mixed mode, how the AP to be planned will connect. */
+    fun setNewApConnection(wired: Boolean) = controller?.setNewApConnection(wired)
+
     fun enterReconfigure(): Boolean {
         val c = controller ?: return false
         val ssid = (c.ui.value?.session?.ssid?.takeIf { it.isNotBlank() } ?: settingsSsid()).trim()
@@ -405,7 +410,7 @@ internal class SurveyHomeMode(
                     startMeasurement(activity.getString(R.string.home_check_measurement_name), layout) { baseline ->
                         // The measurement that was left was taken with these nodes (the new one is not in yet).
                         if (baseline != null) saveLayout(baseline, layout)
-                        if (baseline != null) controller?.checkStarted(baseline, at.x, at.y)
+                        if (baseline != null) controller?.checkStarted(baseline, at.x, at.y, apId)
                     }
                 }
             }
@@ -430,6 +435,7 @@ internal class SurveyHomeMode(
                 HomeRefusal.NO_ROUTER -> R.string.home_reconfigure_needs_aps
                 else -> R.string.home_reconfigure_needs_radios
             }, Toast.LENGTH_LONG).show()
+            is HomeModeController.Event.RadiosLearned -> setApRadios(event.nodeId, event.bssids)
             is HomeModeController.Event.LayoutChanged -> {
                 saveLayout(null, event.nodes.map { MeasurementNode(it.id, it.x, it.y, it.bssids) })
             }
@@ -460,6 +466,7 @@ internal class SurveyHomeMode(
         }
         r.priorityBandMissing?.let { lines += activity.getString(R.string.home_result_priority_missing, WifiBands.label(it)) }
         OptimizationText.backhaulNote(r.backhaul)?.let { lines += activity.getString(it) }
+        r.unsupported.forEach { lines += activity.getString(R.string.home_result_unsupported, WifiBands.label(it)) }
         r.notHeard.forEach { lines += activity.getString(R.string.home_result_not_heard, it) }
         r.notReady.forEach { lines += activity.getString(R.string.home_result_not_ready, it.band) }
         if (controller?.limits()?.first == null) lines += activity.getString(R.string.home_result_area_hint)

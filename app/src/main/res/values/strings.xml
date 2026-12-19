@@ -892,4 +892,8 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="validation_keep">Keep the new configuration</string>
     <string name="validation_revert">Revert to the previous configuration</string>
     <string name="validation_more">More measurements</string>
+    <string name="home_result_unsupported">%1$s: this phone cannot scan it, so it is left out (not the same as not detected).</string>
+    <string name="home_mixed_ask_title">The new access point</string>
+    <string name="home_mixed_ask_message">In the Mixed mode, how will the new AP connect? Wired needs Ethernet where it goes; wireless needs a good link to another AP.</string>
+    <string name="home_mixed_ask_later">Later (planned as wireless)</string>
 </resources>

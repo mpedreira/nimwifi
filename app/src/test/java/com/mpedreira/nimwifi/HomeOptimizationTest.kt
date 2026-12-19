@@ -179,4 +179,35 @@ class HomeOptimizationTest {
         val calm = MeshComparison.compare(before, MeshSet(ids.map { scan(it, 2, -56, -55) }))
         assertFalse(ComparisonWarning.BAND_REGRESSION in calm.warnings)
     }
+
+    // --- Mixed: how the new AP connects; and bands the phone cannot scan -------------------------------
+
+    @Test
+    fun inMixedTheNewApIsPlannedAsWirelessUntilTheUserSaysHowItWillConnect() {
+        val house = long(12, true)
+        val mixed = effective(connection = ConnectionMode.MIXED)
+        assertEquals(BackhaulNote.MIXED_ASSUMED_WIRELESS, (advise(house, mixed) as HomeRecommendation).backhaul)
+        // Said wired: no wireless link is required and the place needs Ethernet.
+        val wired = advise(long(12, true), mixed.copy(newNodeWired = true, connectionChosen = true)) as HomeRecommendation
+        assertEquals(BackhaulNote.WIRED_NEEDS_ETHERNET, wired.backhaul)
+        assertNull(wired.linkDbm)
+        // Said wireless: the link is estimated and no longer called an assumption.
+        val wireless = advise(long(12, true), mixed.copy(newNodeWired = false, connectionChosen = true)) as HomeRecommendation
+        assertEquals(BackhaulNote.ESTIMATED, wireless.backhaul)
+    }
+
+    @Test
+    fun aBandThePhoneCannotScanIsToldApartFromOneThatWasNotDetected() {
+        val house = long(13, true)
+        // 6 GHz is not supported by the phone; 2.4 GHz is supported but nobody heard it in this run.
+        val p = effective().copy(unsupportedBands = setOf("6"))
+        val advice = advise(house, p, bands = setOf("5")) as HomeRecommendation
+        assertEquals(listOf("6"), advice.unsupported)
+        assertEquals(listOf("2.4"), advice.notHeard)
+        assertEquals(100.0, advice.bands.sumOf { it.weightPct }, 0.01)
+        // Without the declaration, 6 GHz would just be «not detected».
+        val plain = advise(long(13, true), effective(), bands = setOf("5")) as HomeRecommendation
+        assertTrue(plain.unsupported.isEmpty())
+        assertEquals(listOf("2.4", "6"), plain.notHeard)
+    }
 }

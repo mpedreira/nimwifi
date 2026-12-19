@@ -38,7 +38,7 @@ class HomeModeControllerTest {
     private var routerAt: HomeSpot? = null
 
     private fun controller(vm: MainViewModel, dir: File = folder.root): HomeModeController {
-        val c = HomeModeController(vm, HomeSessionStore(dir), scope, computeOn = Dispatchers.Unconfined, params = { currentParams }, routerSpot = { routerAt })
+        val c = HomeModeController(vm, HomeSessionStore(dir), scope, computeOn = Dispatchers.Unconfined, settingsParams = { currentParams }, routerSpot = { routerAt })
         scope.launch { vm.screenState.collect { c.onState(it) } }
         scope.launch { c.events.collect { events += it } }
         c.open("floor-1")

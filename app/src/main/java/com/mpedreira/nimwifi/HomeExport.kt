@@ -24,7 +24,8 @@ object HomeExport {
     const val FILE_NAME = "wiprober-home.json"
 
     /** One floor as it is exported: the session of home mode, if any, and the measurement in force. */
-    class FloorInput(val floor: FloorExportSnapshot, val session: HomeSession?, val measurement: MeasurementMeta?)
+    /** [apHistory]: the floor's AP inventory over time; the nodes of a measurement are read from it (the copy saved with the measurement is only a fallback). */
+    class FloorInput(val floor: FloorExportSnapshot, val session: HomeSession?, val measurement: MeasurementMeta?, val apHistory: ApHistory? = null)
 
     /** Null when no floor has home data (then there is no file). */
     fun build(esxFileName: String, generatedAt: Long, floors: List<FloorInput>, params: HomeParams = HomeParams()): JsonObject? {
@@ -41,8 +42,21 @@ object HomeExport {
 
     fun toBytes(json: JsonObject): ByteArray = json.toString().toByteArray(StandardCharsets.UTF_8)
 
-    /** The layout of a measurement: the one saved with it, else (the live floor) the nodes of the session. */
+    /**
+     * The nodes of a measurement: the APs of the floor's inventory (with their radios) in force when it was taken; failing that,
+     * the layout saved with the measurement, else (the live floor) the nodes of the session.
+     */
     private fun nodesOf(input: FloorInput): List<HomeNodeMark> {
+        val survey = input.floor.survey
+        val history = input.apHistory
+        if (history != null && history.hasAps) {
+            val (_, end) = ApHistoryOps.spanOf(
+                input.measurement?.createdAt,
+                survey.scanPoints.map { it.timestamp } + survey.continuousScanSessions.flatMap { listOf(it.startTime, it.endTime).filter { t -> t > 0 } }
+            )
+            val fromInventory = history.nodesAt(end).map { HomeNodeMark(it.id, it.x, it.y, it.bssids) }
+            if (fromInventory.isNotEmpty()) return fromInventory
+        }
         val saved = input.measurement?.nodes.orEmpty().map { HomeNodeMark(it.id, it.x, it.y, it.bssids) }
         return saved.takeIf { it.isNotEmpty() } ?: input.session?.nodes.orEmpty().filter { it.known }
     }
@@ -204,6 +218,7 @@ object HomeExport {
         } })
         add("notHeard", JsonArray().also { a -> r.notHeard.forEach { a.add(JsonPrimitive(it)) } })
         add("notReady", JsonArray().also { a -> r.notReady.forEach { a.add(JsonPrimitive(it)) } })
+        add("unsupported", JsonArray().also { a -> r.unsupported.forEach { a.add(JsonPrimitive(it)) } })
     }
 
     private fun recommendation(input: FloorInput, nodes: List<HomeNodeMark>, params: HomeParams): com.google.gson.JsonElement {
@@ -251,6 +266,7 @@ object HomeExport {
                     })
                 } })
                 add("notHeard", JsonArray().also { a -> advice.notHeard.forEach { a.add(JsonPrimitive(it)) } })
+                add("unsupported", JsonArray().also { a -> advice.unsupported.forEach { a.add(JsonPrimitive(it)) } })
                 add("notReady", JsonArray().also { a -> advice.notReady.forEach { a.add(JsonPrimitive(it.band)) } })
             }
         }

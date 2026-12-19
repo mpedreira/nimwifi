@@ -68,6 +68,13 @@ data class ApHistory(
     }
 
     val hasAps: Boolean get() = versions.any { it.layout.aps.isNotEmpty() }
+
+    /**
+     * The nodes (the APs whose radios are known) of the layout in force at [instant]: what a measurement was taken with,
+     * read from the one inventory rather than kept apart per measurement. Empty when none has radios.
+     */
+    fun nodesAt(instant: Long?): List<MeasurementNode> =
+        layoutAt(instant).aps.filter { it.bssids.isNotEmpty() }.map { MeasurementNode(it.id, it.x, it.y, it.bssids) }
 }
 
 /** Edits of an [ApHistory]. Pure: each call returns a new history. */

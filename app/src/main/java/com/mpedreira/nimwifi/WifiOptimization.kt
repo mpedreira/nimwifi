@@ -90,7 +90,7 @@ object EffectiveHomeParams {
     /** A wireless link whose topology is unknown must clear the threshold by this much more. */
     const val UNKNOWN_MARGIN_DB = 3
 
-    fun from(guide: SurveyGuideSettings, optimization: WifiOptimization, base: HomeParams = HomeParams()): HomeParams {
+    fun from(guide: SurveyGuideSettings, optimization: WifiOptimization, base: HomeParams = HomeParams(), unsupportedBands: Set<String> = emptySet()): HomeParams {
         val auto = optimization.backhaulBand.isEmpty()
         val minDbm = if (optimization.connection == ConnectionMode.UNKNOWN) optimization.backhaulMinDbm + UNKNOWN_MARGIN_DB else optimization.backhaulMinDbm
         return base.copy(
@@ -101,7 +101,8 @@ object EffectiveHomeParams {
             newNodeWired = optimization.connection == ConnectionMode.WIRED,
             connection = optimization.connection,
             profileId = optimization.profile.id,
-            bandWeights = optimization.profile.weights
+            bandWeights = optimization.profile.weights,
+            unsupportedBands = unsupportedBands
         )
     }
 

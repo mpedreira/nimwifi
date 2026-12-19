@@ -59,7 +59,9 @@ data class HomeSession(
     /** What the user is doing in Home: placing a new AP (the default) or reconfiguring the ones they have. */
     val intent: HomeIntent = HomeIntent.NEW_AP,
     /** The last reconfiguration: what was recommended, the move, and how it turned out (never recomputed later). */
-    val reconfig: SavedReconfig? = null
+    val reconfig: SavedReconfig? = null,
+    /** In Mixed mode: how the AP being planned will connect (`wired` or `wireless`), asked once; null until said. */
+    val newApConnection: String? = null
 )
 
 /** Saved with the session: annotated so R8 keeps its names. */
@@ -137,7 +139,8 @@ data class SavedRecommendation(
     val used: PlanningParams = PlanningParams(),
     val bands: List<SavedBand> = emptyList(),
     val notHeard: List<String> = emptyList(),
-    val notReady: List<String> = emptyList()
+    val notReady: List<String> = emptyList(),
+    val unsupported: List<String> = emptyList()
 )
 
 /** Why a step refuses an action; the screen turns it into a sentence (or simply keeps the button disabled). */
@@ -235,7 +238,7 @@ object HomeFlow {
             x = px?.x, y = px?.y, xM = rec.best?.x, yM = rec.best?.y, linkDbm = rec.linkDbm,
             backhaul = rec.backhaul.name.lowercase(), priorityBandMissing = rec.priorityBandMissing, used = rec.used,
             bands = rec.bands.map { SavedBand(it.band, it.coveredBeforePct, it.coveredAfterPct, it.rmseDb, it.confidence.name.lowercase(), it.weightPct) },
-            notHeard = rec.notHeard, notReady = rec.notReady.map { it.band }
+            notHeard = rec.notHeard, notReady = rec.notReady.map { it.band }, unsupported = rec.unsupported
         )
     }
 
@@ -271,10 +274,11 @@ object HomeFlow {
         if (s.step == HomeStep.RESULT) HomeMove.Done(s.copy(step = HomeStep.MEASURE)) else HomeMove.Refused(HomeRefusal.WRONG_STEP)
 
     /** *I placed it*: the user taps where the new node went; its radios are learned by scanning there. */
-    fun placeNode(s: HomeSession, x: Float, y: Float): HomeMove {
+    fun placeNode(s: HomeSession, x: Float, y: Float, nodeId: String? = null): HomeMove {
         if (s.step != HomeStep.RESULT && s.step != HomeStep.NEW_NODE) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
         val keep = s.nodes.filter { it.known }
-        return HomeMove.Done(s.copy(step = HomeStep.NEW_NODE, nodes = keep + HomeNodeMark("node-${keep.size}", x, y)))
+        // The node has the id of the AP placed on the floor (one inventory); without one (older flows) it is «node-N».
+        return HomeMove.Done(s.copy(step = HomeStep.NEW_NODE, nodes = keep + HomeNodeMark(nodeId ?: "node-${keep.size}", x, y)))
     }
 
     /**
@@ -282,9 +286,9 @@ object HomeFlow {
      * recommended spot, the user taps to correct it), and the next run measures the same points
      * again so the two measurements can be compared.
      */
-    fun startCheck(s: HomeSession, baselineId: String, x: Float, y: Float): HomeMove {
+    fun startCheck(s: HomeSession, baselineId: String, x: Float, y: Float, nodeId: String? = null): HomeMove {
         if (s.step != HomeStep.RESULT) return HomeMove.Refused(HomeRefusal.WRONG_STEP)
-        return when (val placed = placeNode(s, x, y)) {
+        return when (val placed = placeNode(s, x, y, nodeId)) {
             is HomeMove.Done -> HomeMove.Done(placed.session.copy(baselineId = baselineId, checking = true))
             is HomeMove.Refused -> placed
         }

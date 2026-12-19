@@ -52,7 +52,7 @@ class SurveyGuideSettingsStore(context: Context, projectId: String? = null) {
     }
 
     /** What Home mode plans with: the guide settings and the optimization options, from the one place. */
-    fun homeParams(): HomeParams = EffectiveHomeParams.from(load(), optimization())
+    fun homeParams(unsupportedBands: Set<String> = emptySet()): HomeParams = EffectiveHomeParams.from(load(), optimization(), unsupportedBands = unsupportedBands)
 
     fun load(): SurveyGuideSettings {
         val defaults = SurveyGuideSettings()

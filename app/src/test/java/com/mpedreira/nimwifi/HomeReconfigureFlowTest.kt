@@ -43,7 +43,7 @@ class HomeReconfigureFlowTest {
 
     private fun controller(vm: MainViewModel): HomeModeController {
         val c = HomeModeController(vm, HomeSessionStore(folder.root), scope, computeOn = Dispatchers.Unconfined,
-            params = { EffectiveHomeParams.from(SurveyGuideSettings(), WifiOptimization(backhaulMinDbm = -80)) }, aps = { layout })
+            settingsParams = { EffectiveHomeParams.from(SurveyGuideSettings(), WifiOptimization(backhaulMinDbm = -80)) }, aps = { layout })
         scope.launch { vm.screenState.collect { c.onState(it) } }
         scope.launch { c.events.collect { events += it } }
         c.open("floor-1")
@@ -149,5 +149,59 @@ class HomeReconfigureFlowTest {
         c.reconfigureStarted("baseline")
         c.validationDecided(SavedValidation(1L, "more_measurements", "few_points", 0.0, 3, 0, emptyList(), emptyList(), HomeModeController.DECISION_MORE))
         assertEquals("moved", c.ui.value!!.session.reconfig!!.status)
+    }
+
+    // --- One inventory: Home works from the APs placed, not from a list of its own --------------------
+
+    @Test
+    fun homeStartsFromTheRoutersRadiosAndTheNodesAreTheApsPlaced() {
+        val vm = viewModel()
+        val c = controllerWith(vm, ssid = "Casa")
+        c.enter("Casa")
+        // The router is in the inventory with its radios and the network is known: there is no router to mark and no scan to make.
+        assertEquals(HomeStep.MEASURE, c.ui.value!!.session.step)
+        assertEquals(listOf("ap-1", "ap-2"), c.ui.value!!.session.nodes.map { it.id })
+        assertTrue(c.ui.value!!.session.nodes.all { it.known })
+        assertEquals("Casa", c.ui.value!!.session.ssid)
+        // An AP moved in the layout moves in Home (same id, new place).
+        layout = ApLayout(listOf(layout.aps[0], layout.aps[1].copy(x = px(9.0), y = px(2.0))))
+        c.onState(vm.screenState.value)
+        assertEquals(px(9.0), c.ui.value!!.session.nodes.first { it.id == "ap-2" }.x, 0.01f)
+    }
+
+    @Test
+    fun theNewApOfHomeIsTheApOfTheInventoryAndItsRadiosGoBackToIt() {
+        val vm = viewModel()
+        val c = controllerWith(vm, ssid = "Casa")
+        c.enter("Casa")
+        c.setLimits(listOf(HomeSpot(0f, 0f), HomeSpot(px(24.0), 0f), HomeSpot(px(24.0), px(8.0)), HomeSpot(0f, px(8.0))))
+        measureUntilResult(c, vm, listOf(router, a2))
+        assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary()) // See result
+        assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary()) // I placed it
+        val placed = events.filterIsInstance<HomeModeController.Event.PlacedIt>().single()
+        // The AP the user confirms in Place the APs is ap-3 (new, no radios yet): Home's node takes that very id.
+        val a3 = house.node("a3", placed.x * scale.toFloat() * 1.0, placed.y * scale.toFloat() * 1.0)
+        layout = ApLayout(layout.aps + ApMark("ap-3", "AP 3", placed.x, placed.y))
+        val store = MeasurementStore(folder.newFolder(), now = { clock++ }, newId = { "m${ids++}" })
+        val switch = store.startNew("floor-1", vm.measurementData(), name = "With the new AP", nodes = emptyList())
+        assertTrue(vm.replaceMeasurementData(switch.data))
+        store.commit("floor-1")
+        c.checkStarted(switch.index.pending!!.fromId, placed.x, placed.y, "ap-3")
+        assertEquals("ap-3", c.ui.value!!.session.nodes.last().id)
+        assertFalse(c.ui.value!!.session.nodes.last().known)
+        // Scanning at the new AP learns its radios: they are given back so the inventory has them too.
+        press(c, vm, house, listOf(router, a2, a3))
+        val learned = events.filterIsInstance<HomeModeController.Event.RadiosLearned>().last()
+        assertEquals("ap-3", learned.nodeId)
+        assertTrue(learned.bssids.all { it.startsWith("a3-") })
+    }
+
+    private fun controllerWith(vm: MainViewModel, ssid: String): HomeModeController {
+        val c = HomeModeController(vm, HomeSessionStore(folder.newFolder()), scope, computeOn = Dispatchers.Unconfined,
+            settingsParams = { EffectiveHomeParams.from(SurveyGuideSettings(), WifiOptimization(backhaulMinDbm = -80)) }, aps = { layout }, ssidHint = { ssid })
+        scope.launch { vm.screenState.collect { c.onState(it) } }
+        scope.launch { c.events.collect { events += it } }
+        c.open("floor-1")
+        return c
     }
 }

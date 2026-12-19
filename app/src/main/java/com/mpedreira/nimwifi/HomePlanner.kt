@@ -116,7 +116,11 @@ data class HomeParams(
     val connection: ConnectionMode = ConnectionMode.DEFAULT,
     /** Id of the optimization profile in force and its raw weights per band (percent); empty = every band counts the same. */
     val profileId: String = "",
-    val bandWeights: Map<String, Int> = emptyMap()
+    val bandWeights: Map<String, Int> = emptyMap(),
+    /** In Mixed, the user said how the new AP will connect: then it is planned as that, not as the stricter wireless case. */
+    val connectionChosen: Boolean = false,
+    /** Bands this phone cannot scan (e.g. 6 GHz): told apart from a band that was simply not detected. */
+    val unsupportedBands: Set<String> = emptySet()
 )
 
 data class HomeInput(
@@ -193,7 +197,9 @@ data class HomeRecommendation(
     /** The parameters this was made with (profile, weights, connection, backhaul, thresholds, bands). */
     val used: PlanningParams = PlanningParams(),
     /** The band that weighs most in the profile, when it could not be used: the recommendation is less sure. */
-    val priorityBandMissing: String? = null
+    val priorityBandMissing: String? = null,
+    /** Planned bands this phone cannot scan: left out, and said apart from the ones that were simply not detected. */
+    val unsupported: List<String> = emptyList()
 ) : HomeAdvice
 
 object HomePlanner {
@@ -273,7 +279,9 @@ object HomePlanner {
         val belowCount = below.mapValues { (_, v) -> v.count { it } }
         val loo = models.mapValues { (band, _) -> leaveOneOut(input.nodes, input.readings, band, p) }
         val notReady = statuses.filter { !it.ready }
-        val notHeard = p.bands.filter { band -> statuses.none { it.band == band } }
+        // Not detected is not the same as not supported: a phone that cannot scan a band is told so, apart.
+        val notHeard = p.bands.filter { band -> statuses.none { it.band == band } && band !in p.unsupportedBands }
+        val unsupported = p.bands.filter { it in p.unsupportedBands }
         // What each band weighs in the choice, over the bands that could be used (a missing band leaves its share to the others).
         val weights = BandWeights.normalized(p.bandWeights, models.keys)
         val used = EffectiveHomeParams.used(p)
@@ -283,7 +291,7 @@ object HomePlanner {
         val note = when (p.connection) {
             ConnectionMode.WIRED -> BackhaulNote.WIRED_NEEDS_ETHERNET
             ConnectionMode.UNKNOWN -> BackhaulNote.UNKNOWN_NOT_CONFIRMED
-            ConnectionMode.MIXED -> BackhaulNote.MIXED_ASSUMED_WIRELESS
+            ConnectionMode.MIXED -> if (!p.connectionChosen) BackhaulNote.MIXED_ASSUMED_WIRELESS else if (p.newNodeWired) BackhaulNote.WIRED_NEEDS_ETHERNET else BackhaulNote.ESTIMATED
             ConnectionMode.WIRELESS_MESH -> BackhaulNote.ESTIMATED
         }
 
@@ -307,7 +315,7 @@ object HomePlanner {
 
         fun result(best: HomePoint?, zone: List<HomePoint>, link: Double?, needed: Boolean, backhaul: BackhaulNote = note) = HomeRecommendation(
             best, zone, linkDbm = link, cellM = effectiveCell(input.floor, p), needed = needed, bands = adviceAt(best),
-            notReady = notReady, notHeard = notHeard, backhaul = backhaul, used = used, priorityBandMissing = priorityMissing
+            notReady = notReady, notHeard = notHeard, backhaul = backhaul, used = used, priorityBandMissing = priorityMissing, unsupported = unsupported
         )
 
         if (belowCount.values.all { it == 0 }) return result(null, emptyList(), null, needed = false)

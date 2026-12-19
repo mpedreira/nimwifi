@@ -892,4 +892,8 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="validation_keep">Conservar la nueva configuración</string>
     <string name="validation_revert">Volver a la anterior</string>
     <string name="validation_more">Más mediciones</string>
+    <string name="home_result_unsupported">%1$s: este móvil no puede escanearla, así que se deja fuera (no es lo mismo que no detectada).</string>
+    <string name="home_mixed_ask_title">El punto de acceso nuevo</string>
+    <string name="home_mixed_ask_message">En el modo Mixto, ¿cómo se conectará el AP nuevo? Cableado necesita Ethernet donde vaya; inalámbrico necesita un buen enlace con otro AP.</string>
+    <string name="home_mixed_ask_later">Luego (se planifica como inalámbrico)</string>
 </resources>

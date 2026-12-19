@@ -66,7 +66,7 @@ tuyo sin ubicar, un intruso). Necesita los radios de tus APs.
 
 Casa mide donde la app lo pide y recomienda **dónde debe ir el siguiente AP**. No ubica nada por sí mismo: los APs se ubican con *Ubicar APs*.
 
-1. **El router.** Casa parte del router que ubicaste. Si no hay, te manda a *Ubicar APs* y te devuelve cuando pulsas *Listo*. Ponte junto al router y
+1. **El router.** Casa trabaja con los APs que ubicaste en *Ubicar APs* (un único inventario: no guarda una lista propia). Parte del router que ubicaste; **si el router ya tiene sus radios y la red es conocida, no hay nada que marcar ni escanear**. Si no hay, te manda a *Ubicar APs* y te devuelve cuando pulsas *Listo*. Ponte junto al router y
    pulsa **Escanear aquí**: la app aprende tu red de ese escaneo (te pregunta cuál si no lo sabe) y qué radios son del router.
 2. **Lecturas.** Un anillo resaltado cada vez («Lectura 3 de 10»). Ve y pulsa **Medir aquí**. Un toque en el plano nunca mide en Casa, así que no puedes
    hacer una lectura falsa sin querer. Si el sitio está bloqueado, **mantén pulsado el anillo y arrástralo**, o pulsa **No puedo medir aquí**: el sitio se
@@ -92,6 +92,8 @@ Al elegir **Casa** salen tres caminos: **Colocar un punto de acceso nuevo** (el 
 - **Juzgarlo**: cuando se han medido todos, *Ver el resultado del cambio* compara las dos mediciones **en los puntos físicos que comparten** (un porcentaje de puntos, nunca mezclado con el porcentaje estimado de la casa), pone la previsión frente a lo medido en esos puntos y concluye: **conservar la nueva configuración**, **volver a la configuración anterior** (una nueva versión igual a la vieja: el historial del cambio se queda) o **hacen falta más mediciones**. Una ganancia en la banda que importa nunca esconde una pérdida seria en otra. Después puedes repetir el proceso con otro AP.
 
 **Es experimental.** El modelo no puede quitar un AP limpiamente de la señal conjunta de todos y no sabe nada de las paredes del sitio nuevo, así que la estimación es deliberadamente conservadora; es una hipótesis que comprobar midiendo, no una simulación radioeléctrica, y el resultado solo está «validado» cuando has vuelto a medir.
+
+En el modo de conexión **Mixto**, *Colocar un punto de acceso nuevo* pregunta una vez cómo se conectará el AP nuevo: cableado (no se exige enlace inalámbrico; el sitio necesita Ethernet) o inalámbrico (el enlace se estima). Hasta que lo digas, se planifica como inalámbrico, el caso más exigente. Una banda que el móvil **no puede escanear** (6 GHz) sale como no soportada y se deja fuera, que no es lo mismo que una banda no detectada.
 
 ## Comparar mediciones
 

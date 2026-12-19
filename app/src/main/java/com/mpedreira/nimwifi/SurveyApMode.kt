@@ -151,6 +151,14 @@ internal class SurveyApMode(
         if (runDone) done?.invoke()
     }
 
+    /** The radios learned by Home at a node, written to that AP of the inventory (a correction of the layout in force). `router` is the router AP. */
+    fun setRadios(nodeId: String, bssids: List<String>) {
+        val id = if (nodeId == "router") session.history.current.routerAp?.id ?: return else nodeId
+        if (active || session.history.current.aps.none { it.id == id }) return
+        // Home learned them from a scan: they are the AP's, and a later proposal must not replace them.
+        change(ApLayoutOps.setBssids(session.history.current, id, bssids))
+    }
+
     /** Where the AP [id] is now, in plan pixels, or null if it was deleted. */
     fun spot(id: String): HomeSpot? = layout.aps.firstOrNull { it.id == id }?.let { HomeSpot(it.x, it.y) }
 

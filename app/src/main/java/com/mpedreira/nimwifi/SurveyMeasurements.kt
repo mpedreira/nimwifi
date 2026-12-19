@@ -365,12 +365,19 @@ internal class SurveyMeasurements(
                     val before = s.load(floorId, beforeId, live)
                     val after = s.load(floorId, afterId, live)
                     val k = HomeBridge.scale(scale)
-                    fun nodes(id: String) = index.measurements.first { it.id == id }.nodes.map { HomeNode(it.id, it.x * k, it.y * k, it.bssids.map(String::lowercase).toSet()) }
-                    val result = MeasurementReport.compare(before, after, ssid, scale, nodes(beforeId), nodes(afterId), MeshCompareParams(coverageMinDbm = coverageMinDbm()))
                     fun span(id: String, data: MeasurementData) = ApHistoryOps.spanOf(
                         index.measurements.first { it.id == id }.createdAt,
                         data.scanPoints.map { it.timestamp } + data.continuousScanSessions.flatMap { listOf(it.startTime, it.endTime).filter { t -> t > 0 } }
                     )
+                    // The nodes of a measurement are the APs of the inventory in force when it was taken; the copy saved with the
+                    // measurement is only a fallback for projects that have no AP history (it is not a second source of truth).
+                    fun nodes(id: String, data: MeasurementData): List<HomeNode> {
+                        val h = apHistory()
+                        val fromInventory = if (h.hasAps) h.nodesAt(span(id, data).second) else emptyList()
+                        val chosen = fromInventory.ifEmpty { index.measurements.first { it.id == id }.nodes }
+                        return chosen.map { HomeNode(it.id, it.x * k, it.y * k, it.bssids.map(String::lowercase).toSet()) }
+                    }
+                    val result = MeasurementReport.compare(before, after, ssid, scale, nodes(beforeId, before), nodes(afterId, after), MeshCompareParams(coverageMinDbm = coverageMinDbm()))
                     val apLines = apChangeLines(span(beforeId, before), span(afterId, after), scale)
                     Triple(label(index.measurements.first { it.id == beforeId }) to label(index.measurements.first { it.id == afterId }), result, apLines)
                 }

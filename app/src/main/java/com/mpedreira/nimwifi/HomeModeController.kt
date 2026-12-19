@@ -26,11 +26,13 @@ class HomeModeController(
     private val scope: CoroutineScope,
     private val computeOn: CoroutineDispatcher = Dispatchers.Default,
     /** What Home plans with, read every time: the settings can change while the screen is open. */
-    private val params: () -> HomeParams = { HomeParams() },
+    private val settingsParams: () -> HomeParams = { HomeParams() },
     /** Where the router was placed with *Place the APs* (plan pixels), or null: Home no longer places anything itself. */
     private val routerSpot: () -> HomeSpot? = { null },
     /** The APs placed on the floor (the layout in force): *Reconfigure* works from them. */
-    private val aps: () -> ApLayout = { ApLayout() }
+    private val aps: () -> ApLayout = { ApLayout() },
+    /** The network chosen in the settings, if any: with the router's radios known it is all Home needs to start. */
+    private val ssidHint: () -> String = { "" }
 ) {
     data class Ui(val session: HomeSession, val view: HomeView)
 
@@ -59,6 +61,9 @@ class HomeModeController(
         /** Reconfigure cannot start: there is no network chosen, no AP placed, or none has its radios yet. */
         data class ReconfigureNeeds(val reason: HomeRefusal) : Event
 
+        /** The radios of a node were learned by scanning at it: they belong to that AP of the floor's inventory. */
+        data class RadiosLearned(val nodeId: String, val bssids: List<String>) : Event
+
         /** A node's radios were learned: the layout of the measurement in force is now this one. */
         data class LayoutChanged(val nodes: List<HomeNodeMark>) : Event
 
@@ -84,6 +89,22 @@ class HomeModeController(
     private var askedNetworkFor: String? = null
 
     private data class Key(val scans: List<ScanPoint>, val session: HomeSession?, val map: MapInfo?, val scale: Double?, val planned: List<PlannedPoint>, val params: HomeParams, val aps: ApLayout)
+
+    /** What Home plans with: the settings, and in Mixed mode what the user said about how the new AP will connect. */
+    private fun params(): HomeParams {
+        val p = settingsParams()
+        val said = session?.newApConnection
+        return if (p.connection == ConnectionMode.MIXED && said != null) p.copy(newNodeWired = said == ApMark.WIRED, connectionChosen = true) else p
+    }
+
+    /** In Mixed mode: the new AP will be wired or wireless (asked once, then the plan is recomputed with it). */
+    fun setNewApConnection(wired: Boolean) {
+        val s = session ?: return
+        session = s.copy(newApConnection = if (wired) ApMark.WIRED else ApMark.WIRELESS)
+        persist()
+        lastKey = null
+        onState(viewModel.screenState.value)
+    }
 
     val active: Boolean get() = session?.active == true
 
@@ -125,7 +146,7 @@ class HomeModeController(
     fun onState(state: SurveyScreenState) {
         if (!active) return
         if (followRouter()) return
-        if (syncReconfigureNodes()) return
+        if (syncNodesFromLayout()) return
         if (learn(state)) return
         val key = Key(state.scanPoints, session, state.mapInfo, state.metersPerUnit, state.plannedPoints.filter { it.batch?.startsWith(HomeCoach.CHECK_BATCH_PREFIX) == true }, params(), aps())
         val last = lastKey
@@ -274,11 +295,16 @@ class HomeModeController(
         )
     }
 
-    /** While reconfiguring, the nodes follow the APs placed (a move in a new layout version, a name, a radio). True when they changed. */
-    private fun syncReconfigureNodes(): Boolean {
-        val s = session?.takeIf { it.active && it.intent == HomeIntent.RECONFIGURE && (it.step == HomeStep.MEASURE || it.step == HomeStep.RESULT) } ?: return false
+    /**
+     * One inventory: while measuring or looking at a result, the nodes **are** the APs placed on the floor (those whose radios are
+     * known), with their ids and places. A move in the layout, a new AP or a radio set by hand reaches Home without anything being
+     * marked twice. True when they changed.
+     */
+    private fun syncNodesFromLayout(): Boolean {
+        val s = session?.takeIf { it.active && it.ssid.isNotBlank() && (it.step == HomeStep.MEASURE || it.step == HomeStep.RESULT) } ?: return false
         val wanted = HomeFlow.nodesOf(aps())
-        if (wanted.isEmpty() || wanted == s.nodes) return false
+        // Only once the router is in the inventory with its radios: until then Home's own nodes (learned by scanning) are not dropped.
+        if (aps().routerAp?.bssids.isNullOrEmpty() || wanted.isEmpty() || wanted == s.nodes) return false
         return apply(HomeMove.Done(s.copy(nodes = wanted))) != null
     }
 
@@ -291,9 +317,9 @@ class HomeModeController(
     }
 
     /** The new dated measurement exists: the node starts at ([x],[y]) and the same points are measured again. */
-    fun checkStarted(baselineId: String, x: Float, y: Float) {
+    fun checkStarted(baselineId: String, x: Float, y: Float, nodeId: String? = null) {
         val s = session ?: return
-        apply(HomeFlow.startCheck(s, baselineId, x, y))?.let { placeNode(it, null) }
+        apply(HomeFlow.startCheck(s, baselineId, x, y, nodeId))?.let { placeNode(it, null) }
     }
 
     /** Saves the house's limits (null clears them). Optional: without them the house is guessed from the readings. */
@@ -322,6 +348,13 @@ class HomeModeController(
      */
     private fun followRouter(): Boolean {
         val s = session?.takeIf { it.active && it.step == HomeStep.ROUTER && it.nodes.none { n -> n.known } } ?: return false
+        // The router already has its radios (proposed after a reading, or set by hand) and the network is known: nothing to scan.
+        val router = aps().routerAp
+        val ssid = s.ssid.ifBlank { ssidHint().trim() }
+        val nodes = HomeFlow.nodesOf(aps())
+        if (router != null && router.bssids.isNotEmpty() && ssid.isNotBlank() && nodes.isNotEmpty()) {
+            return apply(HomeMove.Done(s.copy(ssid = ssid, step = HomeStep.MEASURE, nodes = nodes))) != null
+        }
         val spot = routerSpot() ?: return false
         val current = s.nodes.firstOrNull()
         if (current != null && current.x == spot.x && current.y == spot.y) return false
@@ -384,7 +417,11 @@ class HomeModeController(
         }
         val move = if (s.step == HomeStep.ROUTER) HomeFlow.routerLearned(s, s.ssid, radios) else HomeFlow.newNodeLearned(s, radios)
         val learned = apply(move)
-        learned?.let { _events.tryEmit(Event.LayoutChanged(it.nodes.filter { n -> n.known })) }
+        learned?.let {
+            // The radios learned belong to that AP of the floor's inventory: they go there too, not only to Home's own list.
+            it.nodes.firstOrNull { n -> n.id == node.id }?.let { n -> _events.tryEmit(Event.RadiosLearned(n.id, n.bssids)) }
+            _events.tryEmit(Event.LayoutChanged(it.nodes.filter { n -> n.known }))
+        }
         return learned != null
     }
 

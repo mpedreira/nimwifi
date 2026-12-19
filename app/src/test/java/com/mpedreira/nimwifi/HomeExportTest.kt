@@ -142,4 +142,23 @@ class HomeExportTest {
         val without = HomeExport.build("a.esx", 1L, listOf(HomeExport.FloorInput(floor(points()), session, null)))!!.getAsJsonArray("floors").single().asJsonObject
         assertTrue(without["reconfiguration"].isJsonNull)
     }
+
+    @Test
+    fun theNodesOfAMeasurementAreTheApsOfTheInventoryInForceThenNotACopySavedApart() {
+        val day = 86_400_000L
+        val first = ApLayoutOps.setBssids(ApLayoutOps.add(ApLayout(), 100f, 100f, name = "Salón", router = true), "ap-1", listOf("aa:00:00:00:00:01"))
+        var h = ApHistoryOps.initial(first, "v1")
+        // The router is moved later, in a new version of the layout: a measurement taken before keeps the old place.
+        h = ApHistoryOps.newVersion(h, ApLayoutOps.move(h.current, "ap-1", 500f, 500f), 1_700_000_000_000L + 10 * day, "", "v2", 1_700_000_000_000L + 20 * day)!!
+        val old = MeasurementMeta("m1", "Antes", createdAt = 1_700_000_000_000L + day, note = "", nodes = listOf(MeasurementNode("router", 1f, 1f, listOf("zz:00"))))
+        val f = floor(listOf(ScanPoint(1_700_000_000_000L + 2 * day, 10f, 10f, emptyList(), pointId = "p1")))
+        val row = HomeExport.build("a.esx", 1L, listOf(HomeExport.FloorInput(f, session, old, h)))!!.getAsJsonArray("floors").single().asJsonObject
+        val node = row.getAsJsonArray("nodes").single().asJsonObject
+        assertEquals("ap-1", node["id"].asString)
+        assertEquals(100.0, node["x"].asDouble, 0.001) // in force when it was taken, not the place it has now
+        assertEquals("aa:00:00:00:00:01", node.getAsJsonArray("bssids").single().asString)
+        // Without an inventory the copy saved with the measurement still serves (projects from before).
+        val legacy = HomeExport.build("a.esx", 1L, listOf(HomeExport.FloorInput(f, session, old)))!!.getAsJsonArray("floors").single().asJsonObject
+        assertEquals("router", legacy.getAsJsonArray("nodes").single().asJsonObject["id"].asString)
+    }
 }

@@ -150,6 +150,12 @@ class SurveyActivity : AppCompatActivity() {
             .show()
     }
 
+    /** The bands this phone cannot scan (6 GHz on a phone without it): kept apart from the bands that were simply not detected. */
+    private fun phoneUnsupportedBands(): Set<String> {
+        val wifi = getSystemService(android.net.wifi.WifiManager::class.java) ?: return emptySet()
+        return if (runCatching { wifi.is6GHzBandSupported }.getOrDefault(true)) emptySet() else setOf(WifiBands.B6)
+    }
+
     private fun hasScale(): Boolean = (viewModel.screenState.value.metersPerUnit ?: 0.0) > 0.0
 
     /** Puts the screen in [choice]; false when it cannot be used now (the reason is shown). */
@@ -219,7 +225,12 @@ class SurveyActivity : AppCompatActivity() {
     private fun showHomeActions() {
         if (!hasScale()) { Toast.makeText(this, R.string.picker_needs_scale, Toast.LENGTH_LONG).show(); return }
         val items = listOf(
-            getString(R.string.home_action_new_ap) to { if (applyMode(SurveyModeChoice.HOME)) homeMode.placeNewAp() },
+            getString(R.string.home_action_new_ap) to {
+                if (applyMode(SurveyModeChoice.HOME)) {
+                    homeMode.placeNewAp()
+                    if (surveyGuideStore.optimization().connection == ConnectionMode.MIXED) askNewApConnection()
+                }
+            },
             getString(R.string.home_action_reconfigure) to {
                 if (apMode.active) apMode.exit(runDone = false)
                 if (homeMode.enterReconfigure()) { setLayerActive(true); startFlow.chosen(SurveyModeChoice.HOME); updateModeChip() }
@@ -230,6 +241,17 @@ class SurveyActivity : AppCompatActivity() {
             .setTitle(R.string.home_actions_title)
             .setItems(items.map { it.first }.toTypedArray()) { _, which -> items[which].second() }
             .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** In Mixed mode: how will the AP to be placed connect? Asked once; the planning then uses the answer instead of the stricter case. */
+    private fun askNewApConnection() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.home_mixed_ask_title)
+            .setMessage(R.string.home_mixed_ask_message)
+            .setPositiveButton(R.string.aps_connection_wireless) { _, _ -> homeMode.setNewApConnection(wired = false) }
+            .setNegativeButton(R.string.aps_connection_wired) { _, _ -> homeMode.setNewApConnection(wired = true) }
+            .setNeutralButton(R.string.home_mixed_ask_later, null)
             .show()
     }
 
@@ -294,11 +316,12 @@ class SurveyActivity : AppCompatActivity() {
             rememberSsid = { ssid -> surveyGuideStore.save(surveyGuideStore.load().copy(ssidFilter = ssid)) },
             startMeasurement = { name, nodes, then -> measurements.startNew(name, "", nodes, copyPoints = true, then = then) },
             saveLayout = { id, nodes -> measurements.setLayout(id, nodes) },
-            homeParams = { surveyGuideStore.homeParams() },
+            homeParams = { surveyGuideStore.homeParams(phoneUnsupportedBands()) },
             routerSpot = { apMode.layout.routerAp?.let { HomeSpot(it.x, it.y) } },
             placeRecommendedAp = { x, y, done -> apMode.placeRecommended(x, y, done) },
             apSpot = { id -> apMode.spot(id) },
             apsLayout = { apMode.layout },
+            setApRadios = { node, bssids -> apMode.setRadios(node, bssids) },
             apName = { id -> apMode.layout.aps.firstOrNull { it.id == id }?.name ?: id },
             placeMovedAp = { id, x, y, done -> apMode.placeMoved(id, x, y, done) },
             placeRevertedLayout = { done -> apMode.placeReverted(done) },
@@ -1427,9 +1450,9 @@ class SurveyActivity : AppCompatActivity() {
                         // The APs placed on each floor: the same for every measurement of it.
                         val apHistories = ApLayoutStore(projectRepository.directoryOf(projectId))
                             .let { apStore -> projectSnapshot.floors.associate { it.id to apStore.loadHistory(it.id) } }
-                        val effectiveParams = surveyGuideStore.homeParams()
+                        val effectiveParams = surveyGuideStore.homeParams(phoneUnsupportedBands())
                         fun homeFile(esxName: String, snapshot: ProjectExportSnapshot, inForce: Map<String, MeasurementMeta>): Map<String, ByteArray> =
-                            HomeExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { HomeExport.FloorInput(it, sessions[it.id], inForce[it.id]) }, effectiveParams)
+                            HomeExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { HomeExport.FloorInput(it, sessions[it.id], inForce[it.id], apHistories[it.id]) }, effectiveParams)
                                 ?.let { mapOf(HomeExport.FILE_NAME to HomeExport.toBytes(it)) }.orEmpty() +
                                 (ApsExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { ApsExport.FloorInput(it, apHistories[it.id], inForce[it.id]?.createdAt) })
                                     ?.let { mapOf(ApsExport.FILE_NAME to ApsExport.toBytes(it)) }.orEmpty())
