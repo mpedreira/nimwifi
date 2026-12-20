@@ -1,0 +1,21 @@
+app/src/main/java/com/mpedreira/nimwifi/SurveyActivity.kt
+  s_a2999db28a36ae::t_607a375e23380c 702-709,1314
+app/src/test/java/com/mpedreira/nimwifi/MenuItemsHandledTest.kt
+  s_a2999db28a36ae::t_1b5823fa77f275 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a4eb9cd1f61acf6dff86dbd96f3d67c0f052219e",
+  "prompts": {},
+  "sessions": {
+    "s_a2999db28a36ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f5cbc75-e494-4907-8746-726374e80e72",
+        "model": "unknown"
+      },
+      "human_author": "Manuel Pedreira Antón <manuelpa@inditex.com>"
+    }
+  }
+}
