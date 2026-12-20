@@ -54,6 +54,7 @@ Each artifact has `nimWifi-<version>-debug.apk`, `SHA256SUMS`, `output-metadata.
 | `5.2.0` | 5020099 | 2026-12-18 | release + debug | One full-screen settings screen, performance tests on/off |
 | `5.3.0` | 5030099 | 2026-12-18 | release + debug | Layers list with new/delete, compare from projects, Stop-and-Go without per-point question |
 | `5.4.0` | 5040099 | 2026-12-19 | release + debug | Wi-Fi optimization, versions of the AP layout, Reconfigure my access points, one AP inventory, configurable foreign APs |
+| `5.5.0` | 5050099 | 2026-12-20 | release + debug | Undo in Place the APs, AP changes in the evolution chart, Reconfigure history and dominant AP, other networks of an AP |
 
 What each version changed is in [CHANGELOG.md](../CHANGELOG.md); what changed in the results file is in the history table of [wiprober-performance.md](wiprober-performance.md).
 
