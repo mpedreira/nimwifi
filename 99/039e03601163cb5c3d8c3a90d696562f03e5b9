@@ -1,0 +1,19 @@
+README.md
+  s_a2999db28a36ae::t_eb470d96c8f444 20-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "99039e03601163cb5c3d8c3a90d696562f03e5b9",
+  "prompts": {},
+  "sessions": {
+    "s_a2999db28a36ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f5cbc75-e494-4907-8746-726374e80e72",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Manuel Pedreira Antón <manuelpa@inditex.com>"
+    }
+  }
+}
