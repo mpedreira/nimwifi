@@ -435,7 +435,8 @@ internal class SurveyMeasurements(
                 lines += activity.getString(R.string.compare_worst)
                 b.worst.take(3).forEach { c ->
                     lines += if (c.afterDbm == null) activity.getString(R.string.compare_worst_lost, c.pointId)
-                    else activity.getString(R.string.compare_worst_item, c.pointId, c.beforeDbm ?: 0, c.afterDbm)
+                    else if (c.beforeDbm == null) activity.getString(R.string.compare_worst_new, c.pointId, c.afterDbm)
+                    else activity.getString(R.string.compare_worst_item, c.pointId, c.beforeDbm, c.afterDbm)
                 }
             }
             if (b.servedAfter.isNotEmpty()) lines += activity.getString(R.string.compare_served, b.servedAfter.entries.joinToString(", ") { "${it.key} ${it.value}" })

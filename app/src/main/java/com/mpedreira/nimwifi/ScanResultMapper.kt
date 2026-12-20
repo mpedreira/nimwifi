@@ -5,7 +5,7 @@ import android.os.Build
 
 /** Android scan results as survey networks (shared by Stop-and-Go and Continuous capture). */
 object ScanResultMapper {
-    fun map(results: List<ScanResult>): List<WifiNetworkInfo> = results.map { scanResult ->
+    fun map(results: List<ScanResult>): List<WifiNetworkInfo> = results.filter { it.level < 0 }.map { scanResult ->
         val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             scanResult.wifiSsid?.toString()?.removeSurrounding("\"") ?: "<unknown ssid>"
         } else {

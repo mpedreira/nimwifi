@@ -194,6 +194,7 @@
     <string name="compare_heard">  %1$d points now hear it, %2$d no longer do</string>
     <string name="compare_worst">  Worst:</string>
     <string name="compare_worst_item">    %1$s: %2$d → %3$d dBm</string>
+    <string name="compare_worst_new">    %1$s: not heard before → %2$d dBm</string>
     <string name="compare_worst_lost">    %1$s: no longer heard</string>
     <string name="compare_served">  Served by: %1$s</string>
     <string name="compare_not_comparable">%1$d points are in only one of the two and are not compared.</string>

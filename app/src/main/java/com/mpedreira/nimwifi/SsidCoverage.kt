@@ -124,7 +124,7 @@ object SsidCoverage {
             val first = scans.first()
             val latest = valid.lastOrNull()
             // Distinct BSSIDs of this SSID only: a strong guest SSID never counts as a second AP.
-            val ranked = latest?.wifiNetworks.orEmpty().filter { it.ssid == ssid }
+            val ranked = latest?.wifiNetworks.orEmpty().filter { it.ssid == ssid && it.hasSignal() }
                 .groupBy { it.bssid.lowercase() }.values.map { list -> list.maxBy(WifiNetworkInfo::level) }
                 .sortedByDescending(WifiNetworkInfo::level)
             // With a band, only that band's APs of the SSID decide the state and the second AP.

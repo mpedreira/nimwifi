@@ -191,6 +191,7 @@
     <string name="compare_heard">  %1$d puntos ahora la oyen, %2$d ya no</string>
     <string name="compare_worst">  Peores:</string>
     <string name="compare_worst_item">    %1$s: %2$d → %3$d dBm</string>
+    <string name="compare_worst_new">    %1$s: antes no se oía → %2$d dBm</string>
     <string name="compare_worst_lost">    %1$s: ya no se oye</string>
     <string name="compare_served">  Atiende: %1$s</string>
     <string name="compare_not_comparable">%1$d puntos están solo en una de las dos y no se comparan.</string>

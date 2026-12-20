@@ -188,7 +188,7 @@ object RogueAps {
      */
     private fun foreignAt(scan: ScanPoint, history: ApHistory, minDbm: Int): List<WifiNetworkInfo> {
         val own = mine(history.layoutAt(scan.timestamp))
-        return scan.wifiNetworks.filter { it.level >= minDbm && it.bssid.lowercase() !in own }
+        return scan.wifiNetworks.filter { it.hasSignal() && it.level >= minDbm && it.bssid.lowercase() !in own }
     }
 
     private fun kind(n: WifiNetworkInfo, ownSsid: String) =

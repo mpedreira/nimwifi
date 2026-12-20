@@ -135,3 +135,10 @@ data class ScanResultWrapper(
     val duration: Long,  // Сколько длился этот конкретный скан (разница между startScan и onResults)
     val wifiNetworks: List<WifiNetworkInfo>
 )
+
+/**
+ * A Wi-Fi signal in dBm is always negative. A 0 is Android's "no reading" (it is not a signal of 0 dBm): shown
+ * or averaged as a level it read «Good signal · 0 dBm» and «best 0 dBm». Everything that ranks or prints a
+ * level of a scanned network ignores the ones for which this is false.
+ */
+fun WifiNetworkInfo.hasSignal(): Boolean = level < 0
