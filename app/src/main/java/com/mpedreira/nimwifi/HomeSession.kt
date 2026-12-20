@@ -61,7 +61,9 @@ data class HomeSession(
     /** The last reconfiguration: what was recommended, the move, and how it turned out (never recomputed later). */
     val reconfig: SavedReconfig? = null,
     /** In Mixed mode: how the AP being planned will connect (`wired` or `wireless`), asked once; null until said. */
-    val newApConnection: String? = null
+    val newApConnection: String? = null,
+    /** The reconfigurations before the last one (carried out, whether validated or not), oldest first: the process can be repeated with another AP and nothing is lost. */
+    val reconfigHistory: List<SavedReconfig> = emptyList()
 )
 
 /** Saved with the session: annotated so R8 keeps its names. */
@@ -269,6 +271,18 @@ object HomeFlow {
 
     /** The placed APs that can take part: the ones whose radios are known (the id and place are those of the AP). */
     fun nodesOf(aps: ApLayout): List<HomeNodeMark> = aps.aps.filter { it.bssids.isNotEmpty() }.map { HomeNodeMark(it.id, it.x, it.y, it.bssids) }
+
+    /**
+     * A new recommendation to move an AP is saved as the session's current one. The one it replaces is kept in the history
+     * if it was carried out (moved or validated); one that was never carried out is simply replaced by the newer.
+     */
+    fun withReconfig(s: HomeSession, next: SavedReconfig): HomeSession {
+        val old = s.reconfig ?: return s.copy(reconfig = next)
+        val kept = if (old.status == "recommended") s.reconfigHistory else (s.reconfigHistory + old).takeLast(MAX_RECONFIG_HISTORY)
+        return s.copy(reconfig = next, reconfigHistory = kept)
+    }
+
+    const val MAX_RECONFIG_HISTORY = 20
 
     fun backToMeasure(s: HomeSession): HomeMove =
         if (s.step == HomeStep.RESULT) HomeMove.Done(s.copy(step = HomeStep.MEASURE)) else HomeMove.Refused(HomeRefusal.WRONG_STEP)

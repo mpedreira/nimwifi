@@ -27,6 +27,12 @@ class EvolutionChartView @JvmOverloads constructor(context: Context, attrs: Attr
     private val valueText = TextPaint().apply { textSize = 10f * density; isAntiAlias = true; isFakeBoldText = true }
     private val line = Paint().apply { strokeWidth = 2.5f * density; style = Paint.Style.STROKE; isAntiAlias = true; strokeCap = Paint.Cap.ROUND }
     private val dot = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
+    /** `apChanged[i]`: the AP layout changed between measurement i-1 and i (drawn as a dashed mark between them). */
+    private var apChanged: List<Boolean> = emptyList()
+    private val apMark = Paint().apply { color = Color.rgb(176, 96, 0); strokeWidth = 2f * density; style = Paint.Style.STROKE; isAntiAlias = true }
+    private val apTriangle = Paint().apply { color = Color.rgb(176, 96, 0); style = Paint.Style.FILL; isAntiAlias = true }
+    private val trianglePath = android.graphics.Path()
+    private var apLegend = ""
 
     // Everything drawn is prepared outside onDraw: nothing is allocated per frame.
     private val dashRoutes = DashPathEffect(floatArrayOf(10f * density, 6f * density), 0f)
@@ -36,9 +42,11 @@ class EvolutionChartView @JvmOverloads constructor(context: Context, attrs: Attr
     private var clipped: List<String> = emptyList()
     private var valueTexts: List<List<String?>> = emptyList()
 
-    fun setEvolution(labels: List<String>, series: List<MeasurementReport.Series>) {
+    fun setEvolution(labels: List<String>, series: List<MeasurementReport.Series>, apChanged: List<Boolean> = emptyList(), apLegend: String = "") {
         this.labels = labels
         this.series = series
+        this.apChanged = apChanged
+        this.apLegend = apLegend
         valueTexts = series.map { s -> s.values.map { v -> v?.let { Math.round(it).toString() } } }
         contentDescription = describe()
         clip()
@@ -89,6 +97,19 @@ class EvolutionChartView @JvmOverloads constructor(context: Context, attrs: Attr
         // One label per measurement, clipped to its column.
         axis.textAlign = Paint.Align.CENTER
         for (i in clipped.indices) canvas.drawText(clipped[i], x(i), bottom + 18f * density, axis)
+        // The APs changed between two measurements: a dashed mark between their columns, so a jump in the lines can be read against it.
+        apMark.pathEffect = dashLegend
+        for (i in apChanged.indices) {
+            if (!apChanged[i] || i == 0 || i >= labels.size) continue
+            val mx = (x(i - 1) + x(i)) / 2f
+            canvas.drawLine(mx, top, mx, bottom, apMark)
+            trianglePath.reset()
+            trianglePath.moveTo(mx - 5f * density, top - 2f * density)
+            trianglePath.lineTo(mx + 5f * density, top - 2f * density)
+            trianglePath.lineTo(mx, top + 7f * density)
+            trianglePath.close()
+            canvas.drawPath(trianglePath, apTriangle)
+        }
         // The lines: broken at a gap, never joined across it.
         for (si in series.indices) {
             val s = series[si]
@@ -119,6 +140,16 @@ class EvolutionChartView @JvmOverloads constructor(context: Context, attrs: Attr
             axis.textAlign = Paint.Align.LEFT
             canvas.drawText(s.name, cursor + 26f * density, 12f * density + axis.textSize / 3f, axis)
             cursor += 26f * density + axis.measureText(s.name) + 16f * density
+        }
+        if (apLegend.isNotEmpty() && apChanged.any { it }) {
+            trianglePath.reset()
+            trianglePath.moveTo(cursor, 8f * density)
+            trianglePath.lineTo(cursor + 10f * density, 8f * density)
+            trianglePath.lineTo(cursor + 5f * density, 16f * density)
+            trianglePath.close()
+            canvas.drawPath(trianglePath, apTriangle)
+            axis.textAlign = Paint.Align.LEFT
+            canvas.drawText(apLegend, cursor + 14f * density, 12f * density + axis.textSize / 3f, axis)
         }
     }
 }

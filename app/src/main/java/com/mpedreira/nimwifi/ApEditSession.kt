@@ -35,6 +35,13 @@ class ApEditSession(history: ApHistory, private val newVersionId: () -> String) 
 
     private var base: ApLayout = history.current
 
+    private class Snapshot(val layout: ApLayout, val history: ApHistory, val base: ApLayout)
+
+    /** What can be undone: every edit of this session of editing (a move, a rename, a deleted AP, radios, a router change). */
+    private val undoStack = ArrayDeque<Snapshot>()
+
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+
     /** The draft differs from the layout it started from (only meaningful in [Mode.NEW_VERSION]). */
     val dirty: Boolean get() = mode == Mode.NEW_VERSION && layout != base
 
@@ -43,6 +50,7 @@ class ApEditSession(history: ApHistory, private val newVersionId: () -> String) 
 
     /** Edits the version [id] in place (the one in force now by default). */
     fun startCorrecting(id: String? = null) {
+        undoStack.clear()
         mode = Mode.CORRECT
         versionId = id?.takeIf { v -> history.versions.any { it.id == v } } ?: history.versionAt(null)?.id
         layout = versionId?.let { v -> history.versions.first { it.id == v }.layout } ?: ApLayout()
@@ -51,6 +59,7 @@ class ApEditSession(history: ApHistory, private val newVersionId: () -> String) 
 
     /** Starts the draft of a new version from the layout in force now; [prefill] can already change it (e.g. add an AP). */
     fun startNewVersion(prefill: (ApLayout) -> ApLayout = { it }) {
+        undoStack.clear()
         mode = Mode.NEW_VERSION
         base = history.current
         layout = prefill(base)
@@ -61,6 +70,10 @@ class ApEditSession(history: ApHistory, private val newVersionId: () -> String) 
      * returned to be saved; in [Mode.NEW_VERSION] only the draft changes and null is returned (nothing to save).
      */
     fun edit(next: ApLayout): ApHistory? {
+        if (next != layout) {
+            undoStack.addLast(Snapshot(layout, history, base))
+            if (undoStack.size > MAX_UNDO) undoStack.removeFirst()
+        }
         layout = next
         if (mode == Mode.NEW_VERSION) return null
         val id = versionId
@@ -70,6 +83,18 @@ class ApEditSession(history: ApHistory, private val newVersionId: () -> String) 
         } else ApHistoryOps.correct(history, id, next)
         base = next
         return history
+    }
+
+    /**
+     * Takes back the last edit. In [Mode.CORRECT] the version is corrected in place, so the restored history is returned to be
+     * saved; in [Mode.NEW_VERSION] only the draft goes back and null is returned (nothing was saved). Null too when there is nothing to undo.
+     */
+    fun undo(): ApHistory? {
+        val last = undoStack.removeLastOrNull() ?: return null
+        layout = last.layout
+        base = last.base
+        history = last.history
+        return if (mode == Mode.CORRECT) history else null
     }
 
     /** What the draft changes against the layout it started from, for the confirmation. */
@@ -83,6 +108,10 @@ class ApEditSession(history: ApHistory, private val newVersionId: () -> String) 
         history = next
         startCorrecting() // back to looking at the layout in force
         return Commit.Saved(next)
+    }
+
+    private companion object {
+        const val MAX_UNDO = 100
     }
 
     /** Drops the draft: nothing was saved. */

@@ -909,4 +909,11 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="config_rogue_min">Weakest signal that counts: %1$d dBm</string>
     <string name="config_rogue_min_label">Weakest foreign signal that counts (dBm)</string>
     <string name="config_rogue_own">Tell apart radios with the name of my own network</string>
+    <string name="export_format_esx_note">This file does not carry the APs you placed, their history or what Home saved: those are only in the ZIP.</string>
+    <string name="evolution_aps_legend">APs changed</string>
+    <string name="evolution_aps_changed">APs since the previous measurement: %1$s</string>
+    <string name="reconfig_dominant_legend">On the plan, the letter at each measured point is the AP that is strongest there by signal (not the one a device is connected to). %1$s</string>
+    <string name="home_ask_connection_title">How does %1$s connect?</string>
+    <string name="home_ask_connection_message">In Mixed mode a wired AP needs Ethernet wherever it goes and a wireless one needs a good link to another AP: it changes what can be recommended. You can change it later from the AP\'s menu.</string>
+    <string name="home_ask_connection_done">Saved. Press See result again.</string>
 </resources>

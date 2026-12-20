@@ -159,6 +159,26 @@ internal class SurveyApMode(
         change(ApLayoutOps.setBssids(session.history.current, id, bssids))
     }
 
+    /** Whether there is an edit of this placement to take back (the footer's Undo works on it while placing). */
+    val canUndo: Boolean get() = active && preview == null && session.canUndo
+
+    /** Takes back the last edit of the placement: a move, a rename, a deleted AP, the radios, the router. */
+    fun undo(): Boolean {
+        if (!canUndo) return false
+        moving = null
+        val toSave = session.undo()
+        if (toSave != null) persist(toSave)
+        else if (session.mode == ApEditSession.Mode.CORRECT) persist(session.history)
+        rerender()
+        return true
+    }
+
+    /** How an AP connects (wired or wireless), said from outside the placement (Home asks it in Mixed mode); a correction of the layout in force. */
+    fun setConnection(apId: String, connection: String) {
+        if (active || session.history.current.aps.none { it.id == apId }) return
+        change(ApLayoutOps.setConnection(session.history.current, apId, connection))
+    }
+
     /** Where the AP [id] is now, in plan pixels, or null if it was deleted. */
     fun spot(id: String): HomeSpot? = layout.aps.firstOrNull { it.id == id }?.let { HomeSpot(it.x, it.y) }
 

@@ -46,13 +46,13 @@ You can open the picker again at any time from the ⋮ menu (**Add a kind of mea
 
 Put on the plan every access point of the site: 1 to 3 in a house, dozens in a big building. **Tap the plan** to add one,
 **long-press an AP** to edit it: rename, mark it as **the router**, **move** it (then tap its new place), set its
-**radios**, or delete it. Press **Done** when finished. The first AP is taken for the router.
+**radios**, or delete it. Press **Undo** to take back the last edit (up to 100). Press **Done** when finished. The first AP is taken for the router.
 
 Radios (a physical AP broadcasts several: 2.4, 5, 6 GHz and one per network) are what lets the analysis say *which AP*
 a reading came from. You do not need to do anything: **after the first reading the app proposes them** (the radios
 heard strongest nearest to each AP; the radios of one AP share their address but the last byte, so they go together).
 Edit them any time with a long press: tick them from what was heard near the AP, or type them (the only way before
-the first reading). Radios you set yourself are never changed by the proposal.
+the first reading). Radios you set yourself are never changed by the proposal. The other networks of the same AP (a guest or IoT network: same MAC but for the last byte) are taken as that AP's too, so they are not shown as foreign.
 
 ### Versions of the layout (when the APs change)
 
@@ -95,6 +95,7 @@ Choosing **Home** opens three ways on: **Place a new access point** (the flow ab
 
 - **What it needs**: the plan's scale, the network (Settings → Coverage network), your APs placed with their radios (they are proposed after the first reading) and readings spread over the house: the app asks for more where it needs them. Drawing the house limits helps it know how far the house reaches. An AP whose radios were heard in fewer than 5 readings is never moved: the app cannot know what it contributes.
 - **The diagnosis** (the *Diagnosis* button of the result): per band, the share of measured points covered, weak and without signal, the median and 10th percentile of the best signal, and for each AP in how many points it is the strongest, how much of the house is covered only thanks to it, how much overlaps with another, and its estimated link. The strongest AP by signal is **not** the AP a device is connected to, and an AP that dominates few points is **not** called redundant: it may cover a zone nobody else does or relay the mesh (it is only said to be possibly underused).
+- **On the plan**, a letter and a colour at each measured point tell which AP is the strongest there **by signal** (with its legend in the result); it is not the AP a device is connected to. In Mixed connection mode it asks once how the AP it would move connects (wired or wireless). The earlier reconfigurations are kept in a history.
 - **The answer**: either **move AP X** (from where to where, a zone and a best spot drawn on the plan, a dashed arrow, the cells that would get better in green and worse in red, dashed to show they are **estimated**), with the profile used, the estimated coverage before and after per band, the possible regressions, the link (estimated, see the connection mode), and a confidence that is never high; or **keep the current distribution** when no move gains enough. A position that makes any band lose more than 10 points of coverage, or leaves a wireless AP without a reasonable link, is ruled out. Fixed APs (the router by default) and positions you dropped are respected.
 - **I've moved the access point**: opens *Place the APs* with that AP already at the recommended place (the same AP, never a new one): move it to where you really put it, press *Done*, and confirm the **new version of the layout** with its date. The previous layout is kept. A new measurement starts asking for the **same spots** as before, with the same ids and places.
 - **Judging it**: when they are all measured, *See the result of the move* compares the two measurements **on the physical points they share** (a share of points, never mixed with the estimated share of the house), sets the forecast against what was measured at those points, and concludes: **keep the new configuration**, **revert to the previous configuration** (a new version equal to the old one: the history of the move stays) or **more measurements required**. A gain in the band that matters never hides a serious loss in another. You can then repeat the process with another AP.

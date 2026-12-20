@@ -153,6 +153,13 @@ object ApHistoryOps {
         return (createdAt ?: first) to (last ?: createdAt)
     }
 
+    /**
+     * What changed in the AP layout between consecutive measurements: entry `i` is what happened from measurement `i-1` to `i`
+     * (empty for the first and when nothing changed). [ends] is when each measurement ended (see [spanOf]), in order.
+     */
+    fun changesBetween(history: ApHistory, ends: List<Long?>): List<List<ApChange>> =
+        ends.indices.map { i -> if (i == 0 || !history.hasAps) emptyList() else diff(history.layoutAt(ends[i - 1]), history.layoutAt(ends[i])) }
+
     /** The end of a layer for drawing purposes: where the next layer starts, or null (now) for the latest one. */
     fun layerEnd(layerStarts: List<Long>, activeStart: Long): Long? =
         layerStarts.filter { it > activeStart }.minOrNull()?.minus(1)

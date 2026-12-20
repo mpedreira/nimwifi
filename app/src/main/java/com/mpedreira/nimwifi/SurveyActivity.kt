@@ -342,6 +342,7 @@ class SurveyActivity : AppCompatActivity() {
             apSpot = { id -> apMode.spot(id) },
             apsLayout = { apMode.layout },
             setApRadios = { node, bssids -> apMode.setRadios(node, bssids) },
+            setApConnection = { id, connection -> apMode.setConnection(id, connection) },
             apName = { id -> apMode.layout.aps.firstOrNull { it.id == id }?.name ?: id },
             placeMovedAp = { id, x, y, done -> apMode.placeMoved(id, x, y, done) },
             placeRevertedLayout = { done -> apMode.placeReverted(done) },
@@ -783,7 +784,8 @@ class SurveyActivity : AppCompatActivity() {
     }
 
     private fun setupClickListeners() {
-        binding.undoButton.setOnClickListener { viewModel.undoLastAction() }
+        // Undo works on what is being done: the placement of the APs while placing, else the last action of the survey.
+        binding.undoButton.setOnClickListener { if (apMode.active) apMode.undo() else viewModel.undoLastAction() }
         binding.closeProjectButton.setOnClickListener { finish() }
         binding.retryProjectButton.setOnClickListener {
             currentProjectId?.let(::loadProject)
@@ -1232,6 +1234,7 @@ class SurveyActivity : AppCompatActivity() {
             moved = !homeOn && state.movedSuggestion != null
         )
         binding.pointsOverlay.setAps(apMode.dots())
+        binding.pointsOverlay.setDominant(if (homeOn) homeMode.dominantMarks else emptyList())
         binding.pointsOverlay.setRogue(
             if (surveyGuideStore.rogueEnabled() && RogueAps.available(apMode.history)) RogueAps.spots(state.scanPoints, apMode.history, surveyGuideStore.rogueMinDbm(), rogueOwnSsid(state)) else emptyList()
         )
@@ -1292,7 +1295,7 @@ class SurveyActivity : AppCompatActivity() {
             state.interaction is SurveyInteraction.AwaitingContinuousStart || state.isTracking
 
         binding.surveyToolbar.menu.findItem(R.id.action_export_esx)?.isEnabled = hasMap && idle
-        binding.undoButton.isEnabled = hasActions && idle
+        binding.undoButton.isEnabled = if (apMode.active) apMode.canUndo else hasActions && idle
         binding.surveyToolbar.menu.findItem(R.id.action_measurements)?.isEnabled = hasMap && idle && !compareView.active
         binding.surveyToolbar.menu.findItem(R.id.action_house_limits)?.isEnabled = hasMap && idle && homeMode.active
         binding.surveyToolbar.menu.findItem(R.id.action_scale)?.isEnabled = hasMap && idle
@@ -1362,7 +1365,8 @@ class SurveyActivity : AppCompatActivity() {
         val changes = sourceChanges
         val items = buildList {
             add(getString(R.string.export_format_bundle))
-            add(getString(R.string.export_format_esx))
+            // An ESX is Ekahau's file: nothing of ours goes inside it. What only nimWifi knows (the placed APs, their history, Home) goes in the ZIP, and the plain ESX says so.
+            add(getString(R.string.export_format_esx) + if (apMode.history.hasAps) "\n" + getString(R.string.export_format_esx_note) else "")
             // Mejora 21: an imported project can always give back its source ESX unchanged.
             if (changes != null) add(getString(R.string.export_format_source))
         }

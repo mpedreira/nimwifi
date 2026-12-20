@@ -7,6 +7,15 @@ nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (M
 ### Changed
 - Documentation: the results can be read online at **wifi.apazon.org** (README, user guides, file spec and privacy policy): the exported ZIP is analysed **in the browser**, never uploaded.
 
+### Added
+- **Undo in *Place the APs***: the footer's Undo takes back the last edit of the placement (a move, a rename, a deleted AP, the radios, the router), up to 100, in a correction and in a draft of a physical change.
+- The **evolution chart marks where the AP layout changed** between two measurements (a dashed mark with a triangle and a legend), and its text lists which APs moved, were added or removed since the previous measurement. (It already drew the routes as dashed lines.)
+- **Reconfigure**: the plan shows which AP is the strongest by signal at each measured point (a letter and a colour, with its legend in the result; not the AP a device is connected to); **the earlier reconfigurations are kept** in a history (exported as `reconfigurationHistory`) instead of being overwritten; and in **Mixed** mode it asks once how the AP it would move connects (wired / wireless) before recommending.
+- The plain **ESX** option of the export says it does not carry the placed APs, their history or what Home saved (only the ZIP does): an ESX is Ekahau's file and nothing of ours goes inside it.
+
+### Changed
+- When the radios of the APs are proposed, the **other networks of the same AP** (guest, IoT…) come along: they share the MAC apart from the last byte, so they are that AP's and no longer show up as foreign. What is planned for the surveyed network does not change because an AP has more networks.
+
 ## 5.4.0 — 2026-12-19
 
 A minor version in four parts: **Wi-Fi optimization** (profiles, connection mode, 2.4 GHz), **versions of the AP layout**, **Reconfigure my access points** (experimental) and **one inventory of APs** for Home, plus **foreign APs** you can configure. Results format stays version 2; `wiprober-aps.json` and `wiprober-home.json` stay at version 1 and only gain optional keys (wifianalisys reads them). **Not tried on a device yet**: see the release notes.

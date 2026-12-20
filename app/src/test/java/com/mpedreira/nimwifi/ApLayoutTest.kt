@@ -118,6 +118,22 @@ class ApRadiosTest {
         assertEquals(listOf("aa:00:00:00:01:01"), out.aps[1].bssids)
     }
 
+    @Test fun `the other networks of the same AP come along with the proposal and a neighbour's do not`() {
+        val scans = listOf(
+            scan(120f, 100f,
+                net("Casa", "aa:00:00:00:01:01", -40), net("Casa-Invitados", "aa:00:00:00:01:05", -42), net("Casa-IoT", "aa:00:00:00:01:09", -44),
+                net("Vecino", "cc:00:00:00:07:01", -60))
+        )
+        val out = ApRadios.propose(layout, scans, "Casa", 300f)
+        // The guest and IoT radios share the MAC but for the last byte: they are that AP's, not rogues.
+        assertEquals(listOf("aa:00:00:00:01:01", "aa:00:00:00:01:05", "aa:00:00:00:01:09"), out.aps[0].bssids)
+        assertTrue(out.aps[1].bssids.isEmpty())
+        // And so they are not counted as foreign afterwards.
+        val history = ApHistoryOps.initial(out, "v1")
+        val foreign = RogueAps.radios(scans.map { it.copy(timestamp = 1) }, history, ownSsid = "Casa").map { it.bssid }
+        assertEquals(listOf("cc:00:00:00:07:01"), foreign)
+    }
+
     @Test fun `without a network nothing is proposed`() {
         assertEquals(layout, ApRadios.propose(layout, listOf(scan(100f, 100f, net("Casa", "aa:00:00:00:01:01", -40))), "", 300f))
     }

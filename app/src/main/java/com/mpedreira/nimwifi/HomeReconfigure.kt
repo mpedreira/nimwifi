@@ -104,11 +104,15 @@ object HomeReconfigure {
         val possiblyUnderused: Boolean
     )
 
+    /** Which AP is the strongest by signal at a measured point (metres). It is **not** the AP the client is associated to. */
+    data class PointDominant(val x: Double, val y: Double, val apId: String, val dbm: Int)
+
     data class BandDiagnostic(
         val band: String,
         val measuredCoveredPct: Double, val weakPointsPct: Double, val noSignalPointsPct: Double,
         val medianDbm: Double?, val p10Dbm: Double?,
-        val estimatedCoveredPct: Double, val aps: List<ApDiagnostic>
+        val estimatedCoveredPct: Double, val aps: List<ApDiagnostic>,
+        val dominant: List<PointDominant> = emptyList()
     )
 
     data class Diagnostics(val bands: List<BandDiagnostic>, val notCharacterised: List<String>)
@@ -363,7 +367,11 @@ object HomeReconfigure {
             fun pct(q: Double) = if (heard.isEmpty()) null else heard[(q * (heard.size - 1)).toInt().coerceIn(0, heard.size - 1)].toDouble()
             BandDiagnostic(
                 b, 100.0 * covered / total, 100.0 * (heard.size - covered) / total, 100.0 * (home.readings.size - heard.size) / total,
-                pct(0.5), pct(0.1), 100.0 * c.covered.count { it } / cells.size, aps
+                pct(0.5), pct(0.1), 100.0 * c.covered.count { it } / cells.size, aps,
+                home.readings.mapNotNull { r ->
+                    home.nodes.mapNotNull { n -> HomePlanner.strongestFrom(n, r, b)?.let { n.id to it } }.maxByOrNull { it.second }
+                        ?.let { (id, dbm) -> PointDominant(r.x, r.y, id, dbm) }
+                }
             )
         }
         return Diagnostics(perBand, chars.filter { !it.characterised }.map { it.apId })

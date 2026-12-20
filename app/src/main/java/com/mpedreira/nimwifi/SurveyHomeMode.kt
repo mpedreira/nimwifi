@@ -48,6 +48,8 @@ internal class SurveyHomeMode(
     private val apsLayout: () -> ApLayout,
     /** The radios learned by scanning at a node go to that AP of the inventory (the node id is the AP's; `router` is the router AP). */
     private val setApRadios: (nodeId: String, bssids: List<String>) -> Unit,
+    /** Says how an AP connects (`wired` or `wireless`): Home asks it once in Mixed mode before recommending a move. */
+    private val setApConnection: (apId: String, connection: String) -> Unit,
     /** The name of an AP, for the sentences. */
     private val apName: (id: String) -> String,
     /** *I've moved the AP*: opens the placement with that AP already moved, as a new version; [done] runs when confirmed. */
@@ -94,6 +96,12 @@ internal class SurveyHomeMode(
         private set
     var improvedCells: List<PointF> = emptyList()
         private set
+
+    /** Reconfigure: which AP is the strongest by signal at each measured point (a letter and a colour), and what each letter is. */
+    data class DominantMark(val at: PointF, val letter: String, val color: Int)
+    var dominantMarks: List<DominantMark> = emptyList()
+        private set
+    private var dominantLegend: String = ""
     var regressedCells: List<PointF> = emptyList()
         private set
 
@@ -303,6 +311,22 @@ internal class SurveyHomeMode(
             improvedCells = emptyList()
             regressedCells = emptyList()
         }
+        // The AP that is strongest at each measured point (by signal: not the AP a device would be connected to), in the band that weighs most.
+        if (next != null && next.session.step == HomeStep.RESULT && view?.reconfig != null) {
+            val diag = controller?.diagnose()
+            val weights = (view.reconfig as? HomeReconfigure.Move)?.used?.weights ?: (view.reconfig as? HomeReconfigure.Keep)?.used?.weights ?: emptyMap()
+            val band = diag?.bands?.maxByOrNull { weights[it.band] ?: 0 }
+            val ids = band?.dominant?.map { it.apId }?.distinct()?.sorted().orEmpty()
+            val palette = intArrayOf(0xFF1F77B4.toInt(), 0xFFD62728.toInt(), 0xFF2CA02C.toInt(), 0xFF9467BD.toInt(), 0xFFFF7F0E.toInt(), 0xFF17BECF.toInt(), 0xFF8C564B.toInt(), 0xFFE377C2.toInt())
+            dominantMarks = band?.dominant.orEmpty().map { pt ->
+                val i = ids.indexOf(pt.apId)
+                DominantMark(px(HomePoint(pt.x, pt.y)), ('A' + i % 26).toString(), palette[i % palette.size])
+            }
+            dominantLegend = ids.mapIndexed { i, id -> "${'A' + i % 26} = ${apName(id)}" }.joinToString(" · ").let { if (it.isEmpty() || band == null) "" else "${bandName(band.band)}: $it" }
+        } else {
+            dominantMarks = emptyList()
+            dominantLegend = ""
+        }
         val computed = when {
             showMove -> px(move!!.best)
             showZone -> recommendation!!.best?.let(::px)
@@ -427,6 +451,12 @@ internal class SurveyHomeMode(
                     }
                 }
             }
+            is HomeModeController.Event.AskApConnection -> MaterialAlertDialogBuilder(activity)
+                .setTitle(activity.getString(R.string.home_ask_connection_title, apName(event.apId)))
+                .setMessage(R.string.home_ask_connection_message)
+                .setPositiveButton(R.string.aps_connection_wireless) { _, _ -> setApConnection(event.apId, ApMark.WIRELESS); Toast.makeText(activity, R.string.home_ask_connection_done, Toast.LENGTH_LONG).show() }
+                .setNegativeButton(R.string.aps_connection_wired) { _, _ -> setApConnection(event.apId, ApMark.WIRED); Toast.makeText(activity, R.string.home_ask_connection_done, Toast.LENGTH_LONG).show() }
+                .show()
             is HomeModeController.Event.ShowValidation -> computeValidation(event.baselineId, event.reconfig) { result ->
                 if (result == null) Toast.makeText(activity, R.string.home_validation_failed, Toast.LENGTH_LONG).show() else showValidation(result)
             }
@@ -517,6 +547,7 @@ internal class SurveyHomeMode(
             }
             is HomeReconfigure.NeedData -> lines += activity.getString(R.string.reconfig_need_data)
         }
+        if (dominantLegend.isNotEmpty()) lines += activity.getString(R.string.reconfig_dominant_legend, dominantLegend)
         (advice as? HomeReconfigure.Move)?.notHeard.orEmpty().forEach { lines += activity.getString(R.string.home_result_not_heard, it) }
         lines += ""
         lines += activity.getString(R.string.reconfig_limit)

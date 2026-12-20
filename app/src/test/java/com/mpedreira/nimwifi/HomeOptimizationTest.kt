@@ -210,4 +210,25 @@ class HomeOptimizationTest {
         assertTrue(plain.unsupported.isEmpty())
         assertEquals(listOf("2.4", "6"), plain.notHeard)
     }
+
+    @Test
+    fun theRadiosOfAnotherNetworkOfTheSameApDoNotChangeWhatIsPlannedForThisOne() {
+        val h = long(14, true)
+        val router = h.node("r", 1.5, 4.0)
+        val spots = listOf(2.5 to 4.0, 6.0 to 2.0, 9.0 to 6.0, 12.0 to 3.0, 15.0 to 5.0, 18.0 to 2.5, 21.0 to 6.0, 24.0 to 4.0, 27.0 to 3.0, 4.0 to 6.0, 11.0 to 5.0, 20.0 to 4.5)
+        val readings = spots.map { h.scan(listOf(router), it.first, it.second) }
+        // The same AP also broadcasts a guest network: its radios are in the AP's list, but the readings of THIS network never contain them.
+        val withGuest = router.copy(bssids = router.bssids + setOf("r-guest-2.4", "r-guest-5", "r-guest-6"))
+        val p = effective()
+        val plain = HomePlanner.advise(HomeInput(h.floor, listOf(router), readings, p))
+        val both = HomePlanner.advise(HomeInput(h.floor, listOf(withGuest), readings, p))
+        assertEquals(plain::class, both::class)
+        if (plain is HomeRecommendation && both is HomeRecommendation) {
+            assertEquals(plain.best, both.best)
+            assertEquals(plain.bands.map { it.coveredBeforePct }, both.bands.map { it.coveredBeforePct })
+            assertEquals(plain.bands.map { it.weightPct }, both.bands.map { it.weightPct })
+        }
+        assertEquals(HomePlanner.status(HomeInput(h.floor, listOf(router), readings, p)).map { it.readings },
+            HomePlanner.status(HomeInput(h.floor, listOf(withGuest), readings, p)).map { it.readings })
+    }
 }

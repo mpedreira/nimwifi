@@ -322,6 +322,10 @@ internal class SurveyMeasurements(
                     val ordered = index.measurements.sortedBy { it.createdAt }
                     val loaded = ordered.map { it to s.load(floorId, it.id, live) }
                     val evolution = MeasurementReport.evolution(loaded.map { (m, d) -> short.format(Date(m.createdAt)) to d }, ssid, scale, coverageMinDbm())
+                    // Which APs changed between one measurement and the next, from the one inventory: a jump in the lines can be read against it.
+                    val ends = loaded.map { (m, d) -> ApHistoryOps.spanOf(m.createdAt, d.scanPoints.map { it.timestamp } + d.continuousScanSessions.flatMap { listOf(it.startTime, it.endTime).filter { t -> t > 0 } }).second }
+                    val apSteps = ApHistoryOps.changesBetween(apHistory(), ends)
+                    val kScale = HomeBridge.scale(scale)
                     // The same, in words: one block per measurement, with its name, its note and the counts.
                     val text = loaded.mapIndexed { i, (m, data) ->
                         val byPoints = evolution.series.filter { !it.routes }.mapNotNull { sr -> sr.values[i]?.let { "${sr.band} GHz ${Math.round(it)}%" } }
@@ -332,15 +336,16 @@ internal class SurveyMeasurements(
                             append("\n   ")
                             append(if (byPoints.isEmpty()) activity.getString(R.string.measurements_nothing_heard) else byPoints.joinToString(" · "))
                             if (byRoutes.isNotEmpty()) append("\n   " + activity.getString(R.string.evolution_routes, "~", byRoutes.joinToString(" · ")))
+                            if (apSteps[i].isNotEmpty()) append("\n   " + activity.getString(R.string.evolution_aps_changed, apSteps[i].joinToString("; ") { apChangeText(it, kScale) }))
                             if (m.note.isNotBlank()) append("\n   “${m.note}”")
                         }
                     }
-                    evolution to text
+                    Triple(evolution, text, apSteps.map { it.isNotEmpty() })
                 }
             }
-            val (evolution, text) = shown.getOrNull() ?: return@launch error(shown.exceptionOrNull())
+            val (evolution, text, apChanged) = shown.getOrNull() ?: return@launch error(shown.exceptionOrNull())
             val view = activity.layoutInflater.inflate(R.layout.dialog_evolution, null)
-            view.findViewById<EvolutionChartView>(R.id.evolutionChart).setEvolution(evolution.labels, evolution.series)
+            view.findViewById<EvolutionChartView>(R.id.evolutionChart).setEvolution(evolution.labels, evolution.series, apChanged, activity.getString(R.string.evolution_aps_legend))
             view.findViewById<android.widget.TextView>(R.id.evolutionLegend).setText(R.string.evolution_legend)
             view.findViewById<android.widget.TextView>(R.id.evolutionText).text = text.joinToString("\n\n")
             MaterialAlertDialogBuilder(activity)
@@ -392,6 +397,14 @@ internal class SurveyMeasurements(
      * What the layout of the APs did between the two measurements: which moved, were added or removed. A measurement that
      * crosses a change cannot be described by one layout, and it is said rather than a layout picked silently.
      */
+    private fun apChangeText(c: ApChange, k: Double): String = when (c) {
+        is ApChange.Moved -> activity.getString(R.string.aps_change_moved, c.name, c.distancePx * k)
+        is ApChange.Added -> activity.getString(R.string.aps_change_added, c.name)
+        is ApChange.Removed -> activity.getString(R.string.aps_change_removed, c.name)
+        is ApChange.Renamed -> activity.getString(R.string.aps_change_renamed, c.from, c.to)
+        is ApChange.RadiosChanged -> activity.getString(R.string.aps_change_radios, c.name)
+    }
+
     private fun apChangeLines(before: Pair<Long?, Long?>, after: Pair<Long?, Long?>, metersPerUnit: Double?): List<String> {
         val h = apHistory()
         if (!h.hasAps) return emptyList()
@@ -401,15 +414,7 @@ internal class SurveyMeasurements(
         if (changes.isEmpty()) lines += activity.getString(R.string.compare_aps_same)
         else {
             lines += activity.getString(R.string.compare_aps_changed)
-            changes.forEach { c ->
-                lines += "  " + when (c) {
-                    is ApChange.Moved -> activity.getString(R.string.aps_change_moved, c.name, c.distancePx * k)
-                    is ApChange.Added -> activity.getString(R.string.aps_change_added, c.name)
-                    is ApChange.Removed -> activity.getString(R.string.aps_change_removed, c.name)
-                    is ApChange.Renamed -> activity.getString(R.string.aps_change_renamed, c.from, c.to)
-                    is ApChange.RadiosChanged -> activity.getString(R.string.aps_change_radios, c.name)
-                }
-            }
+            changes.forEach { c -> lines += "  " + apChangeText(c, k) }
         }
         if (h.spansChange(before.first, before.second)) lines += activity.getString(R.string.compare_aps_spans, activity.getString(R.string.compare_aps_spans_before))
         if (h.spansChange(after.first, after.second)) lines += activity.getString(R.string.compare_aps_spans, activity.getString(R.string.compare_aps_spans_after))

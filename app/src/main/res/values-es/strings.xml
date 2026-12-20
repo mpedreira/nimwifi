@@ -909,4 +909,11 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="config_rogue_min">Señal más débil que cuenta: %1$d dBm</string>
     <string name="config_rogue_min_label">Señal ajena más débil que cuenta (dBm)</string>
     <string name="config_rogue_own">Distinguir los radios con el nombre de mi propia red</string>
+    <string name="export_format_esx_note">Este fichero no lleva los APs que ubicaste, su histórico ni lo que guardó Casa: eso solo va en el ZIP.</string>
+    <string name="evolution_aps_legend">cambio de APs</string>
+    <string name="evolution_aps_changed">APs desde la medición anterior: %1$s</string>
+    <string name="reconfig_dominant_legend">En el plano, la letra de cada punto medido es el AP más fuerte allí por señal (no el AP al que está conectado un dispositivo). %1$s</string>
+    <string name="home_ask_connection_title">¿Cómo se conecta %1$s?</string>
+    <string name="home_ask_connection_message">En modo Mixto un AP cableado necesita Ethernet donde vaya y uno inalámbrico necesita un buen enlace con otro AP: cambia lo que se puede recomendar. Puedes cambiarlo luego desde el menú del AP.</string>
+    <string name="home_ask_connection_done">Guardado. Pulsa Ver resultado otra vez.</string>
 </resources>

@@ -41,12 +41,12 @@ Puedes abrir el selector otra vez en cualquier momento desde el menú ⋮ (**Añ
 
 Pon en el plano todos los puntos de acceso del sitio: de 1 a 3 en una casa, decenas en un edificio grande. **Toca el plano** para añadir uno,
 **mantén pulsado un AP** para editarlo: renombrarlo, marcarlo como **el router**, **moverlo** (luego toca su nuevo sitio), fijar sus **radios** o
-borrarlo. Pulsa **Listo** al terminar. El primer AP se toma por el router.
+borrarlo. Pulsa **Deshacer** para quitar la última edición (hasta 100). Pulsa **Listo** al terminar. El primer AP se toma por el router.
 
 Los radios (un AP físico emite varios: 2,4, 5, 6 GHz y uno por red) son lo que permite al análisis decir *de qué AP* viene una lectura. No tienes que
 hacer nada: **tras la primera lectura la app los propone** (los radios que se oyen más fuertes cerca de cada AP; los de un mismo AP comparten la
 dirección salvo el último byte, así que van juntos). Edítalos cuando quieras con una pulsación larga: márcalos entre lo que se oyó cerca del AP o
-escríbelos (la única forma antes de la primera lectura). Los radios que fijes tú no los cambia nunca la propuesta.
+escríbelos (la única forma antes de la primera lectura). Los radios que fijes tú no los cambia nunca la propuesta. Las otras redes del mismo AP (una de invitados o de IoT: misma MAC salvo el último byte) se toman también como de ese AP, así que no salen como ajenas.
 
 ### Versiones de la distribución (cuando cambian los APs)
 

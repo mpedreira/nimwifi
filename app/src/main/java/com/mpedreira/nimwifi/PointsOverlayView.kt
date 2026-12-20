@@ -161,6 +161,18 @@ class PointsOverlayView @JvmOverloads constructor(
         invalidate()
     }
 
+    private var dominantMarks: List<SurveyHomeMode.DominantMark> = emptyList()
+    private val dominantFill = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
+    private val dominantRing = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2f * density; isAntiAlias = true }
+    private val dominantText = Paint().apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 9f * density; isFakeBoldText = true; isAntiAlias = true }
+
+    /** Reconfigure: a letter and a colour at each measured point for the AP that is strongest there (by signal); empty hides them. */
+    internal fun setDominant(marks: List<SurveyHomeMode.DominantMark>) {
+        if (marks == dominantMarks) return
+        dominantMarks = marks
+        invalidate()
+    }
+
     /** The APs placed on the plan; empty hides them. */
     fun setAps(dots: List<ApDot>) {
         if (dots == apDots) return
@@ -691,6 +703,16 @@ class PointsOverlayView @JvmOverloads constructor(
             val b = transformPoint(to.x, to.y, currentMatrix)
             canvas.drawLine(a[0], a[1], b[0], b[1], moveArrow)
         } }
+
+        // 5a''''. Which AP is the strongest at each measured point (reconfigure)
+        for (m in dominantMarks) {
+            val t = transformPoint(m.at.x, m.at.y, currentMatrix)
+            val r = 9f * density
+            dominantFill.color = m.color
+            canvas.drawCircle(t[0], t[1], r, dominantFill)
+            canvas.drawCircle(t[0], t[1], r, dominantRing)
+            canvas.drawText(m.letter, t[0], t[1] - (dominantText.ascent() + dominantText.descent()) / 2f, dominantText)
+        }
 
         // 5a''. Foreign radios: the strongest one at each point, coloured by its level
         for (r in rogueSpots) {

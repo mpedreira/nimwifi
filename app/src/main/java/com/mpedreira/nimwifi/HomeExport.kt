@@ -104,6 +104,8 @@ object HomeExport {
             })
             add("planning", planning(EffectiveHomeParams.used(params)))
             add("reconfiguration", session?.reconfig?.let(::reconfigJson) ?: com.google.gson.JsonNull.INSTANCE)
+            // The earlier ones (carried out), oldest first: the process can be repeated with another AP and the history stays.
+            add("reconfigurationHistory", JsonArray().also { a -> session?.reconfigHistory?.forEach { a.add(reconfigJson(it)) } })
             add("recommendation", recommendation(input, nodes, params))
         }
     }

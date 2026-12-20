@@ -55,6 +55,9 @@ class HomeModeController(
         /** *I've moved the AP*: the recommendation to carry out (the screen opens the placement with the AP already moved). */
         data class MovedIt(val reconfig: SavedReconfig) : Event
 
+        /** In Mixed mode, the AP the app would move has no connection said: wired or wireless changes what it may do. */
+        data class AskApConnection(val apId: String) : Event
+
         /** The same spots were measured again: judge the move (the screen loads both measurements and shows the verdict). */
         data class ShowValidation(val baselineId: String, val reconfig: SavedReconfig) : Event
 
@@ -184,6 +187,14 @@ class HomeModeController(
                 if (viewModel.requestMeasureAtPoint(ring.pointId, PointMeasure.COVERAGE)) Press.SCAN_STARTED else Press.NOTHING
             }
             HomeAction.SEE_RESULT -> {
+                // Mixed mode: a wired AP needs Ethernet where it goes, a wireless one needs a link. Ask once, before deciding, if it is not said.
+                val candidate = ui.view.reconfig as? HomeReconfigure.Move
+                if (s.intent == HomeIntent.RECONFIGURE && candidate != null && settingsParams().connection == ConnectionMode.MIXED &&
+                    aps().aps.firstOrNull { it.id == candidate.apId }?.connection == null
+                ) {
+                    _events.tryEmit(Event.AskApConnection(candidate.apId))
+                    return Press.NOTHING
+                }
                 // The recommendation is saved as it was made, with the parameters it was made with.
                 val rec = ui.view.advice as? HomeRecommendation
                 val move = HomeFlow.showResult(s, ready = true)
@@ -192,7 +203,7 @@ class HomeModeController(
                 val saved = if (move is HomeMove.Done && move.session.intent == HomeIntent.RECONFIGURE) {
                     // Reconfiguring: the move recommended is saved as shown, with the parameters it was made with.
                     val m = ui.view.reconfig as? HomeReconfigure.Move
-                    HomeMove.Done(if (m != null) move.session.copy(reconfig = HomeFlow.savedReconfig(m, now, mpu)) else move.session)
+                    HomeMove.Done(if (m != null) HomeFlow.withReconfig(move.session, HomeFlow.savedReconfig(m, now, mpu)) else move.session)
                 } else if (move is HomeMove.Done && rec != null) {
                     HomeMove.Done(move.session.copy(savedRecommendation = HomeFlow.saved(rec, now, mpu)))
                 } else move

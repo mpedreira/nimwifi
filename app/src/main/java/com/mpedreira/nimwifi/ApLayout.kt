@@ -130,7 +130,18 @@ object ApRadios {
             assigned.getOrPut(ap.id) { mutableListOf() }.addAll(members.map { it.bssid })
         }
         if (assigned.isEmpty()) return layout
-        return layout.copy(aps = layout.aps.map { ap -> assigned[ap.id]?.let { ap.copy(bssids = it.sorted()) } ?: ap })
+        // An AP often broadcasts several networks (the main one, a guest one, IoT…), each with its own radio but the same MAC apart from the
+        // last byte: those radios are the same AP's whatever their network, so they come along (they are not foreign).
+        val otherNetworks = HashMap<String, MutableSet<String>>()
+        for (scan in scans) for (n in scan.wifiNetworks) {
+            val b = n.bssid.lowercase()
+            if (b !in taken) otherNetworks.getOrPut(family(b)) { HashSet() } += b
+        }
+        for ((_, list) in assigned) {
+            val known = list.map(::family).toSet()
+            known.forEach { f -> otherNetworks[f]?.let { list += it } }
+        }
+        return layout.copy(aps = layout.aps.map { ap -> assigned[ap.id]?.let { ap.copy(bssids = it.distinct().sorted()) } ?: ap })
     }
 
     /** The MAC without its last byte: the radios of one AP usually differ only there. */

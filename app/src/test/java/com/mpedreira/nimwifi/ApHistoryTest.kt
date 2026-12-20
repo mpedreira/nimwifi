@@ -204,4 +204,58 @@ class ApEditSessionTest {
         assertTrue(s.dirty)
         assertTrue(s.changes().single() is ApChange.Added)
     }
+
+    @Test fun `every edit of a placement can be undone, in a correction and in a draft`() {
+        val h = ApHistoryOps.initial(ApLayoutOps.add(ApLayoutOps.add(ApLayout(), 100f, 100f, router = true), 400f, 100f), "v0")
+        val s = session(h)
+        assertFalse(s.canUndo)
+        // Correcting: each edit is saved at once, and undoing it gives back the history to save.
+        s.edit(ApLayoutOps.rename(s.layout, "ap-2", "Pasillo"))
+        s.edit(ApLayoutOps.remove(s.layout, "ap-2"))
+        assertTrue(s.canUndo)
+        val back = s.undo()!!
+        assertEquals("the deleted AP is back, with its name", "Pasillo", back.current.aps.single { it.id == "ap-2" }.name)
+        assertEquals("undoing the rename gives the old name back", "AP 2", s.undo()!!.current.aps[1].name)
+        assertFalse(s.canUndo)
+        assertNull("nothing left to undo", s.undo())
+        // A draft: the moves of the finger go back one by one and nothing was ever saved.
+        s.startNewVersion()
+        assertFalse("a new session of editing starts with nothing to undo", s.canUndo)
+        s.edit(ApLayoutOps.move(s.layout, "ap-2", 450f, 120f))
+        s.edit(ApLayoutOps.move(s.layout, "ap-2", 500f, 150f))
+        assertNull(s.undo())
+        assertEquals(450f, s.layout.aps.single { it.id == "ap-2" }.x)
+        assertNull(s.undo())
+        assertEquals(400f, s.layout.aps.single { it.id == "ap-2" }.x)
+        assertFalse(s.dirty)
+        assertEquals(1, s.history.versions.size)
+    }
+
+    @Test fun `the first AP placed can be undone and the stack is bounded`() {
+        val s = session()
+        s.edit(ApLayoutOps.add(s.layout, 10f, 10f, router = true, taken = s.takenIds))
+        assertTrue(s.undo()!!.versions.isEmpty())
+        assertTrue(s.layout.aps.isEmpty())
+        repeat(150) { s.edit(ApLayoutOps.add(s.layout, it.toFloat(), 0f, taken = s.takenIds)) }
+        var undone = 0
+        while (s.canUndo) { s.undo(); undone++ }
+        assertEquals(100, undone)
+    }
+}
+
+class ApChangesBetweenTest {
+    private val day = 86_400_000L
+
+    @Test fun `what changed between consecutive measurements is read from the inventory at each one's end`() {
+        var h = ApHistoryOps.initial(ApLayoutOps.add(ApLayoutOps.add(ApLayout(), 100f, 100f, router = true), 400f, 100f), "v1")
+        h = ApHistoryOps.newVersion(h, ApLayoutOps.move(h.current, "ap-2", 650f, 300f), 10 * day, "", "v2", 20 * day)!!
+        // Three measurements: before the move, still before it, and after it.
+        val steps = ApHistoryOps.changesBetween(h, listOf(2 * day, 5 * day, 12 * day))
+        assertEquals(3, steps.size)
+        assertTrue(steps[0].isEmpty())
+        assertTrue("nothing changed between the first two", steps[1].isEmpty())
+        assertEquals("ap-2", (steps[2].single() as ApChange.Moved).id)
+        // A project with no AP history has no changes to mark.
+        assertTrue(ApHistoryOps.changesBetween(ApHistory(), listOf(1L, 2L)).all { it.isEmpty() })
+    }
 }
