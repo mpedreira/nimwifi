@@ -469,7 +469,7 @@ A project whose floors have dated measurements (menu → *Measurements…*) expo
 - **Several floors:** every floor has its own history. There is a folder for each moment at which *any* floor got a new measurement (two measurements in the same minute are one folder), and in each folder every floor shows the measurement **in force at that moment**: its latest one started at or before it, or its first one if it had none yet. A floor that never used dated measurements is as it is in every folder.
 - **No dated measurements at all:** the export is the usual one, with the three files at the root.
 
-[wifianalisys](https://github.com/mpedreira/wifianalisys) reads this layout: its normal analysis uses the latest folder, and `--evolucion` tabulates the coverage of every folder.
+[wifianalisys](https://github.com/mpedreira/wifianalisys) reads this layout (and its in-browser version at [wifi.apazon.org](https://wifi.apazon.org) analyses the ZIP without uploading it anywhere): its normal analysis uses the latest folder, and `--evolucion` tabulates the coverage of every folder.
 
 ## `wiprober-aps.json` (placed APs, optional)
 

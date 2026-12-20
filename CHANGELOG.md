@@ -2,6 +2,11 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
+## Unreleased
+
+### Changed
+- Documentation: the results can be read online at **wifi.apazon.org** (README, user guides, file spec and privacy policy): the exported ZIP is analysed **in the browser**, never uploaded.
+
 ## 5.4.0 — 2026-12-19
 
 A minor version in four parts: **Wi-Fi optimization** (profiles, connection mode, 2.4 GHz), **versions of the AP layout**, **Reconfigure my access points** (experimental) and **one inventory of APs** for Home, plus **foreign APs** you can configure. Results format stays version 2; `wiprober-aps.json` and `wiprober-home.json` stay at version 1 and only gain optional keys (wifianalisys reads them). **Not tried on a device yet**: see the release notes.

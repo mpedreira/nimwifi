@@ -148,6 +148,9 @@ Start screen → **Updates**. **Check for updates automatically** is off by defa
 1.  In the survey menu → **Throughput tests**, enable the iPerf3 test (server, port, target name shown in the export) and/or the Internet test (download/upload URLs, Cloudflare by default). Durations are seconds per direction (default 5).
 2.  Measure Stop-and-Go points with **Coverage + performance**: after each scan a dialog shows every phase with a countdown and the values already measured. An unreachable server is skipped quickly (unless a web proxy may carry its HTTP test). *Probar servidor* checks the selected Internet server first.
 
+### Get the results online (no install)
+Open **[wifi.apazon.org](https://wifi.apazon.org)**, choose the ZIP that nimWifi exports (or an `.esx`) and get the **analysis report**: coverage per band, roaming, channels, foreign APs, the placed APs, what Home mode recommended, the reconfiguration of your APs and how the coverage evolved between measurements. The analysis runs **in your browser**: the file is **never uploaded** anywhere (there is no server to receive it), so nothing of your survey leaves your device. The first visit downloads the analysis engine (about 15 MB, cached afterwards). The report can be saved from the page. It is the open-source [wifianalisys](https://github.com/mpedreira/wifianalisys), which you can also run locally.
+
 ### Imported configuration: network tests, scripts and roaming (fork)
 1.  Prepare a `wiprober-config.json` (start from the [example](docs/wiprober-config.example.json)) or record a browser `.har` (Developer tools → Network → *Save all as HAR*; only GET requests of documents/XHR/fetch are kept).
 2.  In the survey menu → **Configuration…** → **Import file…**, select it. The dialog lists the imported tests, scripts and roaming probe; **Remove tests & scripts** clears them.

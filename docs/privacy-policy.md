@@ -25,3 +25,7 @@ Exports are written only where you choose. They include the survey data, the pho
 ## Contact
 
 Questions: open an issue at https://github.com/mpedreira/nimwifi/issues. The original WiProber policy applies to WiProber, not to nimWifi.
+
+## Reading the results online
+
+The app itself never uploads your survey. If you want the analysis report without installing anything, you can open the free analyzer at [wifi.apazon.org](https://wifi.apazon.org) and choose the exported ZIP there. That page analyses the file **in your own browser**: it is not uploaded to any server (the site has none to receive it) and no account, database or analytics is involved. Your browser only downloads the analysis engine (from `cdn.jsdelivr.net`, a public content network) and the site's own files; those downloads carry nothing of your survey. The site's hosting provider can log the technical data of any visit (such as the IP address and the time) according to its own policy.
