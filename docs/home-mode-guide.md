@@ -169,7 +169,7 @@ draws them, lists the foreign ones and compares. Format: [wiprober-performance.m
 
 ## Get the results online
 
-You do not need to install anything to read the results: open **[wifi.apazon.org](https://wifi.apazon.org)**, choose the ZIP you exported and get the report (coverage per band, roaming, channels, foreign APs, the APs you placed, what Home recommended, the reconfiguration and its verdict, and how the coverage evolved between measurements; comparisons say which APs changed). The analysis runs **in your browser**: the file is never uploaded (there is no server to receive it). The first visit downloads the analysis engine (about 15 MB, then cached); you can save the report from the page.
+You do not need to install anything to read the results: open **[wifi.apazon.org](https://wifi.apazon.org)**, choose the ZIP you exported and get the report (coverage per band, roaming, channels, foreign APs, the APs you placed, what Home recommended, the reconfiguration and its verdict, and how the coverage evolved between measurements; comparisons say which APs changed). The analysis runs **in your browser**: the file is never uploaded (there is no server to receive it). The first visit downloads the analysis engine from the same site (about 7 MB over the network, then cached); you can save the report from the page.
 
 ## Good to know
 

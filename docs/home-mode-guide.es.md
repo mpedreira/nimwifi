@@ -159,7 +159,7 @@ nueva. [wifianalisys](https://github.com/mpedreira/wifianalisys) lee el zip: nom
 
 ## Consigue los resultados en línea
 
-No hace falta instalar nada para leer los resultados: abre **[wifi.apazon.org](https://wifi.apazon.org)**, elige el zip que exportaste y obtén el informe (cobertura por banda, roaming, canales, APs ajenos, los APs que ubicaste, lo que recomendó Casa, la reconfiguración y su veredicto, y cómo evolucionó la cobertura entre mediciones; las comparaciones dicen qué APs cambiaron). El análisis se hace **en tu navegador**: el fichero no se sube a ningún sitio (no hay servidor que lo reciba). La primera visita descarga el motor de análisis (unos 15 MB, luego queda en caché); puedes guardar el informe desde la página.
+No hace falta instalar nada para leer los resultados: abre **[wifi.apazon.org](https://wifi.apazon.org)**, elige el zip que exportaste y obtén el informe (cobertura por banda, roaming, canales, APs ajenos, los APs que ubicaste, lo que recomendó Casa, la reconfiguración y su veredicto, y cómo evolucionó la cobertura entre mediciones; las comparaciones dicen qué APs cambiaron). El análisis se hace **en tu navegador**: el fichero no se sube a ningún sitio (no hay servidor que lo reciba). La primera visita descarga el motor de análisis desde el mismo sitio (unos 7 MB por la red, luego queda en caché); puedes guardar el informe desde la página.
 
 ## Conviene saber
 
