@@ -384,12 +384,17 @@ internal class SurveyMeasurements(
                     }
                     val result = MeasurementReport.compare(before, after, ssid, scale, nodes(beforeId, before), nodes(afterId, after), MeshCompareParams(coverageMinDbm = coverageMinDbm()))
                     val apLines = apChangeLines(span(beforeId, before), span(afterId, after), scale)
-                    Triple(label(index.measurements.first { it.id == beforeId }) to label(index.measurements.first { it.id == afterId }), result, apLines)
+                    // Names for the details: the points by label (the compared point is the earlier one) and the APs of the later layout.
+                    val pointLabels = SsidCoverage.labels(after.scanPoints, after.plannedPoints) + SsidCoverage.labels(before.scanPoints, before.plannedPoints)
+                    val h = apHistory()
+                    val apNames = (h.layoutAt(span(beforeId, before).second).aps + h.layoutAt(span(afterId, after).second).aps).associate { it.id to it.name }
+                    Triple(label(index.measurements.first { it.id == beforeId }) to label(index.measurements.first { it.id == afterId }), result, apLines to (pointLabels to apNames))
                 }
             }
-            val (names, result, apLines) = shown.getOrNull() ?: return@launch error(shown.exceptionOrNull())
+            val (names, result, extra) = shown.getOrNull() ?: return@launch error(shown.exceptionOrNull())
             val (a, b) = names
-            onCompared(a, b, result, describe(result) + apLines.joinToString("") { "\n" + it })
+            val (apLines, labels) = extra
+            onCompared(a, b, result, describe(result, labels.first, labels.second) + apLines.joinToString("") { "\n" + it })
         }
     }
 
@@ -421,7 +426,7 @@ internal class SurveyMeasurements(
         return lines
     }
 
-    private fun describe(result: MeshComparisonResult): String {
+    private fun describe(result: MeshComparisonResult, pointLabels: Map<String, String>, apNames: Map<String, String>): String {
         if (result.bands.isEmpty()) return activity.getString(R.string.compare_nothing)
         val lines = mutableListOf<String>()
         for (b in result.bands) {
@@ -434,12 +439,12 @@ internal class SurveyMeasurements(
             if (b.worst.isNotEmpty()) {
                 lines += activity.getString(R.string.compare_worst)
                 b.worst.take(3).forEach { c ->
-                    lines += if (c.afterDbm == null) activity.getString(R.string.compare_worst_lost, c.pointId)
-                    else if (c.beforeDbm == null) activity.getString(R.string.compare_worst_new, c.pointId, c.afterDbm)
-                    else activity.getString(R.string.compare_worst_item, c.pointId, c.beforeDbm, c.afterDbm)
+                    lines += if (c.afterDbm == null) activity.getString(R.string.compare_worst_lost, CompareLabels.point(c.pointId, pointLabels))
+                    else if (c.beforeDbm == null) activity.getString(R.string.compare_worst_new, CompareLabels.point(c.pointId, pointLabels), c.afterDbm)
+                    else activity.getString(R.string.compare_worst_item, CompareLabels.point(c.pointId, pointLabels), c.beforeDbm, c.afterDbm)
                 }
             }
-            if (b.servedAfter.isNotEmpty()) lines += activity.getString(R.string.compare_served, b.servedAfter.entries.joinToString(", ") { "${it.key} ${it.value}" })
+            if (b.servedAfter.isNotEmpty()) lines += activity.getString(R.string.compare_served, CompareLabels.served(b.servedAfter, apNames))
             lines += ""
         }
         if (result.notComparable.isNotEmpty()) lines += activity.getString(R.string.compare_not_comparable, result.notComparable.size)
