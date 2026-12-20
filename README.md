@@ -17,6 +17,20 @@ nimWifi requires **Android 11 (API 30) or newer**. On top of WiProber (project h
 
 Select a screenshot to view it at full resolution.
 
+### Guided modes (5.x)
+
+| Mode picker, no scale yet | Mode picker, scale set | Save a physical AP change |
+| :---: | :---: | :---: |
+| [<img src="docs/screenshots/v5-mode-picker-no-scale.png" width="240" alt="nimWifi mode picker with Home, Place the APs and House limits disabled because the scale is not set">](docs/screenshots/v5-mode-picker-no-scale.png) | [<img src="docs/screenshots/v5-mode-picker.png" width="240" alt="nimWifi mode picker with Home, Stop-and-Go, Continuous, Place the APs, House limits and Settings">](docs/screenshots/v5-mode-picker.png) | [<img src="docs/screenshots/v5-save-physical-change.png" width="240" alt="Dialog to save the physical change of the APs as a new version, with its date and a note">](docs/screenshots/v5-save-physical-change.png) |
+| Without the plan's scale the guided modes (Home, Place the APs, House limits) are disabled. | With the scale set, everything is available. | A physical change of the APs is saved as a new dated version of the layout. |
+
+| Reconfigure: diagnosis | Evolution of the measurements |
+| :---: | :---: |
+| [<img src="docs/screenshots/v5-reconfigure-diagnosis.png" width="240" alt="Diagnosis of the access points per band, with coverage and overlap">](docs/screenshots/v5-reconfigure-diagnosis.png) | [<img src="docs/screenshots/v5-evolution.png" width="240" alt="Evolution chart of the coverage per band across three measurements">](docs/screenshots/v5-evolution.png) |
+| Per band and AP: coverage, who is strongest, estimated overlap (experimental). | Coverage per band across the dated measurements of a floor. |
+
+These screens come from a demo project with a synthetic plan, on an Android phone.
+
 ## Features
 
 *   **Interactive Floor Plan:** Load any image as a floor plan, with support for zoom and pan.
