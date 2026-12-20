@@ -699,6 +699,14 @@ class SurveyActivity : AppCompatActivity() {
                     showModePicker()
                     true
                 }
+                R.id.action_ap_versions -> {
+                    apMode.showVersions()
+                    true
+                }
+                R.id.action_compare -> {
+                    measurements.chooseComparison()
+                    true
+                }
                 R.id.action_photo -> {
                     // Same note (text + picture), but the camera opens first.
                     photoFirst = viewModel.beginNotePlacement()
@@ -1303,6 +1311,7 @@ class SurveyActivity : AppCompatActivity() {
         binding.surveyToolbar.menu.findItem(R.id.action_photo)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_compare)?.isEnabled = hasMap && idle && !compareView.active
         binding.surveyToolbar.menu.findItem(R.id.action_modes)?.isEnabled = hasMap && idle
+        binding.surveyToolbar.menu.findItem(R.id.action_ap_versions)?.isEnabled = hasMap && idle && !apMode.active && !compareView.active
         binding.modeChipButton.isEnabled = hasMap && idle
         layerBar.setEnabled(hasMap && idle && !compareView.active)
         binding.floorDropdown.isEnabled = hasMap && idle
