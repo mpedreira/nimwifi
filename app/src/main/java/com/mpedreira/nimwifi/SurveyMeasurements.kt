@@ -111,12 +111,12 @@ internal class SurveyMeasurements(
             add(R.string.measurements_rename to { askRename(m) })
             if (!active) add(R.string.measurements_delete to { askDelete(m) })
         }
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(label(m))
-            .setMessage(m.note.takeIf { it.isNotBlank() })
-            .setItems(actions.map { activity.getString(it.first) }.toTypedArray()) { _, which -> actions[which].second() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        // The note above the actions needs MessageListDialog: with AlertDialog's setMessage the actions are not drawn.
+        MessageListDialog.show(
+            activity, label(m), m.note.takeIf { it.isNotBlank() },
+            actions.map { activity.getString(it.first) },
+            onPick = { which -> actions[which].second() }
+        )
     }
 
     // --- New, switch, rename, delete -------------------------------------------------------------------

@@ -366,13 +366,13 @@ internal class SurveyApMode(
             },
             activity.getString(R.string.aps_kind_versions) to { showVersions() }
         )
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.aps_kind_title)
-            .setMessage(R.string.aps_kind_message)
-            .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
-            .setNegativeButton(android.R.string.cancel) { _, _ -> onDone = null }
-            .setOnCancelListener { onDone = null }
-            .show()
+        // A message with a list needs MessageListDialog: with AlertDialog's setMessage the list is not drawn.
+        MessageListDialog.show(
+            activity, activity.getString(R.string.aps_kind_title), activity.getString(R.string.aps_kind_message),
+            options.map { it.first },
+            onPick = { which -> options[which].second() },
+            onCancel = { onDone = null }
+        )
     }
 
     /** The versions of the layout: look at one on the plan, or correct one that was documented wrongly. */
