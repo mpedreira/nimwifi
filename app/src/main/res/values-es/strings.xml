@@ -321,7 +321,7 @@
     </plurals>
     <string name="version_unavailable">No disponible</string>
     <string name="about_build">%1$s (%2$d)\nCódigo: %3$s · canal: %4$s</string>
-    <string name="about_message">Versión: %1$s\n\nnimWifi es una herramienta personal y de código abierto para estudios Wi-Fi: mediciones Stop-and-Go y continuas sobre un plano, exportación ESX compatible con Ekahau, pruebas activas (iPerf3, Internet, DNS, ping, TCP, scripts HTTP) y análisis de roaming.\n\nBasada en WiProber de htechno, licencia MIT.</string>
+    <string name="about_message">Versión: %1$s\n\nnimWifi es una herramienta personal y de código abierto para estudios Wi-Fi: mediciones Stop-and-Go y continuas sobre un plano, exportación ESX compatible con Ekahau, pruebas activas (iPerf3, Internet, DNS, ping, TCP, scripts HTTP) y análisis de roaming.\n\nBasada en WiProber de htechno (licencia MIT). nimWifi es software libre bajo la GNU GPL versión 3.</string>
     <string name="about_original">WiProber</string>
 
     <string name="note_label_text">Texto de la nota</string>

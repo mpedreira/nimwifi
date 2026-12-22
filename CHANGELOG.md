@@ -1,6 +1,6 @@
 # Changelog
 
-nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
+nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT; nimWifi itself is GPL-3.0 from 5.5.1). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
 ## 5.5.1 — 2026-12-22
 
@@ -17,6 +17,7 @@ A fix version after a test on a real phone: dialogs and menu entries that did no
 - **House limits…** works from the ⋮ menu in any mode, like in the mode picker. The settings screen is called **Settings**.
 
 ### Changed
+- **License: GPL-3.0.** nimWifi is now released under the GNU General Public License version 3 (`LICENSE`). The MIT notice of WiProber (htechno) stays in `LICENSE-MIT-WiProber` for the code that comes from it. 5.5.0 and earlier stay under the MIT License.
 - **Projects are excluded from Android's cloud backup and from device-to-device transfer** (plans, SSID/BSSID, notes). A phone restored from an Android backup starts without projects; to keep or move one use **Back up project**. The privacy policy says so.
 - Build: the *Field build* workflow validates the whole tag (`vX.Y.Z` or `vX.Y.Z-rc.N`) before doing anything and no longer pastes it into shell scripts; `build-info.json` is written with `jq`. `-throughput.N` tags are no longer built. See `docs/security-review.md`, which also explains why user-installed CAs stay trusted (corporate servers).
 

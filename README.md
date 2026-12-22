@@ -215,7 +215,9 @@ these instrumentation rules. Run normal debug checks without `-Pr8Validation`.
 I'm a wireless engineer, just like many of you, not a full-time developer. Let's build this tool together!
 
 ## License
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details. The fork's additions are released under the same license.
+nimWifi is licensed under the **GNU General Public License, version 3** (`GPL-3.0-only`) - see the [LICENSE](LICENSE) file.
+
+It is based on [WiProber](https://github.com/htechno/WiProber) by htechno, which is released under the **MIT License** (Copyright (c) 2025 htechno). That notice stays with the code that comes from WiProber: see [LICENSE-MIT-WiProber](LICENSE-MIT-WiProber). The MIT License is compatible with the GPL, and the additions of this fork are released under GPL-3.0 from version 5.5.1 on. Earlier releases (up to 5.5.0) were published under the MIT License and stay available under it.
 
 ---
 *Disclaimer: Ekahau Pro™ is a trademark of Ekahau. This project is not affiliated with, endorsed by, or sponsored by Ekahau.*
@@ -232,4 +234,4 @@ This project uses some third-party libraries and assets. Here are their licenses
 *   **AndroidX Libraries:** Licensed under the [Apache License Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 *   **IEEE MA-L (OUI) registry:** `app/src/main/res/raw/oui_registry.gz` is the public IEEE Registration Authority list ([standards-oui.ieee.org/oui/oui.csv](https://standards-oui.ieee.org/oui/oui.csv), downloaded 2026-11-27), reduced to assignment and organization name; used only to infer AP vendors in the report.
 
-This project itself is licensed under the MIT license.
+This project itself is licensed under the GPL-3.0 (see [License](#license)); the libraries above are Apache-2.0, which is compatible with it.
