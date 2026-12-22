@@ -210,11 +210,11 @@ class ConfigurationActivity : AppCompatActivity() {
         if (opt.connection == ConnectionMode.UNKNOWN) content.addView(note(getString(R.string.opt_backhaul_unknown)))
         // Advanced: only when a wireless link is involved.
         if (opt.connection != ConnectionMode.WIRED) {
-            val band = if (opt.backhaulBand.isEmpty()) getString(R.string.config_opt_backhaul_auto) else WifiBands.label(opt.backhaulBand)
+            val band = if (opt.backhaulBand.isEmpty()) getString(R.string.config_opt_backhaul_auto) else this.bandLabel(opt.backhaulBand)
             content.addView(row(getString(R.string.config_opt_backhaul_band, band),
                 getString(R.string.config_edit) to {
                     val options = listOf("") + WifiBands.ORDER
-                    choose(getString(R.string.config_opt_backhaul_band_label), options.map { if (it.isEmpty()) getString(R.string.config_opt_backhaul_auto) else WifiBands.label(it) }, options.indexOf(opt.backhaulBand).coerceAtLeast(0)) {
+                    choose(getString(R.string.config_opt_backhaul_band_label), options.map { if (it.isEmpty()) getString(R.string.config_opt_backhaul_auto) else this.bandLabel(it) }, options.indexOf(opt.backhaulBand).coerceAtLeast(0)) {
                         guideStore.saveOptimization(opt.copy(backhaulBand = options[it])); render()
                     }
                 }))

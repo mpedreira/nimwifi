@@ -454,7 +454,7 @@ internal class SurveyMeasurements(
         if (result.notComparable.isNotEmpty()) lines += activity.getString(R.string.compare_not_comparable, result.notComparable.size)
         result.skippedBands.forEach { lines += activity.getString(R.string.compare_skipped_band, it) }
         if (ComparisonWarning.BAND_REGRESSION in result.warnings) {
-            val worse = result.bands.filter { it.coveredAfterPct < it.coveredBeforePct - 10.0 }.joinToString(", ") { WifiBands.label(it.band) }
+            val worse = result.bands.filter { it.coveredAfterPct < it.coveredBeforePct - 10.0 }.joinToString(", ") { activity.bandLabel(it.band) }
             lines += activity.getString(R.string.compare_regression, worse)
         }
         if (result.pairedByDistance > 0) lines += activity.getString(R.string.compare_paired, result.pairedByDistance, result.pairedFarthestM)

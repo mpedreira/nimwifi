@@ -29,7 +29,7 @@ internal class BandWeightsBar(context: Context, private val weights: Map<String,
             fill.color = colours.getValue(band)
             canvas.drawRect(x, 0f, x + w, height.toFloat(), fill)
             // Small parts only get the number: the label would not fit.
-            val label = if (w > 70 * density) "${WifiBands.label(band)} ${weights[band]} %" else "${weights[band]}"
+            val label = if (w > 70 * density) "${context.bandLabel(band)} ${weights[band]} %" else "${weights[band]}"
             canvas.drawText(label, x + w / 2f, height / 2f - (text.ascent() + text.descent()) / 2f, text)
             x += w
         }

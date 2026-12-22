@@ -129,7 +129,7 @@ class SurveyActivity : AppCompatActivity() {
         if (own.isNotEmpty()) lines += getString(R.string.rogue_list_own, own.size)
         radios.take(MAX_ROGUE_LISTED).forEach { r ->
             val mark = if (r.kind == RogueAps.Kind.SAME_NETWORK_UNPLACED) "⚠ " else ""
-            lines += mark + getString(R.string.rogue_list_item, r.ssid.ifBlank { getString(R.string.rogue_hidden) }, r.band?.let(WifiBands::label) ?: "?", r.channel?.toString() ?: "?", r.bestDbm, resources.getQuantityString(R.plurals.rogue_points, r.points, r.points), r.bssid)
+            lines += mark + getString(R.string.rogue_list_item, r.ssid.ifBlank { getString(R.string.rogue_hidden) }, r.band?.let(::bandLabel) ?: "?", r.channel?.toString() ?: "?", r.bestDbm, resources.getQuantityString(R.plurals.rogue_points, r.points, r.points), r.bssid)
         }
         if (radios.size > MAX_ROGUE_LISTED) lines += getString(R.string.rogue_list_more, radios.size - MAX_ROGUE_LISTED)
         MaterialAlertDialogBuilder(this).setTitle(R.string.action_rogue_list).setMessage(lines.joinToString("\n"))
@@ -669,7 +669,8 @@ class SurveyActivity : AppCompatActivity() {
                     true
                 }
                 R.id.action_house_limits -> {
-                    homeMode.showLimits()
+                    // The same path as the mode picker: Home mode is entered when needed, then the limits open.
+                    if (applyMode(SurveyModeChoice.HOME, needsRouter = false) && homeMode.active) homeMode.showLimits()
                     true
                 }
                 R.id.action_scale -> {
@@ -1305,7 +1306,7 @@ class SurveyActivity : AppCompatActivity() {
         binding.surveyToolbar.menu.findItem(R.id.action_export_esx)?.isEnabled = hasMap && idle
         binding.undoButton.isEnabled = if (apMode.active) apMode.canUndo else hasActions && idle
         binding.surveyToolbar.menu.findItem(R.id.action_measurements)?.isEnabled = hasMap && idle && !compareView.active
-        binding.surveyToolbar.menu.findItem(R.id.action_house_limits)?.isEnabled = hasMap && idle && homeMode.active
+        binding.surveyToolbar.menu.findItem(R.id.action_house_limits)?.isEnabled = hasMap && idle && hasScale() && !apMode.active && !compareView.active
         binding.surveyToolbar.menu.findItem(R.id.action_scale)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_note)?.isEnabled = hasMap && idle
         binding.surveyToolbar.menu.findItem(R.id.action_photo)?.isEnabled = hasMap && idle

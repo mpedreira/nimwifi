@@ -485,7 +485,7 @@ internal class SurveyHomeMode(
         val lines = mutableListOf<String>()
         // What it was planned for: the profile and how the bands weigh, so the figures below are read in that light.
         if (r.used.profile.isNotEmpty()) {
-            val weights = r.bands.joinToString(" · ") { "${WifiBands.label(it.band)} ${Math.round(it.weightPct).toInt()} %" }
+            val weights = r.bands.joinToString(" · ") { "${activity.bandLabel(it.band)} ${Math.round(it.weightPct).toInt()} %" }
             lines += activity.getString(R.string.home_result_profile, activity.getString(OptimizationText.profileName(r.used.profile)), weights)
         }
         when {
@@ -495,9 +495,9 @@ internal class SurveyHomeMode(
                 lines += activity.getString(R.string.home_result_band, it.band, Math.round(it.coveredBeforePct).toInt(), Math.round(it.coveredAfterPct).toInt(), confidence(it.confidence))
             }
         }
-        r.priorityBandMissing?.let { lines += activity.getString(R.string.home_result_priority_missing, WifiBands.label(it)) }
+        r.priorityBandMissing?.let { lines += activity.getString(R.string.home_result_priority_missing, activity.bandLabel(it)) }
         OptimizationText.backhaulNote(r.backhaul)?.let { lines += activity.getString(it) }
-        r.unsupported.forEach { lines += activity.getString(R.string.home_result_unsupported, WifiBands.label(it)) }
+        r.unsupported.forEach { lines += activity.getString(R.string.home_result_unsupported, activity.bandLabel(it)) }
         r.notHeard.forEach { lines += activity.getString(R.string.home_result_not_heard, it) }
         r.notReady.forEach { lines += activity.getString(R.string.home_result_not_ready, it.band) }
         if (controller?.limits()?.first == null) lines += activity.getString(R.string.home_result_area_hint)
@@ -514,7 +514,7 @@ internal class SurveyHomeMode(
 
     // --- Reconfigure: the answer, the diagnosis and the verdict -------------------------------------------
 
-    private fun bandName(b: String) = WifiBands.label(b)
+    private fun bandName(b: String) = activity.bandLabel(b)
 
     private fun pct(v: Double) = Math.round(v).toInt()
 
