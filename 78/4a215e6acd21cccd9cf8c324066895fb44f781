@@ -1,0 +1,39 @@
+AGENTS.md
+  s_a2999db28a36ae::t_16f8a17e757723 115-116
+CHANGELOG.md
+  s_a2999db28a36ae::t_71efd2c894661d 3,8,108,125
+README.md
+  s_a2999db28a36ae::t_9e6f0a2bf1338b 7,65,135,175
+app/src/main/java/com/mpedreira/nimwifi/ApInventoryExport.kt
+  s_a2999db28a36ae::t_e1f8dd19f46d39 13,24,26
+app/src/test/java/com/mpedreira/nimwifi/ApInventoryExportTest.kt
+  s_a2999db28a36ae::t_0c3fe76ab72600 41
+docs/home-mode-guide.es.md
+  s_a2999db28a36ae::t_06a066c516e5fe 158
+docs/home-mode-guide.md
+  s_a2999db28a36ae::t_7b839549dde269 169
+docs/nimwifi-config.md
+  s_a2999db28a36ae::t_d48b9a0894700b 176
+docs/nimwifi-performance.md
+  s_a2999db28a36ae::t_21b462a2a586c4 67,253,474,478
+docs/release-process.md
+  s_a2999db28a36ae::t_f6638eeb09c39d 60
+docs/security-review.md
+  s_a2999db28a36ae::t_2a61d4d382e129 71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "784a215e6acd21cccd9cf8c324066895fb44f781",
+  "prompts": {},
+  "sessions": {
+    "s_a2999db28a36ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f5cbc75-e494-4907-8746-726374e80e72",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Manuel Pedreira Antón <manuelpa@inditex.com>"
+    }
+  }
+}
