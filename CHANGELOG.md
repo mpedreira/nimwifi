@@ -2,6 +2,28 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/wiprober-performance.md](docs/wiprober-performance.md).
 
+## 5.5.1 — 2026-12-22
+
+A fix version after a test on a real phone: dialogs and menu entries that did nothing, a "0 dBm" that was no reading, ids in the comparison, and the security hardening of the CI build and of Android backups. Results format unchanged.
+
+### Fixed
+- **"What are you changing?"** (Place the APs → Physical change) and the actions of a measurement with a note showed **no choices**: Android hides the list of a dialog that also has a message. A test now fails if any dialog does that.
+- **"Versions of the APs…"** and **"Compare measurements…"** in the survey menu did nothing (no click handler). A test now fails if a menu item of the XML is not handled.
+- A scan level of **0 is "no reading"**, not a 0 dBm signal: it no longer counts in the other-networks list, in the coverage of a network, in the comparison text or in the report.
+- The comparison details **no longer show internal ids** (UUIDs, "AP 12ab…"): points and APs are named as on the plan.
+- After **moving an AP** the footer no longer asks to tap the new place; with a **"keep"** answer in Reconfigure it no longer asks to put a node in the marked zone.
+- **Evolution chart**: 2.4, 5 and 6 GHz have different colours, and measurements of the same day are labelled with the time.
+- An unnamed measurement is no longer listed with its date twice; "in 1 points" is singular; band names follow the app language ("2.4 GHz" / "2,4 GHz") instead of mixing both.
+- **House limits…** works from the ⋮ menu in any mode, like in the mode picker. The settings screen is called **Settings**.
+
+### Changed
+- **Projects are excluded from Android's cloud backup and from device-to-device transfer** (plans, SSID/BSSID, notes). A phone restored from an Android backup starts without projects; to keep or move one use **Back up project**. The privacy policy says so.
+- Build: the *Field build* workflow validates the whole tag (`vX.Y.Z` or `vX.Y.Z-rc.N`) before doing anything and no longer pastes it into shell scripts; `build-info.json` is written with `jq`. `-throughput.N` tags are no longer built. See `docs/security-review.md`, which also explains why user-installed CAs stay trusted (corporate servers).
+
+### Honest limits
+- Checked **on a phone** (debug build): the footer after moving an AP, "Versions of the APs…", House limits from the menu and the measurement list. **Not tried on a device:** the 0 dBm fix, the comparison details, the evolution chart, the "keep" footer, the Android backup rules and the new workflow (it runs for the first time on this tag).
+- Instrumented tests are built, not executed.
+
 ## 5.5.0 — 2026-12-20
 
 A minor version: **undo** in *Place the APs*, AP layout changes marked in the **evolution chart**, more in **Reconfigure** (the strongest AP at each point, a history, the Mixed question), the **other networks of an AP** taken with its radios, and the results readable **online at wifi.apazon.org** (documented). Results format unchanged. **Not tried on a device yet**: see the release notes.
