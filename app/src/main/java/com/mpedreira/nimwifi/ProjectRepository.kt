@@ -649,6 +649,7 @@ class ProjectRepository(
         mapInput.use {
             BoundedIo.copyToFile(it, temporaryMap, MAX_MAP_BYTES, "The floor plan is too large")
         }
+        PlanOrientation.normalize(temporaryMap)
         val imageInfo = readImageInfo(temporaryMap)
         val mapFile = File(mapDirectory, "floor-plan.${imageInfo.extension}")
         moveReplacing(temporaryMap, mapFile)

@@ -1489,10 +1489,21 @@ class SurveyActivity : AppCompatActivity() {
                                 ?.let { mapOf(HomeExport.FILE_NAME to HomeExport.toBytes(it)) }.orEmpty() +
                                 (ApsExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { ApsExport.FloorInput(it, apHistories[it.id], inForce[it.id]?.createdAt) })
                                     ?.let { mapOf(ApsExport.FILE_NAME to ApsExport.toBytes(it)) }.orEmpty())
+                        // Every radio heard, with its manufacturer (OUI) and the captures it was heard in; the same file in each folder.
+                        fun inventoryFile(captures: List<ApInventoryExport.Capture>): Map<String, ByteArray> {
+                            val registry = runCatching { resources.openRawResource(R.raw.oui_registry).use(OuiRegistry::read) }.getOrDefault(OuiRegistry.EMPTY)
+                            val directory = runCatching { WiproberConfigStore(applicationContext).load().apDirectory }.getOrNull() ?: ApDirectory.EMPTY
+                            return ApInventoryExport.build(System.currentTimeMillis(), captures, apHistories, directory, registry)
+                                ?.let { mapOf(ApInventoryExport.FILE_NAME to ApInventoryExport.toBytes(it)) }.orEmpty()
+                        }
                         if (bundle && histories.isNotEmpty() && histories.values.sumOf { it.index.measurements.size } > histories.size) {
+                            val measurementEntries = MeasurementExport.entries(projectSnapshot, histories)
+                            val inventory = inventoryFile(measurementEntries.map { e ->
+                                ApInventoryExport.Capture(e.folder, e.inForce.values.maxOfOrNull { it.createdAt }, e.snapshot.floors)
+                            })
                             service.exportMeasurements(
                                 destination,
-                                MeasurementExport.entries(projectSnapshot, histories).map { it.copy(extras = homeFile("${it.folder}.esx", it.snapshot, it.inForce)) },
+                                measurementEntries.map { it.copy(extras = homeFile("${it.folder}.esx", it.snapshot, it.inForce) + inventory) },
                                 reportSsid = surveyGuideStore.load().ssidFilter,
                                 reportProfile = surveyGuideStore.load().signal
                             )
@@ -1504,7 +1515,11 @@ class SurveyActivity : AppCompatActivity() {
                                 bundleEsxName = if (bundle) esxName else null,
                                 reportSsid = surveyGuideStore.load().ssidFilter,
                                 reportProfile = surveyGuideStore.load().signal,
-                                extraEntries = if (bundle) homeFile(esxName, projectSnapshot, histories.mapValues { it.value.index.active }) else emptyMap()
+                                extraEntries = if (bundle) {
+                                    homeFile(esxName, projectSnapshot, histories.mapValues { it.value.index.active }) +
+                                        inventoryFile(listOf(ApInventoryExport.Capture(
+                                            esxName.removeSuffix(".esx"), histories.values.maxOfOrNull { it.index.active.createdAt }, projectSnapshot.floors)))
+                                } else emptyMap()
                             )
                         }
                     }
