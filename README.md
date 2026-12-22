@@ -10,10 +10,10 @@ nimWifi requires **Android 11 (API 30) or newer**. On top of WiProber (project h
 
 ## Screenshots
 
-| Project hub | Multi-floor survey |
+| Project hub | Place the APs |
 | :---: | :---: |
-| [<img src="docs/screenshots/v3-project-hub.png" width="320" alt="nimWifi v3 project hub with New project, Open ESX project, and a recent two-floor project">](docs/screenshots/v3-project-hub.png) | [<img src="docs/screenshots/v3-continuous-survey.png" width="320" alt="nimWifi v3 survey screen with floor selector, survey points, a route, and Continuous mode controls">](docs/screenshots/v3-continuous-survey.png) |
-| Create a project, import an ESX file, or resume recent work. | Switch floors and continue surveying with points, routes, notes, and scale calibration. |
+| [<img src="docs/screenshots/v5-project-hub.png" width="320" alt="nimWifi project hub with New project, Open ESX or project copy, and a recent project">](docs/screenshots/v5-project-hub.png) | [<img src="docs/screenshots/v5-place-aps.png" width="320" alt="nimWifi Place the APs mode: three access points placed on a floor plan, with the scale and grid shown">](docs/screenshots/v5-place-aps.png) |
+| Create a project, open an ESX file or a project copy, or resume recent work. | Mark where the access points are on the plan; every later mode works from them. |
 
 Select a screenshot to view it at full resolution.
 
