@@ -129,7 +129,7 @@ class SurveyActivity : AppCompatActivity() {
         if (own.isNotEmpty()) lines += getString(R.string.rogue_list_own, own.size)
         radios.take(MAX_ROGUE_LISTED).forEach { r ->
             val mark = if (r.kind == RogueAps.Kind.SAME_NETWORK_UNPLACED) "⚠ " else ""
-            lines += mark + getString(R.string.rogue_list_item, r.ssid.ifBlank { getString(R.string.rogue_hidden) }, r.band?.let(WifiBands::label) ?: "?", r.channel?.toString() ?: "?", r.bestDbm, r.points, r.bssid)
+            lines += mark + getString(R.string.rogue_list_item, r.ssid.ifBlank { getString(R.string.rogue_hidden) }, r.band?.let(WifiBands::label) ?: "?", r.channel?.toString() ?: "?", r.bestDbm, resources.getQuantityString(R.plurals.rogue_points, r.points, r.points), r.bssid)
         }
         if (radios.size > MAX_ROGUE_LISTED) lines += getString(R.string.rogue_list_more, radios.size - MAX_ROGUE_LISTED)
         MaterialAlertDialogBuilder(this).setTitle(R.string.action_rogue_list).setMessage(lines.joinToString("\n"))

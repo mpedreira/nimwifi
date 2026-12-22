@@ -86,6 +86,7 @@
     <string name="home_status_go_to_ring">Lectura %1$d de %2$d · ve al anillo y pulsa Medir</string>
     <string name="home_status_need_more">Buscando dónde medir…</string>
     <string name="home_status_result_ready">Ya hay suficientes lecturas. Pulsa Ver resultado</string>
+    <string name="home_status_showing_keep">No hace falta mover nada: los AP se quedan donde están</string>
     <string name="home_status_showing_result">Pon el siguiente nodo en la zona marcada</string>
     <string name="home_status_mark_new_node">Si el AP nuevo no está donde se recomendó, muévelo en «Ubicar APs»</string>
     <string name="home_status_scan_new_node">Ponte junto al nodo nuevo y pulsa Escanear aquí</string>
@@ -418,7 +419,7 @@
     <string name="guide_legend_no_ssid">ninguno aún</string>
     <string name="last_skip_undone">Celda saltada recuperada</string>
     <string name="action_configuration">Configuración…</string>
-    <string name="config_title">Configuración importada</string>
+    <string name="config_title">Ajustes</string>
     <string name="config_none">ninguno</string>
     <string name="config_import">Importar fichero…</string>
     <string name="config_remove">Quitar pruebas, scripts y credenciales</string>
@@ -901,7 +902,11 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="rogue_list_none">No hay radios ajenos a %1$d dBm o más.</string>
     <string name="rogue_list_intro">%1$d radios ajenos oídos a %2$d dBm o más (no son de ninguno de tus APs ubicados):</string>
     <string name="rogue_list_own">⚠ %1$d tienen el nombre de TU red sin ser de tus APs ubicados: suele ser un AP tuyo que nunca ubicaste (ubícalo y marca sus radios).</string>
-    <string name="rogue_list_item">%1$s · %2$s canal %3$s · mejor %4$d dBm · en %5$d puntos · %6$s</string>
+    <string name="rogue_list_item">%1$s · %2$s canal %3$s · mejor %4$d dBm · en %5$s · %6$s</string>
+    <plurals name="rogue_points">
+        <item quantity="one">%d punto</item>
+        <item quantity="other">%d puntos</item>
+    </plurals>
     <string name="rogue_hidden">(oculta)</string>
     <string name="rogue_list_more">…y %1$d más.</string>
     <string name="config_rogue_header">APs ajenos (rogue)</string>

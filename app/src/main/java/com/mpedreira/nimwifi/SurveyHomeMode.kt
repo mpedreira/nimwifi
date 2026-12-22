@@ -397,6 +397,7 @@ internal class SurveyHomeMode(
         HomeStatus.NEED_MORE_SPOTS -> activity.getString(R.string.home_status_need_more)
         HomeStatus.RESULT_READY -> activity.getString(R.string.home_status_result_ready)
         HomeStatus.SHOWING_RESULT -> activity.getString(R.string.home_status_showing_result)
+        HomeStatus.SHOWING_KEEP -> activity.getString(R.string.home_status_showing_keep)
         HomeStatus.MARK_NEW_NODE -> activity.getString(R.string.home_status_mark_new_node)
         HomeStatus.SCAN_NEW_NODE -> activity.getString(R.string.home_status_scan_new_node)
         HomeStatus.CHECK_RING -> activity.getString(R.string.home_status_check_ring, view.target - view.measured)

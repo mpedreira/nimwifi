@@ -416,7 +416,7 @@ data class HomeView(
     val reconfig: HomeReconfigure.Advice? = null
 )
 
-enum class HomeStatus { NEED_NETWORK, MARK_ROUTER, SCAN_ROUTER, GO_TO_RING, NEED_MORE_SPOTS, RESULT_READY, SHOWING_RESULT, MARK_NEW_NODE, SCAN_NEW_NODE, CHECK_RING, VALIDATION_READY }
+enum class HomeStatus { NEED_NETWORK, MARK_ROUTER, SCAN_ROUTER, GO_TO_RING, NEED_MORE_SPOTS, RESULT_READY, SHOWING_RESULT, SHOWING_KEEP, MARK_NEW_NODE, SCAN_NEW_NODE, CHECK_RING, VALIDATION_READY }
 
 object HomeCoach {
     /**
@@ -456,7 +456,7 @@ object HomeCoach {
         val reconfiguring = session.intent == HomeIntent.RECONFIGURE
         val reconfig = if (reconfiguring) HomeReconfigure.recommend(HomeReconfigure.Input(input, reconfigure.fixedIds, reconfigure.wiredIds, reconfigure.rootId)) else null
         if (session.step == HomeStep.RESULT) {
-            val shown = result(HomeStep.RESULT, HomeStatus.SHOWING_RESULT, advice, measured = readings.size, ready = true)
+            val shown = result(HomeStep.RESULT, if (reconfig is HomeReconfigure.Keep) HomeStatus.SHOWING_KEEP else HomeStatus.SHOWING_RESULT, advice, measured = readings.size, ready = true)
             val k = HomeBridge.scale(metersPerUnit)
             val withArea = shown.copy(
                 area = HomePlanner.assumedArea(input).map { HomeBridge.toPixel(it, metersPerUnit) },

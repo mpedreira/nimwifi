@@ -70,7 +70,7 @@ class EvolutionChartView @JvmOverloads constructor(context: Context, attrs: Attr
         s.name + ": " + labels.indices.joinToString(", ") { i -> labels[i] + " " + (s.values.getOrNull(i)?.let { "${Math.round(it)} %" } ?: "—") }
     }
 
-    private fun colour(s: MeasurementReport.Series) = if (s.band == WifiBands.B6) Color.rgb(123, 31, 162) else Color.rgb(21, 101, 192)
+    private fun colour(s: MeasurementReport.Series) = EvolutionLabels.colour(s.band)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val h = (240 * density).toInt()

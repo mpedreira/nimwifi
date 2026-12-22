@@ -207,8 +207,8 @@ internal class SurveyApMode(
     fun onTap(x: Float, y: Float) {
         if (preview != null) return // looking, not editing
         moving?.let { id ->
+            moving = null // before change(): it redraws the plan and the footer, which must stop saying "tap the new place"
             change(ApLayoutOps.move(layout, id, x, y))
-            moving = null
             return
         }
         // A tap on an AP does nothing (editing is a long press), so a clumsy tap never adds a second one on top.

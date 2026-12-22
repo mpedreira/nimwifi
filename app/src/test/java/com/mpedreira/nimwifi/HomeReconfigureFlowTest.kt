@@ -96,6 +96,8 @@ class HomeReconfigureFlowTest {
         assertEquals(HomeModeController.Press.CHANGED_STEP, c.onPrimary())
         val move = c.ui.value!!.view.reconfig as HomeReconfigure.Move
         assertEquals("ap-2", move.apId)
+        // Only a move to make says "put the node in the marked zone"; a "keep" answer has its own footer (SHOWING_KEEP).
+        assertEquals(HomeStatus.SHOWING_RESULT, c.ui.value!!.view.status)
         assertEquals(HomeAction.I_MOVED_IT, c.ui.value!!.view.primary)
         // The recommendation is saved as it was made, with the parameters it was made with, before anything is done.
         val saved = c.ui.value!!.session.reconfig!!

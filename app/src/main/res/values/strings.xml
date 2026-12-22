@@ -89,6 +89,7 @@
     <string name="home_status_go_to_ring">Reading %1$d of %2$d · go to the ring and press Measure</string>
     <string name="home_status_need_more">Looking for where to measure…</string>
     <string name="home_status_result_ready">Enough readings. Press See result</string>
+    <string name="home_status_showing_keep">No move needed: the APs stay where they are</string>
     <string name="home_status_showing_result">Put the next node in the marked zone</string>
     <string name="home_status_mark_new_node">Move the new AP in Place the APs if it is not where it was recommended</string>
     <string name="home_status_scan_new_node">Stand at the new node and press Scan here</string>
@@ -418,7 +419,7 @@
     <string name="last_skip_undone">Skipped cell restored</string>
     <!-- Imported configuration (network tests, scripts, roaming) -->
     <string name="action_configuration">Configuration…</string>
-    <string name="config_title">Imported configuration</string>
+    <string name="config_title">Settings</string>
     <string name="config_none">none</string>
     <string name="config_import">Import file…</string>
     <string name="config_remove">Remove tests, scripts &amp; credentials</string>
@@ -901,7 +902,11 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="rogue_list_none">No foreign radios at %1$d dBm or more.</string>
     <string name="rogue_list_intro">%1$d foreign radios heard at %2$d dBm or more (they belong to none of your placed APs):</string>
     <string name="rogue_list_own">⚠ %1$d have the name of YOUR network without being one of your placed APs: usually an AP of yours that was never placed (place it and tick its radios).</string>
-    <string name="rogue_list_item">%1$s · %2$s ch %3$s · best %4$d dBm · in %5$d points · %6$s</string>
+    <string name="rogue_list_item">%1$s · %2$s ch %3$s · best %4$d dBm · in %5$s · %6$s</string>
+    <plurals name="rogue_points">
+        <item quantity="one">%d point</item>
+        <item quantity="other">%d points</item>
+    </plurals>
     <string name="rogue_hidden">(hidden)</string>
     <string name="rogue_list_more">…and %1$d more.</string>
     <string name="config_rogue_header">Foreign APs (rogue)</string>

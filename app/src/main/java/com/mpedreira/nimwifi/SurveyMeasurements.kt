@@ -47,6 +47,9 @@ internal class SurveyMeasurements(
     private fun label(m: MeasurementMeta): String =
         m.name.ifBlank { activity.getString(R.string.measurements_default_name, dates.format(Date(m.createdAt))) }
 
+    private fun labelAndDate(m: MeasurementMeta): String =
+        MeasurementNames.withDate(label(m), m.name.isBlank(), dates.format(Date(m.createdAt)))
+
     // --- The list --------------------------------------------------------------------------------
 
     fun show() {
@@ -58,7 +61,7 @@ internal class SurveyMeasurements(
             val labels = items.map { m ->
                 val data = if (m.id == index.activeId) live else runCatching { withContext(Dispatchers.IO) { s.load(floorId, m.id, live) } }.getOrNull()
                 val n = data?.scanPoints?.mapNotNull { it.pointId }?.distinct()?.size ?: 0
-                (if (m.id == index.activeId) "● " else "○ ") + label(m) + " · " + dates.format(Date(m.createdAt)) + " · " +
+                (if (m.id == index.activeId) "● " else "○ ") + labelAndDate(m) + " · " +
                     activity.resources.getQuantityString(R.plurals.survey_point_count, n, n)
             }.toTypedArray()
             MaterialAlertDialogBuilder(activity)
@@ -82,14 +85,14 @@ internal class SurveyMeasurements(
             val index = withContext(Dispatchers.IO) { runCatching { s.index(floorId, live) }.getOrNull() } ?: return@launch error(null)
             val items = index.measurements.sortedBy { it.createdAt }
             if (items.size < 2) return@launch Toast.makeText(activity, R.string.compare_needs_two, Toast.LENGTH_LONG).show()
-            val labels = items.map { label(it) + " · " + dates.format(Date(it.createdAt)) }.toTypedArray()
+            val labels = items.map { labelAndDate(it) }.toTypedArray()
             MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.compare_pick_before)
                 .setItems(labels) { _, first ->
                     val rest = items.filterIndexed { i, _ -> i != first }
                     MaterialAlertDialogBuilder(activity)
                         .setTitle(R.string.compare_pick_after)
-                        .setItems(rest.map { label(it) + " · " + dates.format(Date(it.createdAt)) }.toTypedArray()) { _, second ->
+                        .setItems(rest.map { labelAndDate(it) }.toTypedArray()) { _, second ->
                             val a = items[first]
                             val b = rest[second]
                             // «Before» is always the older of the two, whatever the order they were picked in.
@@ -192,7 +195,7 @@ internal class SurveyMeasurements(
     }
 
     /** The text shown for a layer in the list: its name or date, and the date. */
-    fun layerLabel(m: MeasurementMeta): String = label(m) + " · " + dates.format(Date(m.createdAt))
+    fun layerLabel(m: MeasurementMeta): String = labelAndDate(m)
 
     /**
      * Deletes the layer [id] after asking. The one on the plan can be deleted too: another one (the most
@@ -315,13 +318,14 @@ internal class SurveyMeasurements(
         val live = viewModel.measurementData()
         val scale = viewModel.screenState.value.metersPerUnit
         val short = java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault())
+        val shortWithTime = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault())
         activity.lifecycleScope.launch {
             val shown = withContext(Dispatchers.IO) {
                 runCatching {
                     val index = s.index(floorId, live)
                     val ordered = index.measurements.sortedBy { it.createdAt }
                     val loaded = ordered.map { it to s.load(floorId, it.id, live) }
-                    val evolution = MeasurementReport.evolution(loaded.map { (m, d) -> short.format(Date(m.createdAt)) to d }, ssid, scale, coverageMinDbm())
+                    val evolution = MeasurementReport.evolution(EvolutionLabels.build(loaded.map { it.first.createdAt }, short, shortWithTime).zip(loaded.map { it.second }), ssid, scale, coverageMinDbm())
                     // Which APs changed between one measurement and the next, from the one inventory: a jump in the lines can be read against it.
                     val ends = loaded.map { (m, d) -> ApHistoryOps.spanOf(m.createdAt, d.scanPoints.map { it.timestamp } + d.continuousScanSessions.flatMap { listOf(it.startTime, it.endTime).filter { t -> t > 0 } }).second }
                     val apSteps = ApHistoryOps.changesBetween(apHistory(), ends)
@@ -331,7 +335,7 @@ internal class SurveyMeasurements(
                         val byPoints = evolution.series.filter { !it.routes }.mapNotNull { sr -> sr.values[i]?.let { "${sr.band} GHz ${Math.round(it)}%" } }
                         val byRoutes = evolution.series.filter { it.routes }.mapNotNull { sr -> sr.values[i]?.let { "${sr.band} GHz ${Math.round(it)}%" } }
                         buildString {
-                            append("${label(m)} (${dates.format(Date(m.createdAt))})\n   ")
+                            append("${labelAndDate(m)}\n   ")
                             append(activity.getString(R.string.evolution_counts, evolution.points[i], evolution.routeScans[i]))
                             append("\n   ")
                             append(if (byPoints.isEmpty()) activity.getString(R.string.measurements_nothing_heard) else byPoints.joinToString(" · "))
