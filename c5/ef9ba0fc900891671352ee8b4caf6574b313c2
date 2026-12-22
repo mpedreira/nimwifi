@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_a2999db28a36ae::t_953b1e68fdc935 5-12
+app/src/main/java/com/mpedreira/nimwifi/ApInventoryExport.kt
+  s_a2999db28a36ae::t_38bc4a10fab3dc 1-145
+app/src/main/java/com/mpedreira/nimwifi/PlanOrientation.kt
+  s_a2999db28a36ae::t_45e368c5e98123 1-75
+app/src/main/java/com/mpedreira/nimwifi/ProjectRepository.kt
+  s_a2999db28a36ae::t_c5f6a82159b51a 652
+app/src/main/java/com/mpedreira/nimwifi/SurveyActivity.kt
+  s_a2999db28a36ae::t_28ef7b66b42268 1492-1498,1500-1503,1506,1518-1522
+app/src/test/java/com/mpedreira/nimwifi/ApInventoryExportTest.kt
+  s_a2999db28a36ae::t_20c6b0459ea06d 1-87
+app/src/test/java/com/mpedreira/nimwifi/PlanOrientationTest.kt
+  s_a2999db28a36ae::t_83e0725aaabbc2 1-32
+docs/wiprober-performance.md
+  s_a2999db28a36ae::t_76cd919e760fcd 474-483
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c5ef9ba0fc900891671352ee8b4caf6574b313c2",
+  "prompts": {},
+  "sessions": {
+    "s_a2999db28a36ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f5cbc75-e494-4907-8746-726374e80e72",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Manuel Pedreira Antón <manuelpa@inditex.com>"
+    }
+  }
+}
