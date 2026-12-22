@@ -1,0 +1,19 @@
+README.md
+  s_a2999db28a36ae::t_7ee77b1054b0f4 13,15-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0cbd41fa6fd732cc73fbcea802ad26fff14159b9",
+  "prompts": {},
+  "sessions": {
+    "s_a2999db28a36ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f5cbc75-e494-4907-8746-726374e80e72",
+        "model": "unknown"
+      },
+      "human_author": "Manuel Pedreira Antón <manuelpa@inditex.com>"
+    }
+  }
+}
