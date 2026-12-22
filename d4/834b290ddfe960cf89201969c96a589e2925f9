@@ -1,0 +1,43 @@
+app/src/main/java/com/mpedreira/nimwifi/EvolutionChartView.kt
+  s_a2999db28a36ae::t_f34d5060fc38b9 73
+app/src/main/java/com/mpedreira/nimwifi/HomeSession.kt
+  s_a2999db28a36ae::t_fed2dfa1a5e366 419,459
+app/src/main/java/com/mpedreira/nimwifi/SurveyActivity.kt
+  s_a2999db28a36ae::t_1e2511d04f59da 132
+app/src/main/java/com/mpedreira/nimwifi/SurveyApMode.kt
+  s_a2999db28a36ae::t_3974f78054966a 210
+app/src/main/java/com/mpedreira/nimwifi/SurveyHomeMode.kt
+  s_a2999db28a36ae::t_52ea3d80bfee51 400
+app/src/main/java/com/mpedreira/nimwifi/SurveyMeasurements.kt
+  s_a2999db28a36ae::t_3913e7fd734350 50-52,64,88,95,198,321,328,338
+app/src/main/res/values-es/strings.xml
+  s_a2999db28a36ae::t_812eee8c6fe273 89,422,905-909
+app/src/main/res/values/strings.xml
+  s_a2999db28a36ae::t_dd468a0a34b948 92,422,905-909
+app/src/test/java/com/mpedreira/nimwifi/HomeReconfigureFlowTest.kt
+  s_a2999db28a36ae::t_5a332ce35535bc 99-100
+app/src/main/java/com/mpedreira/nimwifi/EvolutionLabels.kt
+  s_a2999db28a36ae::t_d4082a57f06224 1-23
+app/src/main/java/com/mpedreira/nimwifi/MeasurementNames.kt
+  s_a2999db28a36ae::t_b1b87ea9b1db2c 1-11
+app/src/test/java/com/mpedreira/nimwifi/EvolutionLabelsTest.kt
+  s_a2999db28a36ae::t_07324158d46e2a 1-31
+app/src/test/java/com/mpedreira/nimwifi/MeasurementNamesTest.kt
+  s_a2999db28a36ae::t_6b93e2bacc48d1 1-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d4834b290ddfe960cf89201969c96a589e2925f9",
+  "prompts": {},
+  "sessions": {
+    "s_a2999db28a36ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f5cbc75-e494-4907-8746-726374e80e72",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Manuel Pedreira Antón <manuelpa@inditex.com>"
+    }
+  }
+}
