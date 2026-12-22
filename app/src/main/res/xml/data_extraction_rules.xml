@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported configuration and test settings may hold internal hosts and credentials:
      never back them up or transfer them. The choices made on this device (updates, GPS) are
-     not carried to another phone either. -->
+     not carried to another phone either. Projects (floor plans, Wi-Fi measurements with SSID and
+     BSSID, routes, notes, photos) are filesDir/projects/ (ProjectRepository.PROJECTS_DIRECTORY): they
+     are never uploaded to a cloud backup or copied to another phone by Android. The user's own
+     project copy (Back up project, docs/project-backup.md) is the way to move one.
+     BackupRulesTest fails if any of these exclusions is dropped. -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="file" path="projects/" />
         <exclude domain="file" path="private-config/" />
         <exclude domain="sharedpref" path="throughput_settings.xml" />
         <exclude domain="sharedpref" path="app_update.xml" />
         <exclude domain="sharedpref" path="survey_guide_settings.xml" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="file" path="projects/" />
         <exclude domain="file" path="private-config/" />
         <exclude domain="sharedpref" path="throughput_settings.xml" />
         <exclude domain="sharedpref" path="app_update.xml" />

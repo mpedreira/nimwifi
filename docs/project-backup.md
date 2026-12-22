@@ -11,6 +11,10 @@ A project copy also carries what a project keeps beside the floors: the **dated 
 (`measurements/`) and the **home-mode session** (`home/`). They are ordinary files of the project, listed
 in `nimwifi-backup.json` like the rest, so restoring a copy brings back every measurement.
 
+Android's own backup and device-to-device transfer **do not include projects** (`res/xml/data_extraction_rules.xml`
+and `backup_rules.xml` exclude `projects/`: they hold plans, SSID/BSSID and notes). A new phone starts without
+projects; this copy is how one moves.
+
 ## Making a copy
 
 Project hub → three-dot menu of a project → **Back up project**. The copy is built and verified

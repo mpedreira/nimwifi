@@ -21,7 +21,7 @@ From **4.0.0** versions follow semantic versioning and releases are built from t
 
 ## Identifying an APK
 
-`.github/workflows/field-build.yml` runs on every `v*` tag (or by hand with a tag). It checks out that tag and, from the same source:
+`.github/workflows/field-build.yml` runs on every `v*` tag (or by hand with a tag). Its first step validates the whole tag against `vX.Y.Z` or `vX.Y.Z-rc.N` (anchored; X ≤ 2099, N 1–98) and stops otherwise, before any checkout or build: a tag name is text anyone who can push a tag chooses, so nothing else is trusted (see [security-review.md](security-review.md)). A tag of any other shape, including the old `-throughput.N`, is not built. It then checks out that tag and, from the same source:
 
 1. runs the unit tests with a real `iperf3` (`IPERF3_BIN`) and **fails if the iPerf3 integration tests were skipped**, lint, the debug, release and instrumentation-test builds;
 2. builds the R8 validation variant (persistence keep rules);

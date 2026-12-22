@@ -153,6 +153,13 @@ tasks.register("printVersionInfo") {
     doLast { println("versionName=$name\nversionCode=$code") }
 }
 
+// Some unit tests read files that are not Java sources: the CI workflow (FieldBuildWorkflowTest) and the backup rules
+// (BackupRulesTest). Declared as inputs, a change to them re-runs the tests instead of being served from the up-to-date check.
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.fileTree(".github/workflows"), fileTree("src/main/res/xml"), file("src/main/AndroidManifest.xml"))
+        .withPropertyName("repositoryFilesReadByTests")
+}
+
 dependencies {
 
     implementation(libs.androidx.core.ktx)

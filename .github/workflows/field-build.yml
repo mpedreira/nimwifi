@@ -2,6 +2,15 @@ name: Field build
 
 # Builds and verifies the exact APK of a tag. It never publishes a release: publishing that APK
 # (with its build-info.json) is a separate, manual step (docs/release-process.md).
+#
+# The tag name is attacker-controlled text (a pushed tag, or the workflow_dispatch input). Rules kept here,
+# checked by FieldBuildWorkflowTest:
+#  - the first step validates the whole tag against a strict, anchored pattern and fails before anything else
+#    runs (no checkout, no build, no output written);
+#  - no `${{ }}` expression sits inside a `run:` script: values reach the shell only through `env:` and are
+#    always quoted;
+#  - only validated values are written to $GITHUB_OUTPUT, and build-info.json is made by jq, never by
+#    pasting text into JSON.
 on:
   push:
     tags: ['v*']
@@ -27,25 +36,41 @@ jobs:
       run:
         # Explicit bash: GitHub then runs `bash -eo pipefail`, so a failing tool in a pipe fails the step.
         shell: bash
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
     steps:
+      # First, before the checkout: the shape of the tag decides whether anything else may run.
+      - name: Validate the tag
+        id: version
+        env:
+          RAW_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          # Never echo RAW_TAG: a line starting with "::" would be a workflow command.
+          case "$RAW_TAG" in
+            *$'\n'*|*$'\r'*) echo "::error::The tag must be a single line"; exit 1 ;;
+          esac
+          re='^v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-rc\.([1-9][0-9]?))?$'
+          if ! [[ "$RAW_TAG" =~ $re ]]; then
+            echo "::error::Not a release tag: expected vX.Y.Z or vX.Y.Z-rc.N"; exit 1
+          fi
+          # The ranges Gradle enforces (app/build.gradle.kts): X <= 2099, RC number 1..98.
+          (( 10#${BASH_REMATCH[1]} <= 2099 )) || { echo "::error::Major version out of range (at most 2099)"; exit 1; }
+          if [ -n "${BASH_REMATCH[5]}" ]; then
+            (( 10#${BASH_REMATCH[5]} <= 98 )) || { echo "::error::RC number out of range (1..98)"; exit 1; }
+          fi
+          printf 'tag=%s\nname=%s\n' "$RAW_TAG" "${RAW_TAG#v}" >> "$GITHUB_OUTPUT"
+
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: refs/tags/${{ steps.version.outputs.tag }}
           persist-credentials: false
 
-      - name: Derive the version from the tag
-        id: version
+      - name: Record the source commit
+        id: source
         run: |
-          case "$TAG" in
-            v[0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "::error::Not a version tag: $TAG"; exit 1 ;;
-          esac
-          echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          sha="$(git rev-parse HEAD)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Unexpected commit id"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
@@ -90,6 +115,8 @@ jobs:
       - name: Unit tests (iPerf3 integration against a real iperf3), lint and builds
         env:
           IPERF3_BIN: /usr/bin/iperf3
+          APP_VERSION: ${{ steps.version.outputs.name }}
+          GIT_SHA: ${{ steps.source.outputs.sha }}
           FIELD_KEYSTORE_PASSWORD: ${{ secrets.FIELD_KEYSTORE_PASSWORD }}
           FIELD_KEY_ALIAS: ${{ secrets.FIELD_KEY_ALIAS }}
           FIELD_KEY_PASSWORD: ${{ secrets.FIELD_KEY_PASSWORD }}
@@ -98,8 +125,8 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: >-
           ./gradlew --no-daemon --continue
-          -PappVersionName=${{ steps.version.outputs.name }}
-          -PgitSha=${{ steps.version.outputs.sha }}
+          -PappVersionName="$APP_VERSION"
+          -PgitSha="$GIT_SHA"
           -PbuildChannel=field
           testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
 
@@ -112,62 +139,73 @@ jobs:
           done
 
       - name: R8 validation build (persistence rules)
+        env:
+          APP_VERSION: ${{ steps.version.outputs.name }}
+          GIT_SHA: ${{ steps.source.outputs.sha }}
         run: >-
           ./gradlew --no-daemon -Pr8Validation
-          -PappVersionName=${{ steps.version.outputs.name }}
-          -PgitSha=${{ steps.version.outputs.sha }}
+          -PappVersionName="$APP_VERSION"
+          -PgitSha="$GIT_SHA"
           assembleR8Validation assembleR8ValidationAndroidTest
 
       - name: APK identity verifier (from this workflow's commit, also for older tags)
+        env:
+          WORKFLOW_SHA: ${{ github.sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/verifier"
-          git fetch --no-tags --depth=1 origin "${{ github.sha }}"
+          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
           for f in verify-apk.sh test-verify-apk.sh; do git show "FETCH_HEAD:scripts/$f" > "$RUNNER_TEMP/verifier/$f"; done
           chmod +x "$RUNNER_TEMP/verifier/"*.sh
           "$RUNNER_TEMP/verifier/test-verify-apk.sh"
 
       - name: Verify the APK identity against the tag
         id: verify
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          APP_VERSION: ${{ steps.version.outputs.name }}
+          GIT_SHA: ${{ steps.source.outputs.sha }}
+          FIELD_KEY: ${{ steps.key.outputs.field }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # What the verifier prints comes from the APK: it must look like what it should be before it is used.
+          need() { [[ "$2" =~ $3 ]] || { echo "::error::Unexpected $1 from the APK verifier"; exit 1; }; }
           APK=app/build/outputs/apk/debug/app-debug.apk
-          EXPECTED="$(./gradlew -q --no-daemon :app:printVersionInfo -PappVersionName=${{ steps.version.outputs.name }})"
+          EXPECTED="$(./gradlew -q --no-daemon :app:printVersionInfo -PappVersionName="$APP_VERSION")"
           EXPECTED_CODE="$(sed -n 's/^versionCode=//p' <<<"$EXPECTED")"
           test -n "$EXPECTED_CODE" || { echo "::error::printVersionInfo gave no versionCode"; exit 1; }
           # Package, versionName, versionCode, signature, signer and APK hash (fails on any tool error).
           IDENTITY="$("$RUNNER_TEMP/verifier/verify-apk.sh" --apk "$APK" --package com.mpedreira.nimwifi.debug \
-            --version-name "${{ steps.version.outputs.name }}-debug" --version-code "$EXPECTED_CODE" \
-            --source-sha "${{ steps.version.outputs.sha }}")"
+            --version-name "$APP_VERSION-debug" --version-code "$EXPECTED_CODE" \
+            --source-sha "$GIT_SHA")"
           echo "$IDENTITY"
           field() { sed -n "s/^$1=//p" <<<"$IDENTITY"; }
           PACKAGE="$(field package)"; NAME="$(field versionName)"; CODE="$(field versionCode)"
           APK_SHA="$(field apkSha256)"; CERT="$(field signerCertificateSha256)"
-          if [ "${{ steps.key.outputs.field }}" = "true" ]; then KIND=field; else KIND=development; fi
+          need package "$PACKAGE" '^[A-Za-z0-9_.]+$'
+          need versionName "$NAME" '^[0-9A-Za-z.+-]+$'
+          need versionCode "$CODE" '^[0-9]+$'
+          need apkSha256 "$APK_SHA" '^[0-9A-Fa-f]{64}$'
+          need signerCertificateSha256 "$CERT" '^[0-9A-Fa-f]{64}$'
+          need fieldKey "$FIELD_KEY" '^(true|false)$'
+          if [ "$FIELD_KEY" = "true" ]; then KIND=field; else KIND=development; fi
           mkdir -p out
-          cp "$APK" "out/nimWifi-${{ steps.version.outputs.name }}-debug.apk"
+          cp "$APK" "out/nimWifi-$APP_VERSION-debug.apk"
           cp app/build/outputs/apk/debug/output-metadata.json out/
-          (cd out && sha256sum "nimWifi-${{ steps.version.outputs.name }}-debug.apk" > SHA256SUMS)
-          cat > out/build-info.json <<EOF
-          {
-            "tag": "$TAG",
-            "sourceSha": "${{ steps.version.outputs.sha }}",
-            "package": "$PACKAGE",
-            "versionName": "$NAME",
-            "versionCode": $CODE,
-            "apkSha256": "$APK_SHA",
-            "signerCertificateSha256": "$CERT",
-            "channel": "$KIND",
-            "fieldKey": ${{ steps.key.outputs.field }},
-            "instrumentation": "built, not executed (no device in CI)",
-            "workflowRun": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          }
-          EOF
+          (cd out && sha256sum "nimWifi-$APP_VERSION-debug.apk" > SHA256SUMS)
+          jq -n --arg tag "$TAG" --arg sourceSha "$GIT_SHA" --arg package "$PACKAGE" --arg versionName "$NAME" \
+            --argjson versionCode "$CODE" --arg apkSha256 "$APK_SHA" --arg signerCertificateSha256 "$CERT" \
+            --arg channel "$KIND" --argjson fieldKey "$FIELD_KEY" \
+            --arg instrumentation "built, not executed (no device in CI)" --arg workflowRun "$RUN_URL" \
+            '{tag: $tag, sourceSha: $sourceSha, package: $package, versionName: $versionName, versionCode: $versionCode,
+              apkSha256: $apkSha256, signerCertificateSha256: $signerCertificateSha256, channel: $channel,
+              fieldKey: $fieldKey, instrumentation: $instrumentation, workflowRun: $workflowRun}' > out/build-info.json
           echo "kind=$KIND" >> "$GITHUB_OUTPUT"
           {
             echo "### $TAG"
             echo "| | |"; echo "|---|---|"
             echo "| Package | \`$PACKAGE\` |"
             echo "| Version | \`$NAME\` ($CODE) |"
-            echo "| Source | \`${{ steps.version.outputs.sha }}\` |"
+            echo "| Source | \`$GIT_SHA\` |"
             echo "| APK SHA-256 | \`$APK_SHA\` |"
             echo "| Signer SHA-256 | \`$CERT\` |"
             echo "| Channel | **$KIND** |"
@@ -177,48 +215,52 @@ jobs:
       - name: Verify the release APK (package com.mpedreira.nimwifi, release key)
         if: ${{ steps.release_key.outputs.release == 'true' }}
         env:
+          TAG: ${{ steps.version.outputs.tag }}
+          NAME: ${{ steps.version.outputs.name }}
+          GIT_SHA: ${{ steps.source.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # Optional repository variable (not a secret): pins the release certificate.
           RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
         run: |
+          need() { [[ "$2" =~ $3 ]] || { echo "::error::Unexpected $1 from the APK verifier"; exit 1; }; }
           APK=app/build/outputs/apk/release/app-release.apk
-          NAME="${{ steps.version.outputs.name }}"
           EXPECTED_CODE="$(./gradlew -q --no-daemon :app:printVersionInfo -PappVersionName="$NAME" | sed -n 's/^versionCode=//p')"
           test -n "$EXPECTED_CODE" || { echo "::error::printVersionInfo gave no versionCode"; exit 1; }
           IDENTITY="$("$RUNNER_TEMP/verifier/verify-apk.sh" --apk "$APK" --package com.mpedreira.nimwifi \
-            --version-name "$NAME" --version-code "$EXPECTED_CODE" --source-sha "${{ steps.version.outputs.sha }}" \
+            --version-name "$NAME" --version-code "$EXPECTED_CODE" --source-sha "$GIT_SHA" \
             ${RELEASE_CERT_SHA256:+--expect-cert "$RELEASE_CERT_SHA256"})"
           echo "$IDENTITY"
           field() { sed -n "s/^$1=//p" <<<"$IDENTITY"; }
+          PACKAGE="$(field package)"; VNAME="$(field versionName)"; CODE="$(field versionCode)"
           CERT="$(field signerCertificateSha256)"; APK_SHA="$(field apkSha256)"
+          need package "$PACKAGE" '^[A-Za-z0-9_.]+$'
+          need versionName "$VNAME" '^[0-9A-Za-z.+-]+$'
+          need versionCode "$CODE" '^[0-9]+$'
+          need apkSha256 "$APK_SHA" '^[0-9A-Fa-f]{64}$'
+          need signerCertificateSha256 "$CERT" '^[0-9A-Fa-f]{64}$'
           # Never the debug/field identity: the release key is its own.
           DEBUG_CERT=3f527115f1fdb7d0ea5f70e16ef9700f31e8651e007dfc2468180863613e6304
           if [ "$CERT" = "$DEBUG_CERT" ]; then echo "::error::The release APK is signed with the debug key"; exit 1; fi
+          if [ -n "$RELEASE_CERT_SHA256" ]; then PINNED=true; else PINNED=false; fi
           mkdir -p out-release
           cp "$APK" "out-release/nimWifi-$NAME.apk"
           cp app/build/outputs/apk/release/output-metadata.json out-release/
           (cd out-release && sha256sum "nimWifi-$NAME.apk" > SHA256SUMS)
-          cat > out-release/build-info.json <<EOF
-          {
-            "tag": "$TAG",
-            "sourceSha": "${{ steps.version.outputs.sha }}",
-            "package": "$(field package)",
-            "versionName": "$(field versionName)",
-            "versionCode": $(field versionCode),
-            "apkSha256": "$APK_SHA",
-            "signerCertificateSha256": "$CERT",
-            "channel": "release",
-            "certificatePinned": $([ -n "$RELEASE_CERT_SHA256" ] && echo true || echo false),
-            "instrumentation": "built, not executed (no device in CI)",
-            "workflowRun": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          }
-          EOF
+          jq -n --arg tag "$TAG" --arg sourceSha "$GIT_SHA" --arg package "$PACKAGE" --arg versionName "$VNAME" \
+            --argjson versionCode "$CODE" --arg apkSha256 "$APK_SHA" --arg signerCertificateSha256 "$CERT" \
+            --argjson certificatePinned "$PINNED" \
+            --arg instrumentation "built, not executed (no device in CI)" --arg workflowRun "$RUN_URL" \
+            '{tag: $tag, sourceSha: $sourceSha, package: $package, versionName: $versionName, versionCode: $versionCode,
+              apkSha256: $apkSha256, signerCertificateSha256: $signerCertificateSha256, channel: "release",
+              certificatePinned: $certificatePinned, instrumentation: $instrumentation, workflowRun: $workflowRun}' \
+            > out-release/build-info.json
           {
             echo "### $TAG · release"
             echo "| | |"; echo "|---|---|"
-            echo "| Package | \`$(field package)\` |"
-            echo "| Version | \`$(field versionName)\` ($(field versionCode)) |"
+            echo "| Package | \`$PACKAGE\` |"
+            echo "| Version | \`$VNAME\` ($CODE) |"
             echo "| APK SHA-256 | \`$APK_SHA\` |"
-            echo "| Signer SHA-256 | \`$CERT\`$([ -n "$RELEASE_CERT_SHA256" ] && echo ' (pinned)') |"
+            echo "| Signer SHA-256 | \`$CERT\`$([ "$PINNED" = true ] && echo ' (pinned)') |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload release APK

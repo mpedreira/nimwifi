@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: same exclusions as data_extraction_rules.xml. -->
+<!-- Android 11 and older: same exclusions as data_extraction_rules.xml (projects are filesDir/projects/). -->
 <full-backup-content>
+    <exclude domain="file" path="projects/" />
     <exclude domain="file" path="private-config/" />
     <exclude domain="sharedpref" path="throughput_settings.xml" />
     <!-- Choices the user made on this device (updates, GPS) are not carried to another phone. -->
