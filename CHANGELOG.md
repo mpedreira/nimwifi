@@ -2,13 +2,20 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT; nimWifi itself is GPL-3.0 from 5.5.1). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/nimwifi-performance.md](docs/nimwifi-performance.md).
 
-## Unreleased
+## 5.6.0 — 2026-12-22
+
+Adds a file with every radio heard, its manufacturer and the captures it was heard in, and fixes plans photographed with a rotated camera. The results file (`wiprober-performance.json`) is unchanged; the new data is a separate file, so readers that do not know it keep working.
 
 ### Added
 - **`nimwifi-ap-inventory.json`** in every export: each radio heard on a floor with its OUI and manufacturer, the AP of *Place the APs* it belongs to, the captures where it was heard and, for each capture, which radios appeared or disappeared since the previous one. Documented in [docs/nimwifi-performance.md](docs/nimwifi-performance.md).
 
 ### Fixed
 - **A floor plan photographed with a rotated camera** (EXIF orientation 90°/270° and the flips) is saved with the rotation applied to its pixels when imported, so the stored size, the viewer and the exported plan agree and points no longer land on swapped axes. Plans already in a project, and those that come from an ESX, are not changed. Idea and the problem come from WiProber 3.1 (`1f647ed`); the fix here is simpler.
+
+### Honest limits
+- Not tried on a device: the inventory file from a real export, and the rotation of a plan photographed with a rotated camera (the arithmetic and the file's content are tested on the JVM; the picture itself is not).
+- The manufacturer comes from the OUI registry bundled in the app (or from the AP's own WPS/vendor element): an inference. A virtual BSSID has no manufacturer of its own.
+- Plans already in a project, and plans that come from an ESX, are not re-saved.
 
 ## 5.5.1 — 2026-12-22
 
