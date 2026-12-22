@@ -155,7 +155,7 @@ pierde una medición, aunque la app se cierre a medias.
 su `.esx`, `wiprober-performance.json` e informe, y, cuando existen, `wiprober-home.json` (Casa: red, nodos, límites, qué puntos son de Casa y la
 recomendación) y `wiprober-aps.json` (los APs que ubicaste). Con varias plantas hay una carpeta por cada momento en que alguna planta tuvo una medición
 nueva. [wifianalisys](https://github.com/mpedreira/wifianalisys) lee el zip: nombra los APs, los dibuja, lista los ajenos y compara. Formato:
-[wiprober-performance.md](wiprober-performance.md).
+[nimwifi-performance.md](nimwifi-performance.md).
 
 ## Consigue los resultados en línea
 

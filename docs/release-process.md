@@ -57,7 +57,7 @@ Each artifact has `nimWifi-<version>-debug.apk`, `SHA256SUMS`, `output-metadata.
 | `5.5.0` | 5050099 | 2026-12-20 | release + debug | Undo in Place the APs, AP changes in the evolution chart, Reconfigure history and dominant AP, other networks of an AP |
 | `5.5.1` | 5050199 | 2026-12-22 | release only | Fixes (empty dialogs, dead menu items, 0 dBm, ids in comparison), GPL-3.0, projects out of Android backups, validated tag in the field build. **No debug APK**: the debug key of the building machine was not the one of earlier debug builds |
 
-What each version changed is in [CHANGELOG.md](../CHANGELOG.md); what changed in the results file is in the history table of [wiprober-performance.md](wiprober-performance.md).
+What each version changed is in [CHANGELOG.md](../CHANGELOG.md); what changed in the results file is in the history table of [nimwifi-performance.md](nimwifi-performance.md).
 
 ## How a release is made
 

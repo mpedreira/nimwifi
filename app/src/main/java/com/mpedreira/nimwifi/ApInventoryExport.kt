@@ -10,7 +10,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * `wiprober-ap-inventory.json`: every radio (BSSID) heard on each floor, with the manufacturer its OUI
+ * `nimwifi-ap-inventory.json`: every radio (BSSID) heard on each floor, with the manufacturer its OUI
  * (the first three bytes of the BSSID) was assigned to, and in which **captures** (dated measurements,
  * the folders of the export) it was heard. Where the user placed APs and gave them radios, each sighting
  * also names the AP it belongs to under the layout in force when that capture was taken.
@@ -21,9 +21,9 @@ import java.util.TimeZone
  * Only scans made on this phone count (imported ones are not listed). Pure, tested on the JVM.
  */
 object ApInventoryExport {
-    const val FORMAT = "wiprober-ap-inventory"
+    const val FORMAT = "nimwifi-ap-inventory"
     const val VERSION = 1
-    const val FILE_NAME = "wiprober-ap-inventory.json"
+    const val FILE_NAME = "nimwifi-ap-inventory.json"
 
     /** One capture: its folder name in the export, when it began (if known) and the floors as they were in it. */
     class Capture(val folder: String, val startedAt: Long?, val floors: List<FloorExportSnapshot>)

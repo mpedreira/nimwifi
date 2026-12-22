@@ -64,7 +64,7 @@ Every array is always present (empty when there is no data), except the additive
 
 ## 3e. Verdict and AP names (optional, additive)
 
-`requirements`: the declared thresholds (see `docs/wiprober-config.md`; empty arrays/`null` when none are declared), plus `rssiThresholdDbm`, `secondaryThresholdDbm` (RC4: the profile's second-AP threshold) and `signalProfile`.
+`requirements`: the declared thresholds (see `docs/nimwifi-config.md`; empty arrays/`null` when none are declared), plus `rssiThresholdDbm`, `secondaryThresholdDbm` (RC4: the profile's second-AP threshold) and `signalProfile`.
 
 `verdicts`: one row per floor and SSID of the report:
 
@@ -250,7 +250,7 @@ Configured in the imported file (`tests` section, see the [example](wiprober-con
 
 ## 3c. HTTP scripts (`scriptRuns`, `scriptSteps`)
 
-Scripts from the `scripts` section (or imported from a `.har`): chained requests with variables, `${secret.NAME}` credentials, values extracted from responses (e.g. a token) and cookies kept between steps. Only GET/HEAD unless the step has `"allowWrite": true`. Each row carries the position fields. See [wiprober-config.md](wiprober-config.md) for how credentials are kept out of definitions, the screen and this file.
+Scripts from the `scripts` section (or imported from a `.har`): chained requests with variables, `${secret.NAME}` credentials, values extracted from responses (e.g. a token) and cookies kept between steps. Only GET/HEAD unless the step has `"allowWrite": true`. Each row carries the position fields. See [nimwifi-config.md](nimwifi-config.md) for how credentials are kept out of definitions, the screen and this file.
 
 **Timing semantics.** Every step opens a new connection (`Connection: close`), so each phase is measured every time, on the Wi-Fi network:
 
@@ -471,11 +471,11 @@ A project whose floors have dated measurements (menu → *Measurements…*) expo
 
 [wifianalisys](https://github.com/mpedreira/wifianalisys) reads this layout (and its in-browser version at [wifi.apazon.org](https://wifi.apazon.org) analyses the ZIP without uploading it anywhere): its normal analysis uses the latest folder, and `--evolucion` tabulates the coverage of every folder.
 
-## `wiprober-ap-inventory.json` (radios heard, with manufacturer, optional)
+## `nimwifi-ap-inventory.json` (radios heard, with manufacturer, optional)
 
 Beside the other files of each capture folder (and of a single export): every radio (BSSID) the phone **heard** on each floor, who made it, and in which captures. It is the same file in every folder of the export, so one folder read alone still tells the whole history. Only scans made on this phone count (scans imported from an ESX are not listed). Not written when nothing was heard.
 
-- `format` `wiprober-ap-inventory`, `version` `1`, `generatedAt`; `captures`: the folders of the export in order, with `startedAt` (null if unknown).
+- `format` `nimwifi-ap-inventory`, `version` `1`, `generatedAt`; `captures`: the folders of the export in order, with `startedAt` (null if unknown).
 - `floors[]`: `floorPlanId`, `floorName`, `radios` and `changes`.
 - `radios[]`: `bssid` (lower case), `oui` (its first three bytes, upper case, no colons), `vendor` (the organization the IEEE assigned the OUI to; the AP's own WPS manufacturer or vendor element when the beacon says it, see `vendorSource` = `wps`, `oui` or `vendor-ie`; **null** when unknown), `model` and `advertisedName` when the beacon gives them, `locallyAdministered` (a virtual BSSID of a multi-SSID AP often is: its OUI is **not** a manufacturer, and `vendor` stays null unless the beacon says it), `userName` (name from the loaded AP table), `ssids`, `frequencyMhz`, `firstSeenIn` / `lastSeenIn` (capture folders) and `seenIn[]`: one row per capture where it was heard, with `capture` (folder), `bestRssi` (dBm) and, when the radio belongs to an AP placed with *Place the APs* under the layout in force for that capture, `apId` / `apName` (the same ids as `wiprober-aps.json`).
 - `changes[]`: one row per capture: `appeared` and `disappeared` radios against the previous capture; the first one has `first: true` and lists everything it heard as `appeared`. A radio that is in `disappeared` may be switched off, moved to another BSSID or simply out of range that day: the file does not say which.

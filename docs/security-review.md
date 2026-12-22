@@ -68,7 +68,7 @@ first-run notice) and is left alone.
 **Why it is there.** The network tests, HTTP scripts and roaming checks run against servers the user configures at
 run time (imported `wiprober-config.json`): often internal hosts whose certificate comes from a corporate CA that
 IT installed on the phone. Without user CAs, every such test fails with `tls_failed`. The host name is still verified
-(`hostname_mismatch`), see `docs/wiprober-config.md` and `TimedHttpClientTlsTest`.
+(`hostname_mismatch`), see `docs/nimwifi-config.md` and `TimedHttpClientTlsTest`.
 
 **Risk.** Anyone who can install a CA on the phone (the user, an MDM, or malware with the user's consent) can
 intercept TLS of every connection of the app, not only the internal ones. What the app sends over TLS: the

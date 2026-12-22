@@ -38,7 +38,7 @@ class ApInventoryExportTest {
 
     @Test fun `each radio carries its OUI and the manufacturer, unknown ones have none`() {
         val json = build(listOf(ApInventoryExport.Capture("P-1", 1L, listOf(floor(a to -50, c to -70)))))!!
-        assertEquals("wiprober-ap-inventory", json["format"].asString)
+        assertEquals("nimwifi-ap-inventory", json["format"].asString)
         val r = radios(json)
         assertEquals("004096", r.getValue(a)["oui"].asString)
         assertEquals("Cisco Systems, Inc", r.getValue(a)["vendor"].asString)

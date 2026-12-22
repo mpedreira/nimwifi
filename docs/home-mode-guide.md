@@ -166,7 +166,7 @@ same figures in text below. Switching never loses a measurement, even if the app
 with its `.esx`, `wiprober-performance.json` and report, and, when they exist, `wiprober-home.json` (Home: network, nodes, limits,
 which points are Home's and the recommendation) and `wiprober-aps.json` (the APs you placed). With several floors there is a folder for each
 moment at which any floor got a new measurement. [wifianalisys](https://github.com/mpedreira/wifianalisys) reads the zip: names the APs,
-draws them, lists the foreign ones and compares. Format: [wiprober-performance.md](wiprober-performance.md).
+draws them, lists the foreign ones and compares. Format: [nimwifi-performance.md](nimwifi-performance.md).
 
 ## Get the results online
 
