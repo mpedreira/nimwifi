@@ -927,6 +927,10 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
     <string name="radio_groups_few">Hay menos de dos radios de «%1$s» libres para unir (las de los APs que ubicaste ya son de ellos).</string>
     <string name="radio_groups_no_scans">Mide algo antes: todavía no hay radios que unir.</string>
     <string name="radio_groups_save_failed">No se pudo guardar el grupo.</string>
+    <string name="scan_limited_point_pending">Escaneo Wi‑Fi limitado temporalmente. Punto RF pendiente</string>
+    <string name="scan_limited_route_continues">Escaneo Wi‑Fi limitado temporalmente. La ruta sigue grabándose</string>
+    <string name="scan_start_failed">No se pudo iniciar el escaneo Wi‑Fi</string>
+    <string name="scan_retry">Reintentar escaneo</string>
     <string name="rogue_hidden">(oculta)</string>
     <string name="rogue_list_more">…y %1$d más.</string>
     <string name="config_rogue_header">APs ajenos (rogue)</string>

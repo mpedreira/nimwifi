@@ -29,6 +29,8 @@ internal enum class WifiScanFailureReason {
     WIFI_DISABLED,
     PERMISSION_DENIED,
     START_REJECTED,
+    /** The system's scan limit stopped a refresh (a request refused while limited, or no fresh scan came while waiting for one). */
+    THROTTLED,
     RESULTS_NOT_UPDATED,
     SCAN_UNAVAILABLE,
     TIMEOUT,
@@ -45,7 +47,9 @@ internal sealed interface WifiScanOutcome {
 
     data class Success(
         override val operationId: Long,
-        val results: List<ScanResult>
+        val results: List<ScanResult>,
+        /** False when the results are a fresh scan the system made, taken without asking for one (it costs no budget). */
+        val requested: Boolean = true
     ) : WifiScanOutcome
 
     data class Failure(
@@ -67,6 +71,17 @@ internal sealed interface WifiScanOutcome {
  * The operation tracker therefore accepts only a result set that is newer than the one
  * captured before this request and whose newest timestamp belongs to this request window.
  */
+/** How one [WifiScanner.scan] behaves. The default is the original: ask the system for a scan and wait for it. */
+internal data class WifiScanRequest(
+    /** False: do not ask (no budget); only accept a fresh scan the system makes while waiting. */
+    val requestSystemScan: Boolean = true,
+    /** Results at least this fresh (elapsed-realtime µs) are what the caller needs: an already fresh set is taken as it is, older ones are refused. */
+    val freshSinceMicros: Long? = null,
+    /** Whether the system's scan limit is on: a refused request is then the limit, not an unknown cause. */
+    val throttleLimited: Boolean = false,
+    val passiveTimeoutMillis: Long = WifiScanner.PASSIVE_TIMEOUT_MILLIS
+)
+
 internal class WifiScanner(
     context: Context,
     lifecycle: Lifecycle? = null,
@@ -82,6 +97,7 @@ internal class WifiScanner(
     private val lock = Any()
     private val operationTracker = WifiScanOperationTracker()
     private var activeContinuation: CancellableContinuation<WifiScanOutcome>? = null
+    private var activeRequest = WifiScanRequest()
     private var activeRequestRunnable: Runnable? = null
     private var activeTimeoutRunnable: Runnable? = null
     private var receiverRegistered = false
@@ -93,6 +109,11 @@ internal class WifiScanner(
     }
 
     fun isWifiEnabled(): Boolean = wifiManager.isWifiEnabled
+
+    /** The system's scan limit, asked now; limited if it cannot be asked. */
+    fun throttle(): ScanThrottle = ScanThrottle.of { wifiManager.isScanThrottleEnabled }
+
+    fun nowMicros(): Long = elapsedRealtimeMicros()
 
     override fun onStart(owner: LifecycleOwner) {
         start()
@@ -166,7 +187,7 @@ internal class WifiScanner(
         completion?.resume()
     }
 
-    suspend fun scan(): WifiScanOutcome =
+    suspend fun scan(request: WifiScanRequest = WifiScanRequest()): WifiScanOutcome =
         suspendCancellableCoroutine { continuation ->
             val immediateOutcome = synchronized(lock) {
                 when {
@@ -197,8 +218,13 @@ internal class WifiScanner(
 
                     else -> {
                         try {
-                            val baselineNewestResultMicros = readScanResults()
-                                .maxOfOrNull { it.timestamp }
+                            val existing = readScanResults()
+                            val baselineNewestResultMicros = existing.maxOfOrNull { it.timestamp }
+                            // A scan the system already made since the caller needed one is fresh: nothing to request or wait for.
+                            val since = request.freshSinceMicros
+                            if (since != null && WifiScanFreshness.isFresh(baselineNewestResultMicros, since)) {
+                                return@synchronized WifiScanOutcome.Success(0L, existing, requested = false)
+                            }
                             val operationId = operationTracker.begin(baselineNewestResultMicros)
                             if (operationId == null) {
                                 WifiScanOutcome.Failure(
@@ -207,7 +233,8 @@ internal class WifiScanner(
                                 )
                             } else {
                                 activeContinuation = continuation
-                                scheduleScanRequestLocked(operationId)
+                                activeRequest = request
+                                scheduleScanRequestLocked(operationId, request)
                                 null
                             }
                         } catch (securityException: SecurityException) {
@@ -243,13 +270,13 @@ internal class WifiScanner(
             }
         }
 
-    private fun scheduleScanRequestLocked(operationId: Long) {
-        val requestRunnable = Runnable { requestSystemScan(operationId) }
+    private fun scheduleScanRequestLocked(operationId: Long, request: WifiScanRequest) {
+        val requestRunnable = Runnable { requestSystemScan(operationId, request) }
         activeRequestRunnable = requestRunnable
         mainHandler.post(requestRunnable)
     }
 
-    private fun requestSystemScan(operationId: Long) {
+    private fun requestSystemScan(operationId: Long, request: WifiScanRequest) {
         val failure = synchronized(lock) {
             if (operationTracker.activeOperationId() != operationId) return
             activeRequestRunnable = null
@@ -263,6 +290,17 @@ internal class WifiScanner(
                 return@synchronized WifiScanFailureReason.PERMISSION_DENIED
             }
 
+            if (!request.requestSystemScan) {
+                // No budget to ask with: wait for a fresh scan the system makes, counted from when the caller needed it.
+                val since = request.freshSinceMicros ?: elapsedRealtimeMicros()
+                if (!operationTracker.markSystemScanRequested(operationId, since)) return
+                val passiveTimeout = Runnable {
+                    complete(operationId, WifiScanOutcome.Failure(operationId, WifiScanFailureReason.THROTTLED))
+                }
+                activeTimeoutRunnable = passiveTimeout
+                mainHandler.postDelayed(passiveTimeout, request.passiveTimeoutMillis)
+                return@synchronized null
+            }
             val requestedAtMicros = elapsedRealtimeMicros()
             if (!operationTracker.markSystemScanRequested(operationId, requestedAtMicros)) return
             val started = try {
@@ -276,7 +314,8 @@ internal class WifiScanner(
                 return@synchronized WifiScanFailureReason.INTERNAL_ERROR
             }
             if (!started) {
-                return@synchronized WifiScanFailureReason.START_REJECTED
+                // Android does not say why; under its scan limit the limit is the cause, otherwise it is not known.
+                return@synchronized if (request.throttleLimited) WifiScanFailureReason.THROTTLED else WifiScanFailureReason.START_REJECTED
             }
 
             val timeoutRunnable = Runnable {
@@ -348,7 +387,7 @@ internal class WifiScanner(
             WifiScanBroadcastDecision.Ignored -> Unit
             is WifiScanBroadcastDecision.Accepted -> complete(
                 decision.operationId,
-                WifiScanOutcome.Success(decision.operationId, results)
+                WifiScanOutcome.Success(decision.operationId, results, requested = activeRequest.requestSystemScan)
             )
         }
     }
@@ -420,9 +459,11 @@ internal class WifiScanner(
         }
     }
 
-    private companion object {
-        const val TAG = "WifiScanner"
-        const val SCAN_TIMEOUT_MILLIS = 15_000L
-        const val NANOS_PER_MICROSECOND = 1_000L
+    companion object {
+        /** How long to wait for a fresh scan the system makes, when none can be asked for. */
+        const val PASSIVE_TIMEOUT_MILLIS = 20_000L
+        private const val TAG = "WifiScanner"
+        private const val SCAN_TIMEOUT_MILLIS = 15_000L
+        private const val NANOS_PER_MICROSECOND = 1_000L
     }
 }

@@ -29,7 +29,34 @@ class MainViewModel @JvmOverloads constructor(
     private val _screenState = MutableStateFlow(SurveyScreenState())
     val screenState: StateFlow<SurveyScreenState> = _screenState.asStateFlow()
 
-    private val recentScanTimestamps = ArrayDeque<Long>()
+    private val scanBudget = ScanBudget()
+
+    /** A Stop & Go point whose RF scan the system's limit held back, kept so the scan can be retried without making the point twice. */
+    data class RfPendingPoint(val coordinate: SurveyCoordinate, val pointId: String?, val measure: PointMeasure, val sinceMicros: Long)
+
+    private var rfPending: RfPendingPoint? = null
+
+    fun rfPendingPoint(): RfPendingPoint? = rfPending
+
+    /** Keeps the point being scanned as «RF pending» (the limit stopped the scan) and frees the screen; [sinceMicros] is when it was first needed. */
+    fun holdStopAndGoForRf(sinceMicros: Long): RfPendingPoint? {
+        val scanning = _screenState.value.interaction as? SurveyInteraction.StopAndGoScanning ?: return null
+        val pending = rfPending?.takeIf { it.coordinate == scanning.coordinate && it.pointId == scanning.pointId }
+            ?: RfPendingPoint(scanning.coordinate, scanning.pointId, scanning.measure, sinceMicros)
+        rfPending = pending
+        setInteraction(SurveyInteraction.Idle)
+        return pending
+    }
+
+    /** Puts the pending point back to scanning (a retry): the same coordinate, point and measure, so nothing is duplicated. */
+    fun resumeRfPending(): RfPendingPoint? {
+        val pending = rfPending ?: return null
+        if (_screenState.value.interaction !is SurveyInteraction.Idle) return null
+        setInteraction(SurveyInteraction.StopAndGoScanning(pending.coordinate, pending.pointId, pending.measure))
+        return pending
+    }
+
+    fun clearRfPending() { rfPending = null }
     private var activeSessionId: String? = null
     private var activeSessionStartTime: Long = 0L
     private val activeWaypoints = mutableListOf<RoutePointWrapper>()
@@ -242,7 +269,8 @@ class MainViewModel @JvmOverloads constructor(
         val selectedScanMode = _screenState.value.scanMode
         val selectedMeasure = _screenState.value.measureAction
         clearActiveSession()
-        recentScanTimestamps.clear()
+        scanBudget.clear()
+        rfPending = null
         _screenState.value = SurveyScreenState(
             mapInfo = mapInfo,
             metersPerUnit = scale,
@@ -543,6 +571,7 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     fun failStopAndGoScan() {
+        rfPending = null
         if (_screenState.value.interaction is SurveyInteraction.StopAndGoScanning) {
             setInteraction(SurveyInteraction.Idle)
         }
@@ -552,7 +581,7 @@ class MainViewModel @JvmOverloads constructor(
      * Saves the passive scan as a point right away (before any active test), with its own
      * [ScanPoint.scanId]; [pointId] reuses an existing physical point, else a new one is created.
      */
-    fun completeStopAndGoScan(wifiNetworks: List<WifiNetworkInfo>, pointId: String? = null): ScanPoint? {
+    fun completeStopAndGoScan(wifiNetworks: List<WifiNetworkInfo>, pointId: String? = null, requested: Boolean = true): ScanPoint? {
         val scan = _screenState.value.interaction as? SurveyInteraction.StopAndGoScanning ?: return null
         val timestamp = clock.now()
         val point = ScanPoint(
@@ -563,7 +592,9 @@ class MainViewModel @JvmOverloads constructor(
             pointId = pointId ?: scan.pointId ?: idSource.newId(),
             scanId = idSource.newId()
         )
-        recentScanTimestamps.addLast(timestamp)
+        // Only a scan that was asked for counts against the limit; a fresh one the system made costs nothing.
+        if (requested) scanBudget.recordRequested(timestamp)
+        rfPending = null
         _screenState.update {
             it.copy(
                 scanPoints = it.scanPoints + point,
@@ -578,12 +609,7 @@ class MainViewModel @JvmOverloads constructor(
 
     fun stopAndGoThrottleDelayMillis(systemThrottlingEnabled: Boolean): Long {
         if (!systemThrottlingEnabled) return 0L
-        val now = clock.now()
-        while (recentScanTimestamps.firstOrNull()?.let { now - it >= THROTTLE_WINDOW_MILLIS } == true) {
-            recentScanTimestamps.removeFirst()
-        }
-        if (recentScanTimestamps.size < MAX_SCANS_PER_WINDOW) return 0L
-        return (recentScanTimestamps.first() + THROTTLE_WINDOW_MILLIS - now).coerceAtLeast(1L)
+        return scanBudget.waitMillis(clock.now())
     }
 
     fun addContinuousWaypoint(x: Float, y: Float): Boolean {
@@ -1052,8 +1078,4 @@ class MainViewModel @JvmOverloads constructor(
         return if (index < 0) this else filterIndexed { itemIndex, _ -> itemIndex != index }
     }
 
-    companion object {
-        private const val THROTTLE_WINDOW_MILLIS = 2 * 60 * 1_000L
-        private const val MAX_SCANS_PER_WINDOW = 4
-    }
 }

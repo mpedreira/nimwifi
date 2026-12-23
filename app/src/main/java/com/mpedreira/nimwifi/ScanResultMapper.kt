@@ -62,8 +62,15 @@ internal class AndroidRfScanSource(context: android.content.Context) : RfScanSou
     override fun isWifiEnabled(): Boolean = scanner.isWifiEnabled()
     override fun close() = scanner.close()
 
-    override suspend fun scan(): RfScan = when (val outcome = scanner.scan()) {
-        is WifiScanOutcome.Success -> RfScan.Success(map(outcome.results))
+    override fun throttleLimited(): Boolean = scanner.throttle() == ScanThrottle.LIMITED
+
+    override suspend fun scan(): RfScan = scan(allowRequest = true)
+
+    override suspend fun scan(allowRequest: Boolean): RfScan = when (val outcome = scanner.scan(
+        // Results older than this call are never taken: a fresh scan is one made after it was needed.
+        WifiScanRequest(requestSystemScan = allowRequest, freshSinceMicros = scanner.nowMicros(), throttleLimited = scanner.throttle() == ScanThrottle.LIMITED)
+    )) {
+        is WifiScanOutcome.Success -> RfScan.Success(map(outcome.results), outcome.requested)
         is WifiScanOutcome.Cancelled -> RfScan.Cancelled(outcome.reason.name.lowercase())
         is WifiScanOutcome.Failure -> RfScan.Failure(
             outcome.reason.name.lowercase(),

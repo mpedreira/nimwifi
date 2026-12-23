@@ -12,7 +12,8 @@ import kotlinx.coroutines.launch
 
 /** One RF scan of a Continuous capture. */
 sealed interface RfScan {
-    data class Success(val networks: List<WifiNetworkInfo>) : RfScan
+    /** [requested] false: a fresh scan the system made while none could be asked for (it costs no budget). */
+    data class Success(val networks: List<WifiNetworkInfo>, val requested: Boolean = true) : RfScan
     /** [fatal]: the capture cannot go on (Wi-Fi off, permission revoked, scanning unavailable). */
     data class Failure(val reason: String, val fatal: Boolean) : RfScan
     data class Cancelled(val reason: String) : RfScan
@@ -23,6 +24,12 @@ interface RfScanSource {
     fun start()
     fun isWifiEnabled(): Boolean
     suspend fun scan(): RfScan
+
+    /** Whether the system limits scans now (asked each time: the setting can change while capturing). Limited if it cannot be known. */
+    fun throttleLimited(): Boolean = true
+
+    /** [allowRequest] false: do not ask the system for a scan; accept only a fresh one it makes. Sources that cannot tell just scan. */
+    suspend fun scan(allowRequest: Boolean): RfScan = scan()
     fun close()
 }
 
@@ -64,8 +71,15 @@ data class CaptureStatus(
     /** Null = running in the foreground; otherwise why the foreground service did not start. */
     val serviceProblem: String? = null,
     /** Why the capture stopped by itself (fatal scan failure), until the next start. */
-    val stoppedBecause: String? = null
-)
+    val stoppedBecause: String? = null,
+    /** What is wrong with scanning right now while the route keeps recording: [NOTICE_LIMITED] or [NOTICE_REJECTED]; null once a fresh scan arrives. */
+    val scanNotice: String? = null
+) {
+    companion object {
+        const val NOTICE_LIMITED = "limited"
+        const val NOTICE_REJECTED = "rejected"
+    }
+}
 
 /**
  * Mejora 2: owner of a Continuous capture. One instance per survey ViewModel, so a rotation
@@ -77,8 +91,13 @@ data class CaptureStatus(
 class ContinuousCaptureController(
     private val scope: CoroutineScope,
     private val sink: Sink,
-    private val retryDelayMillis: Long = 1_000L
+    private val retryDelayMillis: Long = 1_000L,
+    private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
+    /** The scans this capture asked the system for, against its limit (the same one Stop & Go uses). */
+    private val budget = ScanBudget()
+    private var lastRequestAt: Long? = null
+
     /** Where the capture's data goes (the ViewModel). Each call says which session it belongs to. */
     interface Sink {
         fun beginScan(sessionId: String): Long?
@@ -140,7 +159,9 @@ class ContinuousCaptureController(
         }
         sources = null
         sessionId = null
-        _status.update { it.copy(running = false) }
+        budget.clear()
+        lastRequestAt = null
+        _status.update { it.copy(running = false, scanNotice = null) }
     }
 
     private suspend fun scanLoop(session: String, rf: RfScanSource) {
@@ -150,21 +171,36 @@ class ContinuousCaptureController(
                 return
             }
             val startedAt = sink.beginScan(session) ?: return
-            when (val outcome = rf.scan()) {
+            // The limit is asked every time: with it on, our own requests are spaced to what the system allows and a fresh scan it makes
+            // is taken in between; with it off, a request follows the previous one as soon as that has its result or its timeout.
+            val limited = rf.throttleLimited()
+            val now = nowMillis()
+            val allowRequest = !limited || (budget.waitMillis(now) <= 0L && lastRequestAt?.let { now - it >= budget.spacingMillis() } != false)
+            if (allowRequest && limited) {
+                budget.recordRequested(now)
+                lastRequestAt = now
+            }
+            val outcome = rf.scan(allowRequest = allowRequest)
+            when (outcome) {
                 is RfScan.Success -> {
                     if (sessionId != session || !sink.scanSucceeded(session, startedAt, outcome.networks)) return
-                    _status.update { it.copy(rfScans = it.rfScans + 1, lastRfOutcome = ScanWindow.SUCCESS, lastRfAtMono = startedAt) }
+                    _status.update { it.copy(rfScans = it.rfScans + 1, lastRfOutcome = ScanWindow.SUCCESS, lastRfAtMono = startedAt, scanNotice = null) }
                 }
                 is RfScan.Cancelled -> {
                     if (sessionId != session) return
                     sink.scanFailed(session, startedAt, ScanWindow.CANCELLED, outcome.reason)
-                    _status.update { it.copy(lastRfOutcome = ScanWindow.CANCELLED) }
+                    _status.update { it.copy(lastRfOutcome = ScanWindow.CANCELLED, scanNotice = null) }
                     delay(retryDelayMillis)
                 }
                 is RfScan.Failure -> {
                     if (sessionId != session) return
                     sink.scanFailed(session, startedAt, ScanWindow.FAILED, outcome.reason)
-                    _status.update { it.copy(rfFailures = it.rfFailures + 1, lastRfOutcome = "${ScanWindow.FAILED}:${outcome.reason}") }
+                    val notice = when (outcome.reason) {
+                        REASON_THROTTLED -> CaptureStatus.NOTICE_LIMITED
+                        REASON_START_REJECTED -> CaptureStatus.NOTICE_REJECTED
+                        else -> null
+                    }
+                    _status.update { it.copy(rfFailures = it.rfFailures + 1, lastRfOutcome = "${ScanWindow.FAILED}:${outcome.reason}", scanNotice = notice ?: it.scanNotice) }
                     if (outcome.fatal) {
                         fail(session, outcome.reason)
                         return
@@ -183,3 +219,7 @@ class ContinuousCaptureController(
         if (stopping != null) sink.stopBecause(stopping, reason)
     }
 }
+
+/** Reasons a [RfScan.Failure] carries that the capture reads. */
+const val REASON_THROTTLED = "throttled"
+const val REASON_START_REJECTED = "start_rejected"

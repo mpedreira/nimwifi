@@ -72,8 +72,9 @@ This is a personal, non-commercial, open-source project. Please be aware of the 
 
 *   **Wi-Fi Scan Throttling:**
     *   **The Issue:** Android limits third-party apps to **4 scans per 2 minutes**.
-    *   **Stop-and-Go Mode:** nimWifi enforces a countdown to prevent errors if you scan too fast.
-    *   **Continuous Mode:** **REQUIRED:** You MUST disable "Wi-Fi scan throttling" in Developer Options. nimWifi will check this setting and warn you if it's enabled.
+    *   **It adapts by itself.** nimWifi reads the "Wi-Fi scan throttling" setting (Developer Options) when a measurement starts and again when you come back to the app; if it cannot be read it behaves as if the limit were on.
+    *   **Limit off:** Stop-and-Go asks for a fresh scan at every point and Continuous asks for the next one as soon as the previous has its result.
+    *   **Limit on:** nimWifi asks for a scan when the budget allows and otherwise takes a fresh scan the system made after you reached the point. If none can be had, Stop-and-Go says *Wi-Fi scanning is temporarily limited. RF point pending* and lets you retry that same point; Continuous keeps recording the route, the link signal and the roaming probe, shows *The route is still being recorded*, and leaves a gap where there is no RF scan. Turning the limit off in Developer Options still gives the fastest, most complete surveys.
 *   **Location Services (GPS):** Android requires Location Services to be enabled to see Wi-Fi networks. The app will prompt you to turn it on.
 *   **No "My Networks" Detection:** The app currently does not automatically identify or flag your own networks ("My Networks"). This must be done manually within Ekahau Pro after import.
 *   **No AP Merging:** nimWifi creates a new, separate access point (`accessPoints.json`) for every unique BSSID found. It does not attempt to group multiple radios (e.g., 2.4-GHz and 5-GHz radios) under a single physical access point device. This grouping should be performed manually in Ekahau.
@@ -145,7 +146,7 @@ Open the picker with **New layer** (or ⋮ → *Add a kind of measurement…*). 
 Start screen → **Updates**. **Check for updates automatically** is off by default; turning it on explains what it contacts and asks for confirmation. With it on, when the app starts (at most once a day, on a network without data limits, never during a project operation) it asks GitHub whether there is a newer release. **Check now** works whenever you press it. If there is one for your build (release or debug), it asks before downloading, checks the file against the SHA-256 published with the release and against the installed app's signing certificate, and hands it to Android, which asks you to confirm; nimWifi then closes and has to be opened again. Android needs you to allow nimWifi to install apps (once, in its settings). Your projects are kept; back them up first if you can. The choice stays on the device and an imported configuration cannot change it. See [the release contract](docs/release-process.md).
 
 ### Continuous Mode
-1.  **Disable Throttling:** Ensure "Wi-Fi scan throttling" is OFF in Developer Options.
+1.  **Optional, for more RF scans:** switch "Wi-Fi scan throttling" OFF in Developer Options (with it on, Continuous still records the route but takes fewer RF scans).
 2.  Tap the **mode chip** at the bottom left and select **Continuous**.
 3.  Tap **Start route**, then select the start point on the map.
 4.  Start walking. The app scans in the background.

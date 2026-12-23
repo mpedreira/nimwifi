@@ -927,6 +927,10 @@ Your projects are kept when updating. If you can, back up your projects first (B
     <string name="radio_groups_few">Fewer than two radios of «%1$s» are free to join (the ones of APs you placed already belong to them).</string>
     <string name="radio_groups_no_scans">Measure something first: there are no radios to join yet.</string>
     <string name="radio_groups_save_failed">The group could not be saved.</string>
+    <string name="scan_limited_point_pending">Wi-Fi scanning is temporarily limited. RF point pending</string>
+    <string name="scan_limited_route_continues">Wi-Fi scanning is temporarily limited. The route is still being recorded</string>
+    <string name="scan_start_failed">Could not start the Wi-Fi scan</string>
+    <string name="scan_retry">Retry scan</string>
     <string name="rogue_hidden">(hidden)</string>
     <string name="rogue_list_more">…and %1$d more.</string>
     <string name="config_rogue_header">Foreign APs (rogue)</string>

@@ -66,7 +66,6 @@ class SurveyActivity : AppCompatActivity() {
     private lateinit var wifiScanner: WifiScanner
     private lateinit var androidCoordinator: SurveyAndroidCoordinator
 
-    private var lastThrottlingToastTime: Long = 0
     private var lastTouchX: Float = 0f
     private var lastTouchY: Float = 0f
     private var tempPhotoUriForNote: Uri? = null
@@ -301,7 +300,6 @@ class SurveyActivity : AppCompatActivity() {
                 Toast.makeText(this, R.string.scan_hint_stop_and_go, Toast.LENGTH_SHORT).show()
             }
             SurveyModeChoice.CONTINUOUS -> {
-                if (androidCoordinator.isScanThrottlingEnabled()) { showThrottlingBlockDialog(); return false }
                 if (homeMode.active) homeMode.leave()
                 viewModel.setScanMode(SurveyScanMode.CONTINUOUS)
                 Toast.makeText(this, R.string.scan_hint_continuous, Toast.LENGTH_SHORT).show()
@@ -538,6 +536,12 @@ class SurveyActivity : AppCompatActivity() {
         // The configuration screen or an import may have changed the requirements.
         refreshVerdictRequirements()
         androidCoordinator.resumePendingScanAccess()
+        refreshScanThrottle()
+        if (viewModel.rfPendingPoint() != null) {
+            // Coming back with the limit switched off: the pending point can be scanned now. Otherwise the notice is still due.
+            if (scanThrottle == ScanThrottle.UNLIMITED) retryPendingRfScan()
+            else showScanNotice(R.string.scan_limited_point_pending) { retryPendingRfScan() }
+        }
         if (isProjectReady && viewModel.screenState.value.isTracking) {
             startContinuousScanningLoop()
         }
@@ -1841,31 +1845,6 @@ class SurveyActivity : AppCompatActivity() {
         }
     }
 
-    private fun showThrottlingBlockDialog() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.mode_unavailable_title)
-            .setIcon(android.R.drawable.ic_dialog_alert)
-            .setMessage(R.string.continuous_requires_throttling_disabled)
-            .setPositiveButton(R.string.action_developer_settings) { _, _ -> androidCoordinator.openDeveloperSettings() }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
-    }
-
-    private fun showThrottlingLimitDialog(secondsLeft: Int) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.scan_frequency_limit_title)
-            .setIcon(R.drawable.ic_info)
-            .setMessage(
-                getString(
-                    R.string.scan_frequency_limit_message,
-                    quantityString(R.plurals.second_count, secondsLeft)
-                )
-            )
-            .setPositiveButton(R.string.action_open_settings) { _, _ -> androidCoordinator.openDeveloperSettings() }
-            .setNegativeButton(R.string.action_wait) { dialog, _ -> dialog.dismiss() }
-            .show()
-    }
-
     private fun showAboutDialog() {
         val versionName = try {
             val info = packageManager.getPackageInfo(packageName, 0)
@@ -1916,39 +1895,47 @@ class SurveyActivity : AppCompatActivity() {
     //</editor-fold>
 
     //<editor-fold desc="LOGIC: Stop-and-Go Mode & Setup">
-    private fun prepareForScan(): Boolean =
-        viewModel.screenState.value.interaction is SurveyInteraction.Idle && canScan()
+    private fun prepareForScan(): Boolean = viewModel.screenState.value.interaction is SurveyInteraction.Idle
 
-    private fun canScan(): Boolean {
-        val waitMillis = viewModel.stopAndGoThrottleDelayMillis(
-            androidCoordinator.isScanThrottlingEnabled()
-        )
-        if (waitMillis <= 0L) return true
-        val elapsedNow = android.os.SystemClock.elapsedRealtime()
-        if (elapsedNow - lastThrottlingToastTime > 5_000L) {
-            showThrottlingLimitDialog((waitMillis / 1_000L).toInt() + 1)
-            lastThrottlingToastTime = elapsedNow
-        }
-        return false
+    /** The system's scan limit, read when a measurement starts and again when the app comes back (it can be changed in developer options). */
+    private var scanThrottle: ScanThrottle = ScanThrottle.LIMITED
+
+    private fun refreshScanThrottle() {
+        scanThrottle = wifiScanner.throttle()
     }
 
+    /**
+     * One RF scan for the point being measured. With the limit off a fresh scan is requested every time; with it on, one is requested if
+     * the budget allows and otherwise a fresh scan the system makes is taken. If the limit stops it, the point stays «RF pending»
+     * (its coordinate, point and measure are kept) and the scan can be retried without making the point twice or repeating its tests.
+     */
     private fun scanWifi() {
         if (stopAndGoScanJob?.isActive == true) return
+        refreshScanThrottle()
+        val limited = scanThrottle == ScanThrottle.LIMITED
+        val since = viewModel.rfPendingPoint()?.sinceMicros ?: wifiScanner.nowMicros()
+        val request = WifiScanRequest(
+            requestSystemScan = viewModel.stopAndGoThrottleDelayMillis(limited) <= 0L,
+            freshSinceMicros = since,
+            throttleLimited = limited
+        )
         binding.surveyStatusText.setText(R.string.scan_in_progress)
         updateButtonStates()
         binding.scanProgressBar.visibility = View.VISIBLE
         val scanJob = lifecycleScope.launch {
-            when (val outcome = wifiScanner.scan()) {
+            when (val outcome = wifiScanner.scan(request)) {
                 is WifiScanOutcome.Success -> {
+                    hideScanNotice()
                     val wifiInfoList = mapScanResults(outcome.results)
                     // RC4 · 3: the action chosen when the measurement was asked for, not the current one.
                     val measure = viewModel.scanningMeasure()
                     // The passive scan is saved as a point first; active tests run on it afterwards.
-                    val point = viewModel.completeStopAndGoScan(wifiInfoList)
+                    val point = viewModel.completeStopAndGoScan(wifiInfoList, requested = outcome.requested)
                     binding.surveyStatusText.text = getString(
                         R.string.scan_completed,
                         quantityString(R.plurals.network_count, outcome.results.size)
                     )
+                    // Tests start only after the RF scan is saved, so a point that was pending has had none yet: the retry runs them once.
                     if (point != null && measure == PointMeasure.COVERAGE_AND_PERFORMANCE) {
                         activeTests.start(point.pointId!!, point.scanId, outcome.results) {
                             Toast.makeText(this@SurveyActivity, R.string.measure_no_tests, Toast.LENGTH_LONG).show()
@@ -1957,18 +1944,26 @@ class SurveyActivity : AppCompatActivity() {
                 }
 
                 is WifiScanOutcome.Failure -> {
-                    viewModel.failStopAndGoScan()
-                    binding.surveyStatusText.setText(R.string.scan_failed)
-                    val message = when (outcome.reason) {
-                        WifiScanFailureReason.WIFI_DISABLED -> R.string.wifi_not_enabled
-                        WifiScanFailureReason.PERMISSION_DENIED -> R.string.permissions_required
-                        else -> R.string.scan_failed
+                    if (outcome.reason == WifiScanFailureReason.THROTTLED && viewModel.holdStopAndGoForRf(since) != null) {
+                        binding.surveyStatusText.setText(R.string.scan_limited_point_pending)
+                        showScanNotice(R.string.scan_limited_point_pending) { retryPendingRfScan() }
+                    } else {
+                        viewModel.failStopAndGoScan()
+                        hideScanNotice()
+                        val message = when (outcome.reason) {
+                            WifiScanFailureReason.WIFI_DISABLED -> R.string.wifi_not_enabled
+                            WifiScanFailureReason.PERMISSION_DENIED -> R.string.permissions_required
+                            // Android does not say why it refused: not claiming a cause.
+                            else -> R.string.scan_start_failed
+                        }
+                        binding.surveyStatusText.setText(message)
+                        Toast.makeText(this@SurveyActivity, message, Toast.LENGTH_SHORT).show()
                     }
-                    Toast.makeText(this@SurveyActivity, message, Toast.LENGTH_SHORT).show()
                 }
 
                 is WifiScanOutcome.Cancelled -> {
                     viewModel.failStopAndGoScan()
+                    hideScanNotice()
                     binding.surveyStatusText.setText(R.string.scan_hint_stop_and_go)
                 }
             }
@@ -1979,6 +1974,29 @@ class SurveyActivity : AppCompatActivity() {
         scanJob.invokeOnCompletion {
             if (stopAndGoScanJob === scanJob) stopAndGoScanJob = null
         }
+    }
+
+    /** Retry of the RF scan of the pending point: the same point, nothing made twice. */
+    private fun retryPendingRfScan() {
+        if (viewModel.resumeRfPending() != null) scanWifi()
+    }
+
+    private var scanNotice: com.google.android.material.snackbar.Snackbar? = null
+    private var scanNoticeText: Int = 0
+
+    /** A persistent notice that stays while the wait lasts; asking for the same one again changes nothing (no repeats at each attempt). */
+    private fun showScanNotice(text: Int, retry: (() -> Unit)? = null) {
+        if (scanNotice?.isShown == true && scanNoticeText == text) return
+        hideScanNotice()
+        scanNoticeText = text
+        scanNotice = com.google.android.material.snackbar.Snackbar.make(binding.root, text, com.google.android.material.snackbar.Snackbar.LENGTH_INDEFINITE)
+            .also { bar -> if (retry != null) bar.setAction(R.string.scan_retry) { retry() }; bar.show() }
+    }
+
+    private fun hideScanNotice() {
+        scanNotice?.dismiss()
+        scanNotice = null
+        scanNoticeText = 0
     }
 
     private fun startPendingScanAction() {
@@ -2538,6 +2556,14 @@ class SurveyActivity : AppCompatActivity() {
                     }
                     if (status.running && status.serviceProblem != null && status.serviceProblem != before?.serviceProblem) {
                         Toast.makeText(this@SurveyActivity, getString(R.string.capture_service_failed, status.serviceProblem), Toast.LENGTH_LONG).show()
+                    }
+                    // The route keeps recording; scanning is what the limit stops. One persistent notice for the whole wait.
+                    when (status.scanNotice) {
+                        CaptureStatus.NOTICE_LIMITED -> showScanNotice(R.string.scan_limited_route_continues)
+                        CaptureStatus.NOTICE_REJECTED -> if (before?.scanNotice != CaptureStatus.NOTICE_REJECTED) {
+                            Toast.makeText(this@SurveyActivity, R.string.scan_start_failed, Toast.LENGTH_LONG).show()
+                        }
+                        else -> if (before?.scanNotice != null) hideScanNotice()
                     }
                     if (status.running) updateSurveyModeUi()
                 }

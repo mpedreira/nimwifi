@@ -67,6 +67,44 @@ internal class WifiScanOperationTracker(
     )
 }
 
+/** Whether a set of scan results belongs to the moment something was asked for: never a scan older than that. */
+internal object WifiScanFreshness {
+    /** [newestResultMicros] is the newest `ScanResult.timestamp` (elapsed-realtime µs); nothing to read is not fresh. */
+    fun isFresh(newestResultMicros: Long?, sinceMicros: Long): Boolean = newestResultMicros != null && newestResultMicros >= sinceMicros
+}
+
+/**
+ * How Wi-Fi scanning behaves, from the system's scan throttle (4 foreground scans per 2 minutes, which the developer option can switch off).
+ * If the system cannot be asked, the limited cadence applies: it is the one that never asks for more than the system gives.
+ */
+internal enum class ScanThrottle {
+    LIMITED, UNLIMITED;
+
+    companion object {
+        fun of(query: () -> Boolean): ScanThrottle = if (runCatching(query).getOrDefault(true)) LIMITED else UNLIMITED
+    }
+}
+
+/** The scans a foreground app may ask for in a window (the system allows 4 in 2 minutes); Android-free. */
+internal class ScanBudget(private val windowMillis: Long = 2 * 60 * 1_000L, private val maxScans: Int = 4) {
+    private val requested = ArrayDeque<Long>()
+
+    /** 0 if a scan may be requested at [now], else how long until the oldest one leaves the window. */
+    fun waitMillis(now: Long): Long {
+        while (requested.firstOrNull()?.let { now - it >= windowMillis } == true) requested.removeFirst()
+        if (requested.size < maxScans) return 0L
+        return (requested.first() + windowMillis - now).coerceAtLeast(1L)
+    }
+
+    /** Only a scan that was really requested counts; a fresh scan taken from the system costs nothing. */
+    fun recordRequested(now: Long) { requested.addLast(now) }
+
+    fun clear() = requested.clear()
+
+    /** The smallest spacing that keeps a steady stream of requests inside the limit. */
+    fun spacingMillis(): Long = windowMillis / maxScans
+}
+
 internal sealed interface WifiScanBroadcastDecision {
     data object Ignored : WifiScanBroadcastDecision
     data class Accepted(val operationId: Long) : WifiScanBroadcastDecision
