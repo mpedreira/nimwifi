@@ -67,6 +67,8 @@ Moving or renaming an AP keeps it the same AP; a deleted AP's number is never gi
 The APs are drawn on the plan in every mode and exported (`wiprober-aps.json`).
 **Foreign APs**: menu → *Show foreign APs (rogue)* shows, at every measured point, the strongest radio that belongs to none of your APs *as they were when the reading was taken* (neighbours, an AP of yours you have not placed, an intruder), and *Foreign APs: list…* lists them with network, channel, best signal and where they are heard. It needs the radios of your APs. In the configuration (*Foreign APs (rogue)*) you set the weakest signal that counts (−85 dBm by default) and whether radios with the name of **your own network** are told apart: those are flagged (red ring, first in the list), because they are usually an AP of yours that was never placed.
 
+**APs of other floors**: in a project with several floors, menu → *APs of other floors…* says, for each floor, which of the APs you placed on the *other* floors it hears, with the best signal and in how many points. It uses only the readings (the radios of your APs tell which floor each AP is on): it is not a model of the building and it does not estimate how much a floor slab attenuates. It needs the APs of the floors to have their radios.
+
 ## Home mode
 
 Home measures where the app asks and recommends **where the next AP should go**. It does not place anything itself:

@@ -907,6 +907,14 @@ Tus proyectos se conservan al actualizar. Si puedes, haz antes una copia de tus 
         <item quantity="one">%d punto</item>
         <item quantity="other">%d puntos</item>
     </plurals>
+    <string name="action_cross_floor">APs de otras plantas…</string>
+    <string name="cross_floor_needs_floors">Hace falta un proyecto con al menos dos plantas.</string>
+    <string name="cross_floor_needs_radios">Los APs de las plantas deben tener sus radios para saber de qué planta es cada AP: edita un AP (pulsación larga en Ubicar APs) o mide antes para que se propongan.</string>
+    <string name="cross_floor_no_readings">Ninguna planta tiene mediciones todavía.</string>
+    <string name="cross_floor_intro">Qué APs colocados en otra planta se oyen en cada planta (%1$d dBm o más). Sale solo de las mediciones: no se estima nada.</string>
+    <string name="cross_floor_floor">%1$s (%2$s)</string>
+    <string name="cross_floor_none">  No se oye ningún AP de otra planta.</string>
+    <string name="cross_floor_item">  %1$s (%2$s): %3$d dBm como mejor valor, en %4$s</string>
     <string name="rogue_hidden">(oculta)</string>
     <string name="rogue_list_more">…y %1$d más.</string>
     <string name="config_rogue_header">APs ajenos (rogue)</string>

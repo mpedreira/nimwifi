@@ -16,6 +16,10 @@
         android:title="@string/action_rogue_list"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_cross_floor"
+        android:title="@string/action_cross_floor"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_modes"
         android:title="@string/action_modes"
         app:showAsAction="never" />

@@ -62,6 +62,8 @@ Los APs se dibujan en el plano en todos los modos y se exportan (`wiprober-aps.j
 **APs ajenos**: menú → *Ver APs ajenos (rogue)* muestra, en cada punto medido, el radio más fuerte que no es de ninguno de tus APs *tal y como estaban cuando se hizo la lectura* (vecinos, un AP
 tuyo sin ubicar, un intruso), y *APs ajenos: lista…* los lista con red, canal, mejor señal y dónde se oyen. Necesita los radios de tus APs. En la configuración (*APs ajenos (rogue)*) fijas la señal más débil que cuenta (−85 dBm por defecto) y si se distinguen los radios con el nombre de **tu propia red**: esos se señalan (anillo rojo, primeros de la lista), porque suelen ser un AP tuyo que nunca ubicaste.
 
+**APs de otras plantas**: en un proyecto con varias plantas, menú → *APs de otras plantas…* dice, para cada planta, cuáles de los APs que ubicaste en las *otras* plantas se oyen en ella, con la mejor señal y en cuántos puntos. Usa solo las mediciones (los radios de tus APs dicen en qué planta está cada AP): no es un modelo del edificio ni estima cuánto atenúa un forjado. Necesita que los APs de las plantas tengan sus radios.
+
 ## Modo Casa
 
 Casa mide donde la app lo pide y recomienda **dónde debe ir el siguiente AP**. No ubica nada por sí mismo: los APs se ubican con *Ubicar APs*.

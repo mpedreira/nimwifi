@@ -907,6 +907,14 @@ Your projects are kept when updating. If you can, back up your projects first (B
         <item quantity="one">%d point</item>
         <item quantity="other">%d points</item>
     </plurals>
+    <string name="action_cross_floor">APs of other floors…</string>
+    <string name="cross_floor_needs_floors">Needs a project with at least two floors.</string>
+    <string name="cross_floor_needs_radios">The APs of the floors must have their radios to tell which floor an AP is on: edit an AP (long press in Place the APs) or measure first so they are proposed.</string>
+    <string name="cross_floor_no_readings">No floor has readings yet.</string>
+    <string name="cross_floor_intro">Which APs placed on another floor are heard on each floor (%1$d dBm or more). It comes from the readings only: nothing is estimated.</string>
+    <string name="cross_floor_floor">%1$s (%2$s)</string>
+    <string name="cross_floor_none">  No AP of another floor is heard.</string>
+    <string name="cross_floor_item">  %1$s (%2$s): %3$d dBm at best, in %4$s</string>
     <string name="rogue_hidden">(hidden)</string>
     <string name="rogue_list_more">…and %1$d more.</string>
     <string name="config_rogue_header">Foreign APs (rogue)</string>

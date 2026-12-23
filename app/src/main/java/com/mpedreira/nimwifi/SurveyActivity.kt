@@ -136,6 +136,37 @@ class SurveyActivity : AppCompatActivity() {
             .setPositiveButton(R.string.home_result_close, null).show()
     }
 
+    /** The APs of the other floors that each floor hears, from the readings alone (no model of the building). */
+    private fun showCrossFloor() {
+        val projectId = currentProjectId ?: return
+        val floorId = currentFloorId ?: return
+        if (availableFloors.size < 2) return Toast.makeText(this, R.string.cross_floor_needs_floors, Toast.LENGTH_LONG).show()
+        val active = createProjectSnapshot() ?: return
+        val minDbm = surveyGuideStore.rogueMinDbm()
+        lifecycleScope.launch {
+            val floors = withContext(Dispatchers.IO) {
+                val store = ApLayoutStore(projectRepository.directoryOf(projectId))
+                projectRepository.snapshotProject(projectId).floors.map { f ->
+                    CrossFloorAps.FloorInput(f.id, f.name, if (f.id == floorId) active.scanPoints else f.survey.scanPoints, store.loadHistory(f.id))
+                }
+            }
+            if (!CrossFloorAps.available(floors)) return@launch Toast.makeText(this@SurveyActivity, R.string.cross_floor_needs_radios, Toast.LENGTH_LONG).show()
+            val reports = CrossFloorAps.of(floors, minDbm)
+            if (reports.isEmpty()) return@launch Toast.makeText(this@SurveyActivity, R.string.cross_floor_no_readings, Toast.LENGTH_LONG).show()
+            val lines = mutableListOf(getString(R.string.cross_floor_intro, minDbm))
+            for (r in reports) {
+                lines += ""
+                lines += getString(R.string.cross_floor_floor, r.floorName, resources.getQuantityString(R.plurals.rogue_points, r.points, r.points))
+                if (r.heard.isEmpty()) lines += getString(R.string.cross_floor_none)
+                r.heard.forEach { h ->
+                    lines += getString(R.string.cross_floor_item, h.apName, h.apFloorName, h.bestDbm, resources.getQuantityString(R.plurals.rogue_points, h.points, h.points))
+                }
+            }
+            MaterialAlertDialogBuilder(this@SurveyActivity).setTitle(R.string.action_cross_floor).setMessage(lines.joinToString("\n"))
+                .setPositiveButton(R.string.home_result_close, null).show()
+        }
+    }
+
     /** The full settings screen, of this project (its own options over the defaults) and the general ones. */
     private fun openConfiguration() {
         configurationLauncher.launch(Intent(this, ConfigurationActivity::class.java).putExtra(ConfigurationActivity.EXTRA_PROJECT_ID, currentProjectId))
@@ -694,6 +725,10 @@ class SurveyActivity : AppCompatActivity() {
                 }
                 R.id.action_rogue_list -> {
                     showRogueList()
+                    true
+                }
+                R.id.action_cross_floor -> {
+                    showCrossFloor()
                     true
                 }
                 R.id.action_modes -> {

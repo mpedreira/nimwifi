@@ -2,6 +2,11 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT; nimWifi itself is GPL-3.0 from 5.5.1). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/nimwifi-performance.md](docs/nimwifi-performance.md).
 
+## Unreleased
+
+### Added
+- **APs of other floors** (menu → *APs of other floors…*): in a project with several floors, which APs placed on another floor each floor hears, with the best signal and in how many points. It comes from the readings alone (the radios of your APs decide which floor an AP is on); no model of the building, no alignment between plans and no estimate of the loss between floors. It needs the APs of the floors to have their radios.
+
 ## 5.6.0 — 2026-12-22
 
 Adds a file with every radio heard, its manufacturer and the captures it was heard in, and fixes plans photographed with a rotated camera. The results file (`wiprober-performance.json`) is unchanged; the new data is a separate file, so readers that do not know it keep working.
