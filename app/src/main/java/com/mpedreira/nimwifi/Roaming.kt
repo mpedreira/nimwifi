@@ -315,7 +315,7 @@ class RoamingTracker(
             unobserved = attempts.zipWithNext().filter { (a, b) -> b.startMs - a.startMs > gapThreshold() }
                 .map { (a, b) -> RouteInterruption(a.endMs, b.startMs) },
             incidents = withIncidents.second,
-            trace = if (traceLimit > 0) attempts.take(traceLimit) else null,
+            trace = if (traceLimit > 0) traceAround(attempts, withIncidents.first, traceLimit) else null,
             avgAttemptMs = reachableAttempts.map { (it.endMs - it.startMs).toDouble() }.takeIf { it.isNotEmpty() }?.average()?.let { (it * 10).roundToLong() / 10.0 },
             probeErrors = attempts.count { it.result == ProbeResult.PROBE_ERROR },
             validAttemptsBySsid = attempts.filter { it.result in TCP_RESULTS && !it.ssid.isNullOrBlank() }
@@ -488,6 +488,27 @@ class RoamingTracker(
         const val UPPER_BOUND_ONLY = "upper_bound_only"
         const val UNKNOWN_DURATION = "unknown"
         /** Attempts made against a valid target, whatever the method: the probe denominator. */
+        /**
+         * The attempts worth keeping in the optional trace: those within [TRACE_MARGIN_MS] of an event (its own window, last reachable →
+         * first reachable, plus the margin on both sides), so a cut late in a long route still has its seconds around it. Over [limit] the
+         * ones closest to an event stay. With no events there is nothing to explain, and the first [limit] attempts are kept as before.
+         */
+        internal fun traceAround(all: List<ProbeAttempt>, events: List<RoamingEvent>, limit: Int, margin: Long = TRACE_MARGIN_MS): List<ProbeAttempt> {
+            if (events.isEmpty()) return all.take(limit)
+            val windows = events.map { e ->
+                val from = (e.lastReachableAtMillis ?: e.atMillis) - margin
+                val to = (e.firstReachableAtMillis ?: e.atMillis) + margin
+                from..to
+            }
+            val near = all.filter { a -> windows.any { w -> a.endMs >= w.first && a.startMs <= w.last } }
+            if (near.size <= limit) return near
+            val centers = events.map { it.atMillis }
+            return near.sortedBy { a -> centers.minOf { c -> kotlin.math.abs(a.startMs - c) } }.take(limit).sortedBy { it.startMs }
+        }
+
+
+        /** Seconds of trace kept on each side of an event. */
+        const val TRACE_MARGIN_MS = 30_000L
         private val TCP_RESULTS = setOf(ProbeResult.CONNECTED, ProbeResult.REFUSED, ProbeResult.REPLIED, ProbeResult.TIMEOUT, ProbeResult.UNREACHABLE)
     }
 }

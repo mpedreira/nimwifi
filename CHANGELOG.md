@@ -2,6 +2,14 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT; nimWifi itself is GPL-3.0 from 5.5.1). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/nimwifi-performance.md](docs/nimwifi-performance.md).
 
+## Unreleased
+
+### Changed
+- **The roaming trace keeps the seconds around each event.** With the trace enabled, the attempts within 30 s of each cut or AP change are kept (the closest ones if they exceed the limit); before, the first 3 000 attempts were kept, so an event after the first ~25 minutes of a route had none. A route with no events keeps the first attempts as before.
+
+### Added
+- **`rfScanWindows`** in each Continuous session of `wiprober-performance.json`: every RF scan attempt (start, end, outcome), so an event can be set beside the scans around it. Additive; readers that do not know it ignore it.
+
 ## 5.7.0 — 2026-12-23
 
 Wi-Fi scanning adapts to the system's scan limit, roaming and second-AP verdicts stop passing without evidence, radios can be joined into one AP, and a project copy can be restored again. The results file (`wiprober-performance.json`) is unchanged.

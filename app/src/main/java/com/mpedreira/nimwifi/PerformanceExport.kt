@@ -24,6 +24,7 @@ object PerformanceExport {
     const val FORMAT = "wiprober-performance"
     /** 2: one row per active run (runId/pointId/scanId, run and phase statuses); see the spec history. */
     const val VERSION = 2
+    private const val MAX_SCAN_WINDOWS_EXPORTED = 5_000
     private val ROAM_TYPES = setOf(RoamingEvent.BSSID_CHANGE, RoamingEvent.SSID_CHANGE, RoamingEvent.ROAM)
 
     fun hasMeasurements(snapshot: ProjectExportSnapshot): Boolean = snapshot.floors.any { floor ->
@@ -375,6 +376,19 @@ object PerformanceExport {
             addProperty("rfScansSucceeded", windows.count { it.outcome == ScanWindow.SUCCESS })
             addProperty("rfScansFailed", windows.count { it.outcome == ScanWindow.FAILED })
             addProperty("rfScansCancelled", windows.count { it.outcome == ScanWindow.CANCELLED })
+        }
+        // Every RF scan attempt of the track (start and end on the session time base), so an event can be set beside the scans around it.
+        session.scanWindows?.let { windows ->
+            add("rfScanWindows", JsonArray().apply {
+                windows.take(MAX_SCAN_WINDOWS_EXPORTED).forEach { w ->
+                    add(JsonObject().apply {
+                        addProperty("startMs", w.startMs)
+                        addProperty("endMs", w.endMs)
+                        addProperty("outcome", w.outcome)
+                        w.reason?.let { addProperty("reason", it) }
+                    })
+                }
+            })
         }
         // Spans without RF observation (pauses, throttling, failures): never read as "no signal".
         add("rfGaps", JsonArray().apply {
