@@ -5,14 +5,18 @@ package com.mpedreira.nimwifi
  * as they were in the layout in force **when the reading was taken**. Never inferred from a likeness of MACs or from the vendor:
  * a radio that no placed AP claims is simply unidentified. Pure, tested on the JVM.
  */
-data class PhysicalAps(private val history: ApHistory?) {
-    /** Whether any placed AP has radios: without it every radio stands for itself (the behaviour before this existed). */
-    val mapped: Boolean get() = history?.versions?.any { v -> v.layout.aps.any { it.bssids.isNotEmpty() } } == true
+data class PhysicalAps(private val history: ApHistory?, private val groups: List<RadioGroup> = emptyList()) {
+    /** Whether any radio is known to be some AP's (a placed AP's or a group's): without it every radio stands for itself, as before. */
+    val mapped: Boolean get() = groups.isNotEmpty() || history?.versions?.any { v -> v.layout.aps.any { it.bssids.isNotEmpty() } } == true
 
-    /** The id of the AP that owned [bssid] at [instant], or null if none did (or it was not placed yet). */
+    /**
+     * The identity of the AP that owned [bssid] at [instant]: a placed AP (the layout in force then), else a group the user made, else
+     * null (no one claims it). A placed AP wins over a group; a group has no history, so it applies to every capture.
+     */
     fun resolve(bssid: String, instant: Long): String? {
         val wanted = bssid.lowercase()
-        return history?.layoutAt(instant)?.aps?.firstOrNull { wanted in it.bssids }?.id
+        history?.layoutAt(instant)?.aps?.firstOrNull { wanted in it.bssids }?.let { return it.id }
+        return groups.firstOrNull { wanted in it.bssids }?.let { "group:${it.id}" }
     }
 
     companion object {

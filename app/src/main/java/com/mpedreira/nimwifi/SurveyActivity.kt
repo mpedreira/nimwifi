@@ -136,6 +136,75 @@ class SurveyActivity : AppCompatActivity() {
             .setPositiveButton(R.string.home_result_close, null).show()
     }
 
+    private var groupsFloorId: String? = null
+    private var groupsCache: List<RadioGroup> = emptyList()
+
+    /** The radios joined into one AP on this floor (read once per floor, kept up to date when they are edited). */
+    private fun radioGroups(): List<RadioGroup> {
+        val floorId = currentFloorId ?: return emptyList()
+        val projectId = currentProjectId ?: return emptyList()
+        if (groupsFloorId != floorId) {
+            groupsCache = runCatching { RadioGroupStore(projectRepository.directoryOf(projectId)).load(floorId) }.getOrDefault(emptyList())
+            groupsFloorId = floorId
+        }
+        return groupsCache
+    }
+
+    private fun saveRadioGroups(groups: List<RadioGroup>) {
+        val floorId = currentFloorId ?: return
+        val projectId = currentProjectId ?: return
+        runCatching { RadioGroupStore(projectRepository.directoryOf(projectId)).save(floorId, groups) }
+            .onSuccess { groupsCache = groups; groupsFloorId = floorId; renderMap(viewModel.screenState.value) }
+            .onFailure { Toast.makeText(this, R.string.radio_groups_save_failed, Toast.LENGTH_LONG).show() }
+    }
+
+    /** *Join radios of an AP*: the existing groups and a new one, for APs the user does not want to place on the plan. */
+    private fun showRadioGroups() {
+        val groups = radioGroups()
+        if (groups.isEmpty()) return newRadioGroup()
+        MaterialAlertDialogBuilder(this).setTitle(R.string.action_radio_groups)
+            .setItems(groups.map { getString(R.string.radio_groups_item, it.name, it.bssids.size) }.toTypedArray()) { _, which -> showRadioGroup(groups, groups[which]) }
+            .setPositiveButton(R.string.radio_groups_new) { _, _ -> newRadioGroup() }
+            .setNegativeButton(R.string.home_result_close, null).show()
+    }
+
+    /** One group: its radios, and the way to delete it. */
+    private fun showRadioGroup(groups: List<RadioGroup>, group: RadioGroup) {
+        MaterialAlertDialogBuilder(this).setTitle(group.name).setMessage(group.bssids.joinToString("\n"))
+            .setPositiveButton(R.string.radio_groups_delete) { _, _ -> saveRadioGroups(RadioGroupOps.remove(groups, group.id)) }
+            .setNegativeButton(R.string.home_result_close, null).show()
+    }
+
+    private fun newRadioGroup() {
+        val state = viewModel.screenState.value
+        val ssid = mapDerivations.network(state, surveyGuideStore.load())?.ssid
+            ?: return Toast.makeText(this, R.string.radio_groups_no_scans, Toast.LENGTH_LONG).show()
+        val placed = apMode.history.current.aps.flatMap { ap -> ap.bssids.map { it to ap.name } }.toMap()
+        class Radio(val bssid: String, val level: Int, val frequency: Int)
+        val radios = state.scanPoints.flatMap { it.wifiNetworks }.filter { it.ssid == ssid && it.hasSignal() }
+            .groupBy { it.bssid.lowercase() }.map { (b, list) -> list.maxBy { it.level }.let { Radio(b, it.level, it.frequency) } }
+            .filter { it.bssid !in placed }.sortedByDescending { it.level }.take(MAX_RADIOS_LISTED)
+        if (radios.size < 2) return Toast.makeText(this, getString(R.string.radio_groups_few, ssid), Toast.LENGTH_LONG).show()
+        val grouped = radioGroups()
+        val labels = radios.map { r ->
+            val band = WifiBands.of(r.frequency)?.let(::bandLabel) ?: "?"
+            val inGroup = RadioGroupOps.groupOf(grouped, r.bssid)?.let { " → ${it.name}" }.orEmpty()
+            "${r.bssid} · $band · ${r.level} dBm$inGroup"
+        }.toTypedArray()
+        val checked = BooleanArray(radios.size)
+        MaterialAlertDialogBuilder(this).setTitle(getString(R.string.radio_groups_pick, ssid))
+            .setMultiChoiceItems(labels, checked) { _, which, on -> checked[which] = on }
+            .setPositiveButton(R.string.radio_groups_next) { _, _ ->
+                val chosen = radios.filterIndexed { i, _ -> checked[i] }.map { it.bssid }
+                if (chosen.size < 2) return@setPositiveButton Toast.makeText(this, R.string.radio_groups_need_two, Toast.LENGTH_LONG).show()
+                val input = EditText(this).apply { setText(getString(R.string.radio_groups_default_name, grouped.size + 1)); setSelection(text.length); setSingleLine() }
+                MaterialAlertDialogBuilder(this).setTitle(R.string.radio_groups_name).setView(input)
+                    .setPositiveButton(android.R.string.ok) { _, _ -> saveRadioGroups(RadioGroupOps.join(grouped, input.text.toString(), chosen)) }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     /** The APs of the other floors that each floor hears, from the readings alone (no model of the building). */
     private fun showCrossFloor() {
         val projectId = currentProjectId ?: return
@@ -727,6 +796,10 @@ class SurveyActivity : AppCompatActivity() {
                     showRogueList()
                     true
                 }
+                R.id.action_radio_groups -> {
+                    showRadioGroups()
+                    true
+                }
                 R.id.action_cross_floor -> {
                     showCrossFloor()
                     true
@@ -1002,7 +1075,7 @@ class SurveyActivity : AppCompatActivity() {
     /** Points coloured by their state for the map network, with their status badge; planned points as hollow rings. */
     private fun renderPointMarkers(state: SurveyScreenState, settings: SurveyGuideSettings) {
         binding.pointsOverlay.setScanPoints(emptyList())
-        binding.pointsOverlay.setPointMarkers(mapDerivations.markers(state, settings, surveyGuideStore.pointsByVerdict(), verdictRequirements, PhysicalAps(apMode.history)))
+        binding.pointsOverlay.setPointMarkers(mapDerivations.markers(state, settings, surveyGuideStore.pointsByVerdict(), verdictRequirements, PhysicalAps(apMode.history, radioGroups())))
     }
 
     /** Declared requirements of the active profile, read off the main thread (the verdict colours). */
@@ -1518,6 +1591,8 @@ class SurveyActivity : AppCompatActivity() {
                         // The APs placed on each floor: the same for every measurement of it.
                         val apHistories = ApLayoutStore(projectRepository.directoryOf(projectId))
                             .let { apStore -> projectSnapshot.floors.associate { it.id to apStore.loadHistory(it.id) } }
+                        val radioGroupsByFloor = RadioGroupStore(projectRepository.directoryOf(projectId))
+                            .let { store -> projectSnapshot.floors.associate { it.id to store.load(it.id) } }
                         val effectiveParams = surveyGuideStore.homeParams(phoneUnsupportedBands())
                         fun homeFile(esxName: String, snapshot: ProjectExportSnapshot, inForce: Map<String, MeasurementMeta>): Map<String, ByteArray> =
                             HomeExport.build(esxName, System.currentTimeMillis(), snapshot.floors.map { HomeExport.FloorInput(it, sessions[it.id], inForce[it.id], apHistories[it.id]) }, effectiveParams)
@@ -1541,7 +1616,8 @@ class SurveyActivity : AppCompatActivity() {
                                 measurementEntries.map { it.copy(extras = homeFile("${it.folder}.esx", it.snapshot, it.inForce) + inventory) },
                                 reportSsid = surveyGuideStore.load().ssidFilter,
                                 reportProfile = surveyGuideStore.load().signal,
-                                apHistories = apHistories
+                                apHistories = apHistories,
+                                radioGroups = radioGroupsByFloor
                             )
                         } else {
                             val esxName = "${exportFileTitle()}.esx"
@@ -1556,7 +1632,8 @@ class SurveyActivity : AppCompatActivity() {
                                         inventoryFile(listOf(ApInventoryExport.Capture(
                                             esxName.removeSuffix(".esx"), histories.values.maxOfOrNull { it.index.active.createdAt }, projectSnapshot.floors)))
                                 } else emptyMap(),
-                                apHistories = apHistories
+                                apHistories = apHistories,
+                                radioGroups = radioGroupsByFloor
                             )
                         }
                     }
@@ -2535,6 +2612,7 @@ class SurveyActivity : AppCompatActivity() {
     companion object {
         private const val POINT_TOUCH_RADIUS_DP = 20f
         private const val MAX_ROGUE_LISTED = 25
+        private const val MAX_RADIOS_LISTED = 60
         private const val AP_RADIO_REACH_METERS = 8.0
         /** The dragged point is drawn this far above the finger. */
         private const val DRAG_OFFSET_DP = 56f

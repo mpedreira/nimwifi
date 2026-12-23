@@ -5,6 +5,7 @@ nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (M
 ## Unreleased
 
 ### Added
+- **Join radios of an AP** (menu → *Join radios of an AP…*): choose two or more radios of the network you are looking at and say they are one AP, **without placing it on the plan**. Only the second-AP criterion uses it (two radios of one AP count once). A radio belongs to one group; a group has no position or history and applies to every capture; an AP placed on the plan with its radios wins over a group. Stored per floor in `radio-groups/<floor>.json` (so a project copy keeps it). It is not exported to the results file yet.
 - **APs of other floors** (menu → *APs of other floors…*): in a project with several floors, which APs placed on another floor each floor hears, with the best signal and in how many points. It comes from the readings alone (the radios of your APs decide which floor an AP is on); no model of the building, no alignment between plans and no estimate of the loss between floors. It needs the APs of the floors to have their radios.
 
 ### Changed

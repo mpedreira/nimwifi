@@ -52,7 +52,7 @@ With a proxy for the URL (`manual` not excluded, or `pac`), a failed direct TCP 
 
 ## Survey guide and signal profile
 
-The **second AP** (redundancy) is a different *physical* AP once the APs you placed on the floor have their radios (*Place the APs* → long press an AP): two radios of one AP count once, each reading is resolved with the layout in force when it was taken, and a strong radio that no AP claims makes the criterion *missing data* instead of a guess. Without radios on any AP it is judged by distinct BSSIDs.
+The **second AP** (redundancy) is a different *physical* AP once the APs you placed on the floor have their radios (*Place the APs* → long press an AP): two radios of one AP count once, each reading is resolved with the layout in force when it was taken, and a strong radio that no AP claims makes the criterion *missing data* instead of a guess. If you do not want to place an AP, *Join radios of an AP…* in the survey menu lets you say which radios are one AP (a group per floor; a placed AP wins over a group). Without radios on any AP or group it is judged by distinct BSSIDs.
 
 `guide.profile` sets when a point's signal is weak on the map and in the report: `pda` (handheld scanners, −67 dBm, second AP −72 dBm, default), `voz` (voice, −67/−67) or `datos` (data, −70/−75). The same profiles as the wifianalisys report; they can also be chosen in the survey-guide settings.
 

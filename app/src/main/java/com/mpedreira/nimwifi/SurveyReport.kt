@@ -207,7 +207,9 @@ object SurveyReport {
         /** IEEE OUI registry for the inferred vendor; empty: only what beacons advertise. */
         ouiRegistry: OuiRegistry = OuiRegistry.EMPTY,
         /** The APs placed on each floor (by floor ID): they say which radios are one physical AP, for the second-AP criterion. */
-        apHistories: Map<String, ApHistory?> = emptyMap()
+        apHistories: Map<String, ApHistory?> = emptyMap(),
+        /** Radios the user joined into one AP without placing it, by floor ID. */
+        radioGroups: Map<String, List<RadioGroup>> = emptyMap()
     ): Model = Model(
         requirements = requirements?.takeUnless { it.isEmpty },
         apNames = apNames,
@@ -236,7 +238,7 @@ object SurveyReport {
                 runs = survey.activeRuns.size,
                 remeasuredPoints = (survey.activeRuns.groupBy(ActiveRun::pointId).filterValues { it.size > 1 }.keys +
                     survey.scanPoints.filter(SsidCoverage::isValidScan).groupBy(ScanPoint::pointId).filterValues { it.size > 1 }.keys).size,
-                ssids = ssidsFor(survey, chosenSsid).map { ssid -> section(ssid, survey, runs, weakDbm, selection, secondaryDbm ?: SignalProfile.of(profile).secondaryDbm, events, requirements, floor.name, apLabels, PhysicalAps(apHistories[floor.id])) },
+                ssids = ssidsFor(survey, chosenSsid).map { ssid -> section(ssid, survey, runs, weakDbm, selection, secondaryDbm ?: SignalProfile.of(profile).secondaryDbm, events, requirements, floor.name, apLabels, PhysicalAps(apHistories[floor.id], radioGroups[floor.id].orEmpty())) },
                 // Also without active tests: roaming events without any SSID are shown there once.
                 unknownAssociation = section(null, survey, runs, weakDbm, selection, events = events)
                     .takeIf { it.runs.isNotEmpty() || it.apChanges.isNotEmpty() || it.outages.isNotEmpty() },
