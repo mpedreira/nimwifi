@@ -13,8 +13,11 @@ import org.w3c.dom.Element
 class FileChoiceTest {
     @Test
     fun theFloorPlanPagesOfferImagesAndOnlyANewProjectKeepsThePermission() {
-        assertArrayEquals(arrayOf("image/*"), FileChoice.FLOOR_PLAN.mimeTypes)
-        assertArrayEquals(arrayOf("image/*"), FileChoice.ADD_FLOOR_PLAN.mimeTypes)
+        // Images, PDF and the CAD types a picker may report a DXF under (a DXF is often octet-stream, so the file's content decides).
+        for (choice in listOf(FileChoice.FLOOR_PLAN, FileChoice.ADD_FLOOR_PLAN)) {
+            assertTrue(choice.mimeTypes.toList().containsAll(listOf("image/*", "application/pdf", "image/vnd.dxf", "application/dxf", "application/octet-stream")))
+        }
+        assertArrayEquals(FileChoice.FLOOR_PLAN.mimeTypes, FileChoice.ADD_FLOOR_PLAN.mimeTypes)
         assertTrue(FileChoice.FLOOR_PLAN.persistGrant)
         assertFalse("an added floor is copied at once", FileChoice.ADD_FLOOR_PLAN.persistGrant)
         assertTrue(FileChoice.FLOOR_PLAN.isImage && FileChoice.ADD_FLOOR_PLAN.isImage)

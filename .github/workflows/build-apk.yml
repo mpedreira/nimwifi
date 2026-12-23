@@ -115,7 +115,7 @@ jobs:
           disable-animations: true
           script: >-
             ./gradlew --no-daemon -Pr8Validation connectedR8ValidationAndroidTest
-            -Pandroid.testInstrumentationRunnerArguments.class=com.mpedreira.nimwifi.ProjectRepositoryInstrumentedTest,com.mpedreira.nimwifi.EsxExportServiceInstrumentedTest,com.mpedreira.nimwifi.ExternalEsxImportInstrumentedTest
+            -Pandroid.testInstrumentationRunnerArguments.class=com.mpedreira.nimwifi.ProjectRepositoryInstrumentedTest,com.mpedreira.nimwifi.EsxExportServiceInstrumentedTest,com.mpedreira.nimwifi.ExternalEsxImportInstrumentedTest,com.mpedreira.nimwifi.FloorPlanImportInstrumentedTest
 
       - name: Upload instrumentation reports
         if: ${{ !cancelled() }}

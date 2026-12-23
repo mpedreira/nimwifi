@@ -2,6 +2,11 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT; nimWifi itself is GPL-3.0 from 5.5.1). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/nimwifi-performance.md](docs/nimwifi-performance.md).
 
+## Unreleased
+
+### Added
+- **PDF and AutoCAD DXF floor plans.** The plan of a new project or of an added floor can be a PDF (a page is asked for when it has several) or an ASCII DXF, besides an image. It is turned into an image when chosen, so nothing else changes: the scale is still set in the survey, and the export carries an ordinary image. A PDF is rendered with Android's `PdfRenderer` (longest side 4096 px, on white); a DXF is drawn from its lines, polylines, arcs, circles, ellipses, splines and blocks (inserted with scale, rotation, arrays and nesting), leaving out frozen or switched-off layers and ignoring a far stray when fitting the drawing; text, hatches, dimensions and 3D are left out and the screen says so. AutoCAD's binary `.dwg` and the binary DXF are refused with how to get a file that works (DXF ASCII or PDF). The unit a DXF declares is shown as a hint only. The instrumentation tests of this run on the emulator in CI.
+
 ## 5.8.0 — 2026-12-23
 
 A Continuous route can be read around each event (the roaming trace is kept around each cut or AP change, and every RF scan attempt is exported), and planned points can carry a zone of work with its own summary in the report. The results file only gains optional keys.

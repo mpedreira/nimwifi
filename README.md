@@ -33,7 +33,7 @@ These screens come from a demo project with a synthetic plan, on an Android phon
 
 ## Features
 
-*   **Interactive Floor Plan:** Load any image as a floor plan, with support for zoom and pan.
+*   **Interactive Floor Plan:** Load an image, a **PDF** (you choose the page) or an **AutoCAD DXF** as a floor plan, with support for zoom and pan. A PDF or a DXF is turned into an image when you choose it; the scale is still set in the survey by marking a known distance. AutoCAD's binary `.dwg` cannot be read on the phone: save it as DXF (ASCII) or export it to PDF. A DXF is drawn as lines (lines, polylines, arcs, circles, ellipses, splines and blocks); text, hatches and dimensions are left out.
 *   **Local Project Hub:** Create a project, open an ESX file, or continue one of the most recently used local projects.
 *   **Project Status and Management:** Recent projects expose explicit loading/error states and a confirmed local-delete action. The survey screen shows active-floor counts and complete-project export results.
 *   **Multi-floor Projects:** Import every supported floor from an ESX archive, switch floors while surveying, and add new named floor plans.
