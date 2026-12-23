@@ -35,7 +35,9 @@ data class PlannedPoint(
     val x: Float,
     val y: Float,
     /** Import batch, so Undo removes one template import at a time. */
-    val batch: String? = null
+    val batch: String? = null,
+    /** Zone of work the point belongs to (a dock, picking, an aisle), from the template's `zone` column; null = none. */
+    val zone: String? = null
 )
 
 // Этот класс описывает информацию об одной Wi-Fi сети

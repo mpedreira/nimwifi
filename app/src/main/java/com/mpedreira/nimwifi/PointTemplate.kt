@@ -10,8 +10,8 @@ import kotlin.math.abs
  * differs from the current plan they are scaled, provided the aspect ratio matches.
  *
  * JSON: `{"format": "wiprober-points", "version": 1, "image": {"width": 2000, "height": 1000},
- * "points": [{"id": "A1", "label": "Dock 1", "x": 120.5, "y": 80}]}`.
- * CSV: `label,x,y` (an `id` column is optional), with an optional first line `# image 2000x1000`.
+ * "points": [{"id": "A1", "label": "Dock 1", "x": 120.5, "y": 80, "zone": "Dock 4"}]}` (`zone` optional).
+ * CSV: `label,x,y` (`id` and `zone` columns are optional), with an optional first line `# image 2000x1000`.
  */
 object PointTemplateParser {
     const val FORMAT = "wiprober-points"
@@ -48,7 +48,7 @@ object PointTemplateParser {
         val needsConfirmation: Boolean get() = planMatch != PlanMatch.MATCHED
     }
 
-    private data class Raw(val id: String?, val label: String, val x: Double, val y: Double)
+    private data class Raw(val id: String?, val label: String, val x: Double, val y: Double, val zone: String? = null)
 
     private data class Source(val width: Int?, val height: Int?, val floorPlanId: String?, val sha256: String?)
 
@@ -96,7 +96,8 @@ object PointTemplateParser {
                 label = label,
                 x = x.toFloat(),
                 y = y.toFloat(),
-                batch = batch
+                batch = batch,
+                zone = raw.zone?.take(40)
             )
         }.distinctBy(PlannedPoint::pointId)
         val duplicates = points.count { it.pointId in existing }
@@ -133,7 +134,8 @@ object PointTemplateParser {
                 id = p.get("id")?.takeUnless { it.isJsonNull }?.asString?.trim()?.ifEmpty { null },
                 label = p.get("label")?.takeUnless { it.isJsonNull }?.asString.orEmpty(),
                 x = p.get("x")?.asDouble ?: throw ConfigException("A point has no \"x\""),
-                y = p.get("y")?.asDouble ?: throw ConfigException("A point has no \"y\"")
+                y = p.get("y")?.asDouble ?: throw ConfigException("A point has no \"y\""),
+                zone = p.get("zone")?.takeUnless { it.isJsonNull }?.asString?.trim()?.ifEmpty { null }
             )
         }.orEmpty()
         return source to points
@@ -162,10 +164,12 @@ object PointTemplateParser {
         val yi = columns.indexOf("y")
         val li = columns.indexOfFirst { it == "label" || it == "name" }
         val ii = columns.indexOf("id")
+        val zi = columns.indexOfFirst { it == "zone" || it == "zona" }
         if (xi < 0 || yi < 0) throw ConfigException("The CSV needs x and y columns")
         return source to records.drop(if (hasHeader) 1 else 0).mapIndexed { n, cells ->
             fun number(i: Int) = cells.getOrNull(i)?.trim()?.toDoubleOrNull() ?: throw ConfigException("Line ${n + 1}: invalid x/y")
-            Raw(cells.getOrNull(ii)?.trim()?.ifEmpty { null }, cells.getOrNull(li)?.trim().orEmpty(), number(xi), number(yi))
+            Raw(cells.getOrNull(ii)?.trim()?.ifEmpty { null }, cells.getOrNull(li)?.trim().orEmpty(), number(xi), number(yi),
+                zone = if (zi >= 0) cells.getOrNull(zi)?.trim()?.ifEmpty { null } else null)
         }
     }
 }

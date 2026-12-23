@@ -93,7 +93,9 @@ object SurveyReport {
         /** RC4 · 2: how HTTP requests went (proxy configured, route, status, cause), grouped. */
         val routes: List<RouteFact> = emptyList(),
         /** RC4 · 5: the points that do not pass, or whose services failed, each with its reasons. */
-        val reasons: List<PointReason> = emptyList()
+        val reasons: List<PointReason> = emptyList(),
+        /** Planned points grouped by zone of work (empty when no point has a zone). */
+        val zones: List<Zones.Summary> = emptyList()
     ) {
         fun count(state: String) = points.count { it.state == state }
         /** Mejora 11: good primary signal and a second AP of the same SSID above the secondary threshold. */
@@ -456,7 +458,8 @@ object SurveyReport {
         // Points on the map are coloured by their verdict; the signal stays written on them.
         val pointVerdicts = verdict?.points.orEmpty().associate { it.pointId to it.state }
         val judged = marks.map { m -> m.pointId?.let { id -> pointVerdicts[id] }?.let { m.copy(verdict = it) } ?: m }
-        return SsidSection(ssid, coverage, metrics, apChanges, outages, runFacts, judged, sources, verdict, routeFacts(ssidRuns, ssid), reasons)
+        return SsidSection(ssid, coverage, metrics, apChanges, outages, runFacts, judged, sources, verdict, routeFacts(ssidRuns, ssid), reasons,
+            zones = if (ssid != null) Zones.summarize(survey.plannedPoints, coverage, verdict) else emptyList())
     }
 
     /**
@@ -811,6 +814,15 @@ object SurveyReport {
             .append(e(VerdictState.title(v.state))).append("</b></p>")
         append("<p class=\"muted\">").append(e(v.scope)).append("</p>")
         v.inconclusiveReason?.let { append("<p>Motivo: ").append(e(it)).append(".</p>") }
+        if (section.zones.isNotEmpty()) {
+            append("<h4>Por zona</h4><table><tr><th>Zona</th><th>Planificados</th><th>Medidos</th><th>Cumplen</th><th>Fallan</th><th>No concluyentes</th><th>Pendientes</th></tr>")
+            section.zones.forEach { z ->
+                append("<tr><td>").append(e(z.zone)).append("</td><td>").append(z.planned).append("</td><td>").append(z.measured).append("</td><td>").append(z.passing)
+                    .append("</td><td").append(if (z.failing > 0) " class=\"bad\"" else "").append(">").append(z.failing).append("</td><td>").append(z.inconclusive)
+                    .append("</td><td").append(if (z.pending > 0) " class=\"weak\"" else "").append(">").append(z.pending).append("</td></tr>")
+            }
+            append("</table><p class=\"muted\">").append(e(section.zones.joinToString(" · ") { it.sentence() })).append(". Una zona sin puntos planificados no aparece: no se exige.</p>")
+        }
         if (v.pending.isNotEmpty()) {
             append("<p>Queda por medir:</p><ul>")
             v.pending.forEach { append("<li>").append(e(it)).append("</li>") }

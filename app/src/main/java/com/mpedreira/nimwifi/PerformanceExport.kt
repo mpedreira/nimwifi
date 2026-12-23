@@ -205,7 +205,7 @@ object PerformanceExport {
                     addProperty("signalProfile", model.profile)
                 })
                 add("verdicts", JsonArray().apply {
-                    model.floors.forEach { floor -> floor.ssids.mapNotNull { it.verdict }.forEach { add(verdictRow(floor, it)) } }
+                    model.floors.forEach { floor -> floor.ssids.filter { it.verdict != null }.forEach { add(verdictRow(floor, it.verdict!!, it.zones)) } }
                 })
             }
         }
@@ -222,7 +222,7 @@ object PerformanceExport {
         addProperty("reason", c.reason)
     }
 
-    private fun verdictRow(floor: SurveyReport.FloorSection, v: SsidVerdict) = JsonObject().apply {
+    private fun verdictRow(floor: SurveyReport.FloorSection, v: SsidVerdict, zones: List<Zones.Summary> = emptyList()) = JsonObject().apply {
         addProperty("floorName", floor.floorName)
         addProperty("floorPlanId", floor.floorPlanId)
         addProperty("ssid", v.ssid)
@@ -236,6 +236,16 @@ object PerformanceExport {
         addProperty("scope", v.scope)
         addProperty("inconclusiveReason", v.inconclusiveReason)
         add("pending", JsonArray().apply { v.pending.forEach(::add) })
+        // Points grouped by zone of work (additive; absent when no planned point has a zone).
+        if (zones.isNotEmpty()) add("zones", JsonArray().apply {
+            zones.forEach { z ->
+                add(JsonObject().apply {
+                    addProperty("zone", z.zone); addProperty("planned", z.planned); addProperty("measured", z.measured)
+                    addProperty("passing", z.passing); addProperty("failing", z.failing)
+                    addProperty("inconclusive", z.inconclusive); addProperty("pending", z.pending)
+                })
+            }
+        })
         add("floorChecks", JsonArray().apply { v.floorChecks.forEach { add(checkRow(it)) } })
         add("points", JsonArray().apply {
             v.points.forEach { p ->
