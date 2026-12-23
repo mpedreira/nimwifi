@@ -71,7 +71,7 @@ class MapDerivations(private val coverageCache: CoverageSampleCache = CoverageSa
                 activeRuns = state.activeRuns, plannedPoints = state.plannedPoints)
             val events = SurveyReport.floorEvents(survey, state.activeRuns)
             VerdictEvaluator.evaluate(requirements ?: Requirements(), network.ssid, "", coverage, state.activeRuns, events,
-                signal.primaryDbm, secondaryDbm = signal.secondaryDbm).points.associate { it.pointId to it.state }
+                signal.primaryDbm, secondaryDbm = signal.secondaryDbm, roamingEvidence = RoamingEvidence.of(survey)).points.associate { it.pointId to it.state }
         }
     }
 

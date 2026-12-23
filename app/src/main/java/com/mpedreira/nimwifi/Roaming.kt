@@ -168,7 +168,13 @@ data class RoamingLog(
     val probeErrors: Int? = null,
     /** rc.2 · 4: span of the route stretch(es) this log covers, on the session time base (resumed routes). */
     val stretchStartMs: Long? = null,
-    val stretchEndMs: Long? = null
+    val stretchEndMs: Long? = null,
+    /**
+     * Valid attempts per SSID the phone was associated to when they were made (valid = the target answered or was lost, so not a
+     * bad target, no Wi-Fi or a probe error). It is what lets a verdict say that *this SSID* was observed. Null in logs written
+     * before it existed: their attempts cannot be attributed to an SSID unless the trace or the events say so.
+     */
+    val validAttemptsBySsid: Map<String, Int>? = null
 )
 
 /** Mejora 12: several events (AP hops, loss) inside one span between reachable attempts. */
@@ -311,7 +317,9 @@ class RoamingTracker(
             incidents = withIncidents.second,
             trace = if (traceLimit > 0) attempts.take(traceLimit) else null,
             avgAttemptMs = reachableAttempts.map { (it.endMs - it.startMs).toDouble() }.takeIf { it.isNotEmpty() }?.average()?.let { (it * 10).roundToLong() / 10.0 },
-            probeErrors = attempts.count { it.result == ProbeResult.PROBE_ERROR }
+            probeErrors = attempts.count { it.result == ProbeResult.PROBE_ERROR },
+            validAttemptsBySsid = attempts.filter { it.result in TCP_RESULTS && !it.ssid.isNullOrBlank() }
+                .groupingBy { it.ssid!! }.eachCount().takeIf { it.isNotEmpty() }
         )
     }
 

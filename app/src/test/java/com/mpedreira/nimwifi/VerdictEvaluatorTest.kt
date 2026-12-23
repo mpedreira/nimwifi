@@ -30,9 +30,12 @@ class VerdictEvaluatorTest {
         roaming = RoamingRequirement(maxOutageMs = 500, maxLossesPerFloor = 1)
     )
 
+    /** A probe that watched «Ops» all along, without gaps and fast enough for the 500 ms of [reqs]. */
+    private val watched = RoamingEvidence(listOf(RoamingEvidence.Span("s", mapOf("Ops" to 100), 100, 200, 0)))
+
     private fun evaluate(coverage: List<PointCoverage>, runs: List<ActiveRun>, events: List<SurveyReport.FloorEvent> = emptyList(),
-                         requirements: Requirements = reqs, ssid: String = "Ops") =
-        VerdictEvaluator.evaluate(requirements, ssid, "Baja", coverage, runs, events, weak)
+                         requirements: Requirements = reqs, ssid: String = "Ops", evidence: RoamingEvidence = watched) =
+        VerdictEvaluator.evaluate(requirements, ssid, "Baja", coverage, runs, events, weak, roamingEvidence = evidence)
 
     private fun erp(ssid: String, ms: Double?, ok: Boolean = ms != null, loss: Double? = 0.0) =
         NetworkTestResult("erp", NetworkTest.PING, "erp.example.com", "icmp", t0, ok = ok, alias = "ERP", ssid = ssid, rttAvgMs = ms, lossPct = loss,

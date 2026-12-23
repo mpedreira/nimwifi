@@ -60,7 +60,7 @@ class VerdictReportTest {
         assertTrue(SurveyReport.html(model).contains("1 pérdidas de alcance</b> en esta planta (sin requisito de roaming configurado"))
         // With a roaming requirement it decides.
         val strict = SurveyReport.build(withRoute, t0, "Ops", weakDbm = -67, requirements = requirements.copy(roaming = RoamingRequirement(maxOutageMs = 500)))
-        assertEquals(VerdictState.FAIL, strict.floors.single().ssids.single { it.ssid == "Ops" }.verdict!!.floorChecks.single().state)
+        assertEquals(VerdictState.FAIL, strict.floors.single().ssids.single { it.ssid == "Ops" }.verdict!!.floorChecks.single { it.requirement == "roaming:outage" }.state)
     }
 
     @Test

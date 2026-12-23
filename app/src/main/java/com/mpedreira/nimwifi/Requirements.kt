@@ -153,11 +153,13 @@ object VerdictEvaluator {
         weakDbm: Int,
         apNames: ApLabels = ApLabels.EMPTY,
         /** RC4 · 5: the profile's second-AP threshold; null skips the second-AP check (as before RC4). */
-        secondaryDbm: Int? = null
+        secondaryDbm: Int? = null,
+        /** What the roaming probe observed; without it (the default) a roaming criterion cannot be a pass. */
+        roamingEvidence: RoamingEvidence = RoamingEvidence.NONE
     ): SsidVerdict {
         val ssidEvents = events.filter { it.belongsTo(ssid) }
         val points = coverage.map { point -> pointVerdict(requirements, ssid, point, runs.filter { it.pointId == point.pointId }, ssidEvents, weakDbm, apNames, secondaryDbm) }
-        val floorChecks = floorChecks(requirements, ssid, coverage, runs, ssidEvents, apNames)
+        val floorChecks = floorChecks(requirements, ssid, coverage, runs, ssidEvents, apNames, roamingEvidence)
         val state = VerdictState.combine(points.map { it.state } + floorChecks.map { it.state })
         return SsidVerdict(ssid, floorName, state, points, floorChecks, ssidEvents.filter { it.outage }.distinctBy { it.event.key }.size,
             scope = scope(requirements, weakDbm, secondaryDbm), pending = pending(points, floorChecks))
@@ -304,7 +306,7 @@ object VerdictEvaluator {
 
     /** p95 of the series' point values, roaming outages and their count, per SSID and floor. */
     private fun floorChecks(requirements: Requirements, ssid: String, coverage: List<PointCoverage>, runs: List<ActiveRun>, events: List<SurveyReport.FloorEvent>,
-                            apNames: ApLabels): List<Check> {
+                            apNames: ApLabels, evidence: RoamingEvidence): List<Check> {
         val checks = mutableListOf<Check>()
         val pointIds = coverage.map { it.pointId }.toSet()
         fun lastPerPoint(values: List<Pair<ActiveRun, Double?>>) = values.filter { it.second != null && it.first.pointId in pointIds }
@@ -323,7 +325,27 @@ object VerdictEvaluator {
         }
         requirements.roaming?.let { roaming ->
             val outages = events.filter { it.outage && it.event.kind in OUTAGES }.distinctBy { it.event.key }
+            val observed = evidence.observation(ssid)
+            // Why nothing can be said about this SSID's outages, or null when the probe really watched it.
+            val unobserved: String? = when {
+                !evidence.anyProbe -> "no se ejecutó ninguna sonda de roaming"
+                !observed.watched && evidence.anyUnattributable -> "la sonda no permite atribuir sus intentos a este SSID (registro anterior sin esa información)"
+                !observed.watched -> "la sonda no hizo intentos válidos en este SSID"
+                else -> null
+            }
+            val gapNote = "la sonda dejó ${observed.gaps} tramo${if (observed.gaps == 1) "" else "s"} sin observar"
+            val seen = "${observed.attempts} intentos válidos"
             roaming.maxOutageMs?.let { max ->
+                val resolution = observed.worstIntervalMs
+                val problem = unobserved ?: when {
+                    observed.gaps > 0 -> gapNote
+                    resolution != null && resolution > max -> "cadencia de $resolution ms insuficiente para detectar cortes de $max ms"
+                    else -> null
+                }
+                // Observing is part of the criterion: no problem and no outage is a pass with what was seen; a problem makes it non conclusive.
+                if (problem != null) checks += Check("roaming:outage:observation", "Ventana de pérdida (observación)", VerdictState.MISSING, null, max.toDouble(), "ms", reason = problem)
+                else if (outages.isEmpty()) checks += Check("roaming:outage:observation", "Ventana de pérdida (observación)", VerdictState.PASS, null, max.toDouble(), "ms",
+                    reason = "sin cortes observados · $seen, cadencia ${resolution ?: "?"} ms")
                 outages.forEach { o ->
                     val e = o.event
                     // The upper bound is what the observations allow; an open outage at least its lower bound.
@@ -337,8 +359,14 @@ object VerdictEvaluator {
                 }
             }
             roaming.maxLossesPerFloor?.let { max ->
-                checks += Check("roaming:losses", "Pérdidas en la planta", if (outages.size <= max) VerdictState.PASS else VerdictState.FAIL,
-                    outages.size.toDouble(), max.toDouble(), "pérdidas")
+                // A confirmed excess is a failure whatever else is missing; otherwise it needs a probe that watched this SSID without gaps.
+                val problem = unobserved ?: gapNote.takeIf { observed.gaps > 0 }
+                checks += when {
+                    outages.size > max -> Check("roaming:losses", "Pérdidas en la planta", VerdictState.FAIL, outages.size.toDouble(), max.toDouble(), "pérdidas")
+                    problem != null -> Check("roaming:losses", "Pérdidas en la planta", VerdictState.MISSING, outages.size.toDouble(), max.toDouble(), "pérdidas",
+                        reason = "no concluyente: $problem")
+                    else -> Check("roaming:losses", "Pérdidas en la planta", VerdictState.PASS, outages.size.toDouble(), max.toDouble(), "pérdidas", reason = seen)
+                }
             }
         }
         return checks

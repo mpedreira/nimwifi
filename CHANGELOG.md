@@ -7,6 +7,9 @@ nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (M
 ### Added
 - **APs of other floors** (menu → *APs of other floors…*): in a project with several floors, which APs placed on another floor each floor hears, with the best signal and in how many points. It comes from the readings alone (the radios of your APs decide which floor an AP is on); no model of the building, no alignment between plans and no estimate of the loss between floors. It needs the APs of the floors to have their radios.
 
+### Changed
+- **Roaming criteria need evidence.** A zero-loss floor used to pass a roaming requirement even if no probe had run. Now `roaming.maxLossesPerFloor` and `roaming.maxOutageMs` pass only if the roaming probe made valid attempts on that SSID; with no probe, no valid attempts, attempts that cannot be attributed to the SSID (routes recorded before this version, unless their trace or events name it), stretches without samples, or (for the duration) a probe cadence slower than the limit, the criterion is *missing data* and the report says why. A confirmed cut over the limit is still a failure, and FAIL > MISSING > PASS. Because of this, the roaming verdict of a project recorded with an earlier version can change from *pass* to *missing data* without any new measurement. New routes record the valid attempts per SSID.
+
 ### Fixed
 - **Restoring a project copy** failed with «Project identity does not match its directory»: the copy was opened in its staging directory and the check required that directory to be named after the project. It is checked again once the copy is in place. The instrumentation tests that cover it are now run on an emulator by GitHub Actions on every push to `main`, which is how this was found; the fault was present since 4.0.0-rc.2.
 

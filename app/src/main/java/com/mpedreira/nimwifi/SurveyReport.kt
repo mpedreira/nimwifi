@@ -445,7 +445,7 @@ object SurveyReport {
         // The verdict judges this SSID alone, with the same points, runs and events as the section.
         // RC4 · 5: always — coverage and second AP by the signal profile, declared criteria on top.
         val verdict = ssid?.let {
-            VerdictEvaluator.evaluate(requirements ?: Requirements(), it, floorName, coverage, runs, events, weakDbm, apLabels, secondaryDbm)
+            VerdictEvaluator.evaluate(requirements ?: Requirements(), it, floorName, coverage, runs, events, weakDbm, apLabels, secondaryDbm, RoamingEvidence.of(survey))
         }
         val reasons = if (ssid != null && verdict != null) pointReasons(ssid, coverage, verdict, ssidRuns, weakDbm) else emptyList()
         // Points on the map are coloured by their verdict; the signal stays written on them.
