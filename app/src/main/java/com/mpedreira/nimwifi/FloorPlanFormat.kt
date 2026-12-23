@@ -3,7 +3,7 @@ package com.mpedreira.nimwifi
 /** What a file offered as a floor plan is, from its name and first bytes (a picker's MIME type is not reliable for CAD files). Pure. */
 enum class FloorPlanFormat {
     IMAGE, PDF, DXF,
-    /** AutoCAD's binary `.dwg`: proprietary, not read here. */
+    /** AutoCAD's `.dwg`: a closed format (readable only through reverse-engineered or licensed libraries), not supported yet. */
     DWG,
     /** A DXF written in binary: not read here (the ASCII one is). */
     DXF_BINARY,

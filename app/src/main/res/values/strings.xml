@@ -627,7 +627,7 @@ SHA-256: %1$s</string>
     <string name="floor_plan_converted_dxf_unit">DXF drawn as an image (the drawing is in %1$s). The scale is still set in the survey.</string>
     <string name="floor_plan_skipped">Text, hatches, dimensions and other things that are not lines are left out.</string>
     <string name="floor_plan_truncated">The drawing was too big and was cut.</string>
-    <string name="floor_plan_dwg_unsupported">AutoCAD .dwg files cannot be read on the phone. In AutoCAD, use Save As… DXF (ASCII), or export or publish to PDF, and choose that file.</string>
+    <string name="floor_plan_dwg_unsupported">The DWG format (AutoCAD) is not supported yet. In AutoCAD, use Save As… DXF (ASCII), or export or publish to PDF, and choose that file.</string>
     <string name="floor_plan_dxf_binary">This DXF is a binary one. Save it again as an ASCII DXF (the default of most versions) or export it to PDF.</string>
     <string name="floor_plan_pdf_unreadable">The PDF could not be opened: it may be damaged or protected with a password.</string>
     <string name="floor_plan_dxf_unreadable">The DXF could not be read.</string>
@@ -638,7 +638,7 @@ SHA-256: %1$s</string>
     <string name="select_file_preview_cd">Preview of the selected image</string>
     <string-array name="select_floor_plan_tips">
         <item>The floor plan seen from above: an image (PNG or JPG; WebP and HEIC also work), a PDF or an AutoCAD DXF, up to 150 MB.</item>
-        <item>A PDF or a DXF is turned into an image when you choose it (a PDF with several pages asks which one). AutoCAD .dwg files cannot be read: save them as DXF or export to PDF first.</item>
+        <item>A PDF or a DXF is turned into an image when you choose it (a PDF with several pages asks which one). AutoCAD .dwg files are not supported yet: save them as DXF or export to PDF first.</item>
         <item>The whole floor in one image, sharp enough to tell aisles and racks apart.</item>
         <item>One image per floor. This one starts the project; you add the other floors later from the survey screen.</item>
         <item>Nothing to prepare for the scale: you set it in the survey by marking a distance you know.</item>
@@ -646,7 +646,7 @@ SHA-256: %1$s</string>
     </string-array>
     <string-array name="select_add_floor_tips">
         <item>The floor plan seen from above: an image (PNG or JPG; WebP and HEIC also work), a PDF or an AutoCAD DXF, up to 150 MB.</item>
-        <item>A PDF or a DXF is turned into an image when you choose it (a PDF with several pages asks which one). AutoCAD .dwg files cannot be read: save them as DXF or export to PDF first.</item>
+        <item>A PDF or a DXF is turned into an image when you choose it (a PDF with several pages asks which one). AutoCAD .dwg files are not supported yet: save them as DXF or export to PDF first.</item>
         <item>The whole floor in one image, sharp enough to tell aisles and racks apart.</item>
         <item>One image per floor. This one becomes a new floor of the project; the floors you already have stay as they are.</item>
         <item>Nothing to prepare for the scale: you set it on that floor by marking a distance you know.</item>

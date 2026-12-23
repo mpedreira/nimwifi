@@ -32,8 +32,8 @@ class ConvertedFloorPlan(
 /**
  * PDF and DXF floor plans. They are rasterised once, here, to a PNG in the app's cache, and from then on everything (the new-project form,
  * adding a floor, the scale, the export) treats the plan as the image it is: nothing downstream knows the original was a PDF or a drawing.
- * The scale is never taken from the file: it is set in the survey by marking a distance, as for a photo. AutoCAD's `.dwg` is proprietary
- * and is refused with a clear message (save it as DXF or PDF from AutoCAD).
+ * The scale is never taken from the file: it is set in the survey by marking a distance, as for a photo. AutoCAD's `.dwg` is a closed format
+ * and is not supported yet: it is refused with a clear message (save it as DXF or PDF from AutoCAD).
  */
 object FloorPlanImport {
     /** Longest side of the image made from a PDF or DXF. */

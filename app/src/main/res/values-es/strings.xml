@@ -627,7 +627,7 @@ SHA-256: %1$s</string>
     <string name="floor_plan_converted_dxf_unit">DXF dibujado como imagen (el dibujo está en %1$s). La escala se sigue fijando en el survey.</string>
     <string name="floor_plan_skipped">Se dejan fuera los textos, los rayados, las cotas y lo que no sean líneas.</string>
     <string name="floor_plan_truncated">El dibujo era demasiado grande y se cortó.</string>
-    <string name="floor_plan_dwg_unsupported">Los .dwg de AutoCAD no se pueden leer en el móvil. En AutoCAD, usa Guardar como… DXF (ASCII), o exporta o publica a PDF, y elige ese archivo.</string>
+    <string name="floor_plan_dwg_unsupported">El formato DWG (AutoCAD) todavía no está soportado. En AutoCAD, usa Guardar como… DXF (ASCII), o exporta o publica a PDF, y elige ese archivo.</string>
     <string name="floor_plan_dxf_binary">Este DXF es binario. Guárdalo otra vez como DXF ASCII (lo habitual en la mayoría de versiones) o expórtalo a PDF.</string>
     <string name="floor_plan_pdf_unreadable">No se pudo abrir el PDF: puede estar dañado o protegido con contraseña.</string>
     <string name="floor_plan_dxf_unreadable">No se pudo leer el DXF.</string>
@@ -638,7 +638,7 @@ SHA-256: %1$s</string>
     <string name="select_file_preview_cd">Vista previa de la imagen seleccionada</string>
     <string-array name="select_floor_plan_tips">
         <item>El plano visto desde arriba: una imagen (PNG o JPG; también sirven WebP y HEIC), un PDF o un DXF de AutoCAD, hasta 150 MB.</item>
-        <item>Un PDF o un DXF se convierte en imagen al elegirlo (si el PDF tiene varias páginas te pregunta cuál). Los .dwg de AutoCAD no se pueden leer: guárdalos antes como DXF o expórtalos a PDF.</item>
+        <item>Un PDF o un DXF se convierte en imagen al elegirlo (si el PDF tiene varias páginas te pregunta cuál). Los .dwg de AutoCAD todavía no están soportados: guárdalos antes como DXF o expórtalos a PDF.</item>
         <item>La planta entera en una sola imagen, con nitidez suficiente para distinguir pasillos y estanterías.</item>
         <item>Una imagen por planta. Esta inicia el proyecto; las demás plantas las añades después desde la pantalla del survey.</item>
         <item>No tienes que preparar la escala: se fija en el survey marcando una distancia que conozcas.</item>
@@ -646,7 +646,7 @@ SHA-256: %1$s</string>
     </string-array>
     <string-array name="select_add_floor_tips">
         <item>El plano visto desde arriba: una imagen (PNG o JPG; también sirven WebP y HEIC), un PDF o un DXF de AutoCAD, hasta 150 MB.</item>
-        <item>Un PDF o un DXF se convierte en imagen al elegirlo (si el PDF tiene varias páginas te pregunta cuál). Los .dwg de AutoCAD no se pueden leer: guárdalos antes como DXF o expórtalos a PDF.</item>
+        <item>Un PDF o un DXF se convierte en imagen al elegirlo (si el PDF tiene varias páginas te pregunta cuál). Los .dwg de AutoCAD todavía no están soportados: guárdalos antes como DXF o expórtalos a PDF.</item>
         <item>La planta entera en una sola imagen, con nitidez suficiente para distinguir pasillos y estanterías.</item>
         <item>Una imagen por planta. Esta será una planta nueva del proyecto; las que ya tienes no cambian.</item>
         <item>No tienes que preparar la escala: se fija en esa planta marcando una distancia que conozcas.</item>
