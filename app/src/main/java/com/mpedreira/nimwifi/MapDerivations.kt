@@ -59,14 +59,14 @@ class MapDerivations(private val coverageCache: CoverageSampleCache = CoverageSa
      * The report's verdict of each point for the map network (SSID + band), as the report judges
      * it: coverage and second AP by the signal profile, [requirements] on top. Empty without a network.
      */
-    fun verdicts(state: SurveyScreenState, settings: SurveyGuideSettings, requirements: Requirements?): Map<String, String> {
+    fun verdicts(state: SurveyScreenState, settings: SurveyGuideSettings, requirements: Requirements?, physical: PhysicalAps = PhysicalAps.NONE): Map<String, String> {
         val network = network(state, settings) ?: return emptyMap()
         val map = state.mapInfo ?: return emptyMap()
         val signal = settings.signal
         return verdicts.get(network, signal.primaryDbm, signal.secondaryDbm, requirements, state.scanPoints, state.plannedPoints,
-            state.activeRuns, state.continuousScanSessions) {
+            state.activeRuns, state.continuousScanSessions, physical) {
             val coverage = SsidCoverage.points(state.scanPoints, state.plannedPoints, network.ssid, signal.primaryDbm,
-                signal.secondaryDbm, state.activeRuns, band = network.band)
+                signal.secondaryDbm, state.activeRuns, band = network.band, physical = physical)
             val survey = ProjectSnapshot(map, state.metersPerUnit, state.scanPoints, state.continuousScanSessions, state.notes,
                 activeRuns = state.activeRuns, plannedPoints = state.plannedPoints)
             val events = SurveyReport.floorEvents(survey, state.activeRuns)
@@ -88,12 +88,13 @@ class MapDerivations(private val coverageCache: CoverageSampleCache = CoverageSa
      * One marker per physical point, coloured for the map network, with its status badge. With
      * [byVerdict], each point carries its verdict; the coverage layer stays by signal.
      */
-    fun markers(state: SurveyScreenState, settings: SurveyGuideSettings, byVerdict: Boolean = false, requirements: Requirements? = null): List<MapMarker> {
+    fun markers(state: SurveyScreenState, settings: SurveyGuideSettings, byVerdict: Boolean = false, requirements: Requirements? = null,
+                physical: PhysicalAps = PhysicalAps.NONE): List<MapMarker> {
         val network = network(state, settings)
         val statuses = statuses(state)
         val signal = settings.signal
-        val verdicts = if (byVerdict) verdicts(state, settings, requirements) else null
-        return markers.get(network, signal.primaryDbm, signal.secondaryDbm, state.scanPoints, state.plannedPoints, state.activeRuns, statuses, verdicts) {
+        val verdicts = if (byVerdict) verdicts(state, settings, requirements, physical) else null
+        return markers.get(network, signal.primaryDbm, signal.secondaryDbm, state.scanPoints, state.plannedPoints, state.activeRuns, statuses, verdicts, physical) {
             if (network == null) {
                 state.scanPoints.distinctBy { it.pointId ?: it.scanId ?: "${it.x},${it.y}" }
                     .map { MapMarker(it.x, it.y, null, status = it.pointId?.let(statuses::get)) } +
@@ -101,7 +102,7 @@ class MapDerivations(private val coverageCache: CoverageSampleCache = CoverageSa
                         .map { MapMarker(it.x, it.y, PointState.NOT_MEASURED, status = statuses[it.pointId]) }
             } else {
                 SsidCoverage.points(state.scanPoints, state.plannedPoints, network.ssid, signal.primaryDbm,
-                    signal.secondaryDbm, state.activeRuns, band = network.band)
+                    signal.secondaryDbm, state.activeRuns, band = network.band, physical = physical)
                     .map { MapMarker(it.x, it.y, it.state, it.secondaryOk, statuses[it.pointId], verdicts?.get(it.pointId)) } +
                     state.scanPoints.filter { it.pointId == null }.map { MapMarker(it.x, it.y, null) }
             }

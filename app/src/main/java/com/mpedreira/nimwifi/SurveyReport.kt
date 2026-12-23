@@ -205,7 +205,9 @@ object SurveyReport {
         /** The user's BSSID → AP table; unmapped BSSIDs are shown as they are. */
         apNames: ApDirectory = ApDirectory.EMPTY,
         /** IEEE OUI registry for the inferred vendor; empty: only what beacons advertise. */
-        ouiRegistry: OuiRegistry = OuiRegistry.EMPTY
+        ouiRegistry: OuiRegistry = OuiRegistry.EMPTY,
+        /** The APs placed on each floor (by floor ID): they say which radios are one physical AP, for the second-AP criterion. */
+        apHistories: Map<String, ApHistory?> = emptyMap()
     ): Model = Model(
         requirements = requirements?.takeUnless { it.isEmpty },
         apNames = apNames,
@@ -234,7 +236,7 @@ object SurveyReport {
                 runs = survey.activeRuns.size,
                 remeasuredPoints = (survey.activeRuns.groupBy(ActiveRun::pointId).filterValues { it.size > 1 }.keys +
                     survey.scanPoints.filter(SsidCoverage::isValidScan).groupBy(ScanPoint::pointId).filterValues { it.size > 1 }.keys).size,
-                ssids = ssidsFor(survey, chosenSsid).map { ssid -> section(ssid, survey, runs, weakDbm, selection, secondaryDbm ?: SignalProfile.of(profile).secondaryDbm, events, requirements, floor.name, apLabels) },
+                ssids = ssidsFor(survey, chosenSsid).map { ssid -> section(ssid, survey, runs, weakDbm, selection, secondaryDbm ?: SignalProfile.of(profile).secondaryDbm, events, requirements, floor.name, apLabels, PhysicalAps(apHistories[floor.id])) },
                 // Also without active tests: roaming events without any SSID are shown there once.
                 unknownAssociation = section(null, survey, runs, weakDbm, selection, events = events)
                     .takeIf { it.runs.isNotEmpty() || it.apChanges.isNotEmpty() || it.outages.isNotEmpty() },
@@ -321,7 +323,8 @@ object SurveyReport {
     }
 
     private fun section(ssid: String?, survey: ProjectSnapshot, runs: List<ActiveRun>, weakDbm: Int, selection: RunSelection, secondaryDbm: Int = SignalProfile.of(null).secondaryDbm,
-                        events: List<FloorEvent> = floorEvents(survey, runs), requirements: Requirements? = null, floorName: String = "", apLabels: ApLabels = ApLabels.EMPTY): SsidSection {
+                        events: List<FloorEvent> = floorEvents(survey, runs), requirements: Requirements? = null, floorName: String = "", apLabels: ApLabels = ApLabels.EMPTY,
+                        physical: PhysicalAps = PhysicalAps.NONE): SsidSection {
         val labels = SsidCoverage.labels(survey.scanPoints, survey.plannedPoints)
         // Runs of this SSID: by the SSID of their results, else by the network observed before the run.
         val ssidRuns = runs.filter { run ->
@@ -440,7 +443,7 @@ object SurveyReport {
         val mine = events.filter { it.belongsTo(ssid) }
         val apChanges = mine.filterNot { it.outage }.map { it.event }
         val outages = mine.filter { it.outage }.map { it.event }
-        val coverage = ssid?.let { SsidCoverage.points(survey.scanPoints, survey.plannedPoints, it, weakDbm, secondaryDbm, survey.activeRuns) }.orEmpty()
+        val coverage = ssid?.let { SsidCoverage.points(survey.scanPoints, survey.plannedPoints, it, weakDbm, secondaryDbm, survey.activeRuns, physical = physical) }.orEmpty()
         val (marks, sources) = if (ssid != null) marks(ssid, survey, coverage, weakDbm) else emptyList<MapMark>() to null
         // The verdict judges this SSID alone, with the same points, runs and events as the section.
         // RC4 · 5: always — coverage and second AP by the signal profile, declared criteria on top.
@@ -864,7 +867,7 @@ object SurveyReport {
                         .append(if (p.state == PointState.WEAK) " (umbral ${model.weakDbm} dBm)" else "").append("</td><td>")
                         .append(e(floor.apLabels.label(p.strongestBssid) ?: "—")).append("</td><td>").append(e(p.strongestRssi ?: "—")).append("</td><td>")
                         .append(e(bandCell(p))).append("</td><td>")
-                        .append(e(p.secondBssid?.let { "${floor.apLabels.label(it)} ${p.secondRssi} dBm" } ?: "ninguno")).append("</td><td>")
+                        .append(e(p.secondBssid?.let { "${floor.apLabels.label(it)} ${p.secondRssi} dBm" + if (p.secondApEvidence == SecondAp.UNCONFIRMED) " · sin confirmar" else "" } ?: "ninguno")).append("</td><td>")
                         .append(e(p.associatedBssid?.let { "${floor.apLabels.label(it)} ${p.associatedRssi ?: "?"} dBm" + if (p.apChanges > 0) " · ${p.apChanges} cambios de AP" else "" } ?: "—"))
                         .append("</td><td>").append(e("%.0f, %.0f".format(java.util.Locale.ROOT, p.x, p.y))).append("</td></tr>")
                 }

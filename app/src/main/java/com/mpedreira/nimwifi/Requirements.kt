@@ -276,7 +276,7 @@ object VerdictEvaluator {
                 point.imported -> "punto importado sin RF local"
                 else -> "sin escaneo válido"
             })
-        else -> {
+        else -> if (point.secondApEvidence != SecondAp.BY_BSSID) physicalSecondAp(point, secondaryDbm, apNames) else {
             val rssi = point.secondRssi
             when {
                 rssi == null -> Check("second-ap", "Segundo AP", VerdictState.FAIL, null, secondaryDbm.toDouble(), "dBm", reason = "un solo AP del SSID oído en el punto")
@@ -285,6 +285,26 @@ object VerdictEvaluator {
                 else -> Check("second-ap", "Segundo AP", VerdictState.FAIL, rssi.toDouble(), secondaryDbm.toDouble(), "dBm",
                     reason = "segundo AP: ${apNames.label(point.secondBssid)}")
             }
+        }
+    }
+
+    /**
+     * The second AP when the APs' radios are known: it has to be a different **physical** AP. Confirmed with two APs that reach their
+     * thresholds (radios nobody claims do not get in the way); ruled out when even counting every unidentified radio as another AP there
+     * is none; otherwise the unidentified radios are listed and the criterion is not concluded. The scope says which bands were judged.
+     */
+    private fun physicalSecondAp(point: PointCoverage, secondaryDbm: Int, apNames: ApLabels): Check {
+        val scope = point.scopeBand?.let { "banda ${WifiBands.label(it)}" } ?: "todas las bandas del SSID"
+        val rssi = point.secondRssi
+        val second = apNames.label(point.secondBssid)
+        return when (point.secondApEvidence) {
+            SecondAp.CONFIRMED -> Check("second-ap", "Segundo AP", VerdictState.PASS, rssi?.toDouble(), secondaryDbm.toDouble(), "dBm",
+                reason = "segundo AP físico distinto: $second · $scope")
+            SecondAp.UNCONFIRMED -> Check("second-ap", "Segundo AP", VerdictState.MISSING, rssi?.toDouble(), secondaryDbm.toDouble(), "dBm",
+                reason = "no se puede confirmar ni descartar un segundo AP físico: radios sin identificar " +
+                    point.secondUnidentified.joinToString(", ") { "${apNames.label(it.bssid)} ${it.level} dBm" } + " · $scope")
+            else -> Check("second-ap", "Segundo AP", VerdictState.FAIL, rssi?.toDouble(), secondaryDbm.toDouble(), "dBm",
+                reason = (if (second != null) "ningún otro AP físico alcanza el umbral (mejor: $second)" else "un solo AP físico del SSID oído en el punto") + " · $scope")
         }
     }
 

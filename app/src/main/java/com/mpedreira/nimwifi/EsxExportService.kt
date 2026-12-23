@@ -45,7 +45,9 @@ class EsxExportService(
         reportSsid: String = "",
         reportProfile: SignalThresholds = SignalProfile.DEFAULT.thresholds,
         /** Extra files of the bundle (name → bytes), e.g. what home mode adds. Only in a bundle. */
-        extraEntries: Map<String, ByteArray> = emptyMap()
+        extraEntries: Map<String, ByteArray> = emptyMap(),
+        /** The APs placed on each floor (by floor ID), to tell which radios are one physical AP in the report's second-AP criterion. */
+        apHistories: Map<String, ApHistory?> = emptyMap()
     ) {
         StagedExport.removeStale(appContext.cacheDir)
         val exportDirectory = File(appContext.cacheDir, "${StagedExport.STAGING_PREFIX}${System.nanoTime()}")
@@ -88,7 +90,7 @@ class EsxExportService(
                 val imported = runCatching { WiproberConfigStore(appContext).load() }.getOrNull()
                 val apNames = imported?.apDirectory ?: ApDirectory.EMPTY
                 val reportModel = SurveyReport.build(snapshot, now, reportSsid, weakDbm = reportProfile.primaryDbm, profile = reportProfile.id, secondaryDbm = reportProfile.secondaryDbm,
-                    planImages = planImages(snapshot), requirements = imported?.requirements, apNames = apNames, ouiRegistry = ouiRegistry())
+                    planImages = planImages(snapshot), requirements = imported?.requirements, apNames = apNames, ouiRegistry = ouiRegistry(), apHistories = apHistories)
                 val performance = PerformanceExport.build(report, bundleEsxName, now, snapshot, reportModel, apNames)
                 // RC4 · 5: the report is written block by block to a staged file and streamed into the ZIP.
                 val reportFile = File(exportDirectory, SurveyReport.FILE_NAME)
@@ -128,7 +130,8 @@ class EsxExportService(
         destinationUri: Uri,
         entries: List<MeasurementExport.Entry>,
         reportSsid: String = "",
-        reportProfile: SignalThresholds = SignalProfile.DEFAULT.thresholds
+        reportProfile: SignalThresholds = SignalProfile.DEFAULT.thresholds,
+        apHistories: Map<String, ApHistory?> = emptyMap()
     ) {
         require(entries.isNotEmpty()) { "Nothing to export" }
         StagedExport.removeStale(appContext.cacheDir)
@@ -158,7 +161,7 @@ class EsxExportService(
                 }
                 require(completeArchive.isFile && completeArchive.length() in 1..DEFAULT_ESX_LIMITS.maxSourceBytes) { "The ESX archive could not be created" }
                 val reportModel = SurveyReport.build(snapshot, now, reportSsid, weakDbm = reportProfile.primaryDbm, profile = reportProfile.id, secondaryDbm = reportProfile.secondaryDbm,
-                    planImages = planImages(snapshot), requirements = imported?.requirements, apNames = apNames, ouiRegistry = ouiRegistry())
+                    planImages = planImages(snapshot), requirements = imported?.requirements, apNames = apNames, ouiRegistry = ouiRegistry(), apHistories = apHistories)
                 val performance = PerformanceExport.build(report, esxName, now, snapshot, reportModel, apNames)
                 val reportFile = File(partDirectory, SurveyReport.FILE_NAME)
                 reportFile.outputStream().buffered().writer(Charsets.UTF_8).use { SurveyReport.writeTo(reportModel, it) }

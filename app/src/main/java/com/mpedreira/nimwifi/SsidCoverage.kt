@@ -36,8 +36,14 @@ data class PointCoverage(
      */
     val secondBssid: String? = null,
     val secondRssi: Int? = null,
-    /** Second AP at or above the profile's secondary threshold. */
+    /** Second AP at or above the profile's secondary threshold (a different physical AP when the APs' radios are known). */
     val secondaryOk: Boolean = false,
+    /** What [secondaryOk] rests on: [SecondAp.BY_BSSID], [SecondAp.CONFIRMED], [SecondAp.DISCARDED] or [SecondAp.UNCONFIRMED]. */
+    val secondApEvidence: String = SecondAp.BY_BSSID,
+    /** Radios at or above the second-AP threshold that no placed AP claims (why an unconfirmed second AP is not concluded). */
+    val secondUnidentified: List<SecondAp.Heard> = emptyList(),
+    /** The band the second AP was judged in, or null for every band of the SSID (so two verdicts are only comparable at the same scope). */
+    val scopeBand: String? = null,
     /** RSSI of the AP the phone was associated with during the latest active test on this SSID, if any. */
     val associatedBssid: String? = null,
     val associatedRssi: Int? = null,
@@ -115,7 +121,9 @@ object SsidCoverage {
         secondaryDbm: Int = SignalProfile.DEFAULT.secondaryDbm,
         runs: List<ActiveRun> = emptyList(),
         /** Only this band decides the state (the primary network is SSID + band); null = every band. */
-        band: String? = null
+        band: String? = null,
+        /** Resolves radios to the physical APs placed on the floor; without it each radio is an AP of its own. */
+        physical: PhysicalAps = PhysicalAps.NONE
     ): List<PointCoverage> {
         val labels = labels(scanPoints, planned)
         val byPoint = scanPoints.filter { it.pointId != null }.groupBy { it.pointId!! }
@@ -130,7 +138,8 @@ object SsidCoverage {
             // With a band, only that band's APs of the SSID decide the state and the second AP.
             val inBand = if (band == null) ranked else ranked.filter { WifiBands.of(it.frequency) == band }
             val strongest = inBand.firstOrNull()
-            val second = inBand.getOrNull(1)
+            val secondAp = latest?.let { SecondAp.evaluate(inBand.map { SecondAp.Heard(it.bssid, it.level) }, physical, it.timestamp, weakDbm, secondaryDbm) }
+            val second = secondAp?.second?.let { s -> inBand.firstOrNull { it.bssid == s.bssid } }
             val bands = ranked.groupBy { WifiBands.of(it.frequency) }.filterKeys { it != null }
                 .map { (band, list) -> list.maxBy(WifiNetworkInfo::level).let { BandSignal(band!!, it.bssid, it.level, it.frequency) } }
                 .sortedBy { WifiBands.ORDER.indexOf(it.band) }
@@ -155,7 +164,14 @@ object SsidCoverage {
                 planned = planned.any { it.pointId == pointId },
                 secondBssid = second?.bssid,
                 secondRssi = second?.level,
-                secondaryOk = strongest != null && strongest.level >= weakDbm && second != null && second.level >= secondaryDbm,
+                secondaryOk = when (secondAp?.evidence) {
+                    null -> false
+                    SecondAp.BY_BSSID -> strongest != null && strongest.level >= weakDbm && second != null && second.level >= secondaryDbm
+                    else -> secondAp.evidence == SecondAp.CONFIRMED
+                },
+                secondApEvidence = secondAp?.evidence ?: SecondAp.BY_BSSID,
+                secondUnidentified = secondAp?.unidentified.orEmpty(),
+                scopeBand = band,
                 associatedBssid = associated?.bssidStart,
                 associatedRssi = associated?.rssi,
                 apChanges = tests.count { it.associationChange == AssociationChange.BSSID_CHANGED || it.associationChange == AssociationChange.SSID_CHANGED },

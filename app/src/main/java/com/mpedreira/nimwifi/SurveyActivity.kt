@@ -1002,7 +1002,7 @@ class SurveyActivity : AppCompatActivity() {
     /** Points coloured by their state for the map network, with their status badge; planned points as hollow rings. */
     private fun renderPointMarkers(state: SurveyScreenState, settings: SurveyGuideSettings) {
         binding.pointsOverlay.setScanPoints(emptyList())
-        binding.pointsOverlay.setPointMarkers(mapDerivations.markers(state, settings, surveyGuideStore.pointsByVerdict(), verdictRequirements))
+        binding.pointsOverlay.setPointMarkers(mapDerivations.markers(state, settings, surveyGuideStore.pointsByVerdict(), verdictRequirements, PhysicalAps(apMode.history)))
     }
 
     /** Declared requirements of the active profile, read off the main thread (the verdict colours). */
@@ -1540,7 +1540,8 @@ class SurveyActivity : AppCompatActivity() {
                                 destination,
                                 measurementEntries.map { it.copy(extras = homeFile("${it.folder}.esx", it.snapshot, it.inForce) + inventory) },
                                 reportSsid = surveyGuideStore.load().ssidFilter,
-                                reportProfile = surveyGuideStore.load().signal
+                                reportProfile = surveyGuideStore.load().signal,
+                                apHistories = apHistories
                             )
                         } else {
                             val esxName = "${exportFileTitle()}.esx"
@@ -1554,7 +1555,8 @@ class SurveyActivity : AppCompatActivity() {
                                     homeFile(esxName, projectSnapshot, histories.mapValues { it.value.index.active }) +
                                         inventoryFile(listOf(ApInventoryExport.Capture(
                                             esxName.removeSuffix(".esx"), histories.values.maxOfOrNull { it.index.active.createdAt }, projectSnapshot.floors)))
-                                } else emptyMap()
+                                } else emptyMap(),
+                                apHistories = apHistories
                             )
                         }
                     }
