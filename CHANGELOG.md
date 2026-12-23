@@ -7,6 +7,9 @@ nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (M
 ### Added
 - **APs of other floors** (menu → *APs of other floors…*): in a project with several floors, which APs placed on another floor each floor hears, with the best signal and in how many points. It comes from the readings alone (the radios of your APs decide which floor an AP is on); no model of the building, no alignment between plans and no estimate of the loss between floors. It needs the APs of the floors to have their radios.
 
+### Fixed
+- **Restoring a project copy** failed with «Project identity does not match its directory»: the copy was opened in its staging directory and the check required that directory to be named after the project. It is checked again once the copy is in place. The instrumentation tests that cover it are now run on an emulator by GitHub Actions on every push to `main`, which is how this was found; the fault was present since 4.0.0-rc.2.
+
 ## 5.6.0 — 2026-12-22
 
 Adds a file with every radio heard, its manufacturer and the captures it was heard in, and fixes plans photographed with a rotated camera. The results file (`wiprober-performance.json`) is unchanged; the new data is a separate file, so readers that do not know it keep working.
