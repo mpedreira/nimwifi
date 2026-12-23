@@ -2,7 +2,9 @@
 
 nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (MIT; nimWifi itself is GPL-3.0 from 5.5.1). Versions follow semantic versioning from 4.0.0. Dates are those of the GitHub release; `versionCode`s and what each release attached are in [docs/release-process.md](docs/release-process.md), and what changed in the results file in the history table of [docs/nimwifi-performance.md](docs/nimwifi-performance.md).
 
-## Unreleased
+## 5.7.0 — 2026-12-23
+
+Wi-Fi scanning adapts to the system's scan limit, roaming and second-AP verdicts stop passing without evidence, radios can be joined into one AP, and a project copy can be restored again. The results file (`wiprober-performance.json`) is unchanged.
 
 ### Changed
 - **Wi-Fi scanning adapts to the system's scan limit** in Stop & Go and Continuous. The setting is read when a measurement starts and when the app comes back (limited if it cannot be read). Limit off: a fresh scan is asked for at every point, and in Continuous the next request waits for the previous result or its timeout. Limit on: a scan is asked for when the budget allows (in Continuous at most one every 30 s) and otherwise a fresh scan the system made after the point was needed is taken; one older than that is never accepted. When the limit stops a refresh, Stop & Go keeps the point as *RF pending* (same coordinate, point and measure) with a persistent notice and a *Retry scan* action, and the retry completes that point once; Continuous keeps the route, the link signal and the roaming probe and shows *The route is still being recorded* until a fresh scan arrives. A refusal with no clear cause says *Could not start the Wi-Fi scan*. **Continuous mode is no longer refused when the limit is on.** The second AP is still computed only from valid RF scans (BSSID for ungrouped radios).
