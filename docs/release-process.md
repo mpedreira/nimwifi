@@ -139,6 +139,8 @@ IPERF3_BIN=/usr/bin/iperf3 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ./gradlew -Pr8Validation assembleR8Validation assembleR8ValidationAndroidTest
 ```
 
+GitHub Actions (`build-apk.yml`) runs this verification on every push to `main` and every pull request, and its `instrumented-r8` job runs the persistence and ESX instrumentation tests (`ProjectRepositoryInstrumentedTest`, `EsxExportServiceInstrumentedTest`, `ExternalEsxImportInstrumentedTest`) on an emulator against the R8 build: they reopen projects saved by earlier schemas and do an ESX export/import cycle. The other instrumentation tests are only compiled. The release workflow (`field-build.yml`) does not run them and still says so in its `build-info.json`.
+
 Persisted models are `@JsonModel` classes kept by `-keep @com.mpedreira.nimwifi.JsonModel class * { *; }`; after changing them, install the R8 validation build on a device and reopen a project saved by the previous version.
 
 Needs a physical Android device (not runnable in CI or a container): Wi-Fi network selection and binding, association callbacks on Android 11 and 12+, scans, ICMP ping on the Wi-Fi interface, cancellation of real transfers, rotation and process death during a run, the cleartext policy and user/MDM CAs, the instrumentation tests. Needs real servers or files: an iPerf3 server on the corporate network, an Ekahau AI Pro installation to open the exported ESX, a NetSpot export sample.
