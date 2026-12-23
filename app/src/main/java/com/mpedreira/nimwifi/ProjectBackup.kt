@@ -184,6 +184,9 @@ object ProjectBackup {
     const val RESTORE_PREFIX = ".restore-"
     private const val JOURNAL = "journal.json"
     private const val STAGED = "staged"
+
+    /** The name of the directory a copy is extracted and validated in before it is moved into place. */
+    const val STAGED_DIRECTORY = STAGED
     private const val ORIGINAL = "original"
     private const val REJECTED = "rejected"
 

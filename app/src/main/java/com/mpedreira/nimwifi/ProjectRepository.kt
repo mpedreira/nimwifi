@@ -191,7 +191,8 @@ class ProjectRepository(
 
     /** Opens a workspace as the survey screen would: manifest, base.esx and every floor. */
     private fun validateWorkspace(directory: File) {
-        val manifest = readManifest(directory)
+        // The copy is first opened in its staging directory (not named after the project); once in place it is opened again by name.
+        val manifest = readManifest(directory, checkDirectoryName = directory.name != ProjectBackup.STAGED_DIRECTORY)
         manifest.baseEsxRelativePath?.let { require(resolveProjectFile(directory, it).isFile) { "The copy has no base.esx" } }
         manifest.floors.forEach { floor ->
             readFloor(directory, floor)
@@ -749,19 +750,25 @@ class ProjectRepository(
         return directory
     }
 
-    private fun readManifest(projectDirectory: File): ProjectManifest {
+    /**
+     * [checkDirectoryName] is false only for a restored copy still in its staging directory, whose name is not the project's ID:
+     * the identity is checked again when the copy is in place.
+     */
+    private fun readManifest(projectDirectory: File, checkDirectoryName: Boolean = true): ProjectManifest {
         val file = File(projectDirectory, MANIFEST_FILE)
         require(file.isFile && file.length() <= MAX_MANIFEST_BYTES) { "Project manifest is missing or too large" }
         val json = file.reader().use { JsonParser.parseReader(it).asJsonObject }
         return when (json.get("schemaVersion")?.asInt ?: LEGACY_PROJECT_SCHEMA_VERSION) {
-            PROJECT_SCHEMA_VERSION -> readAndRepairCurrentManifest(projectDirectory, json)
+            PROJECT_SCHEMA_VERSION -> readAndRepairCurrentManifest(projectDirectory, json, checkDirectoryName)
             PREVIOUS_PROJECT_SCHEMA_VERSION -> migrateSchemaTwoManifest(
                 projectDirectory,
-                gson.fromJson(json, SchemaTwoProjectManifest::class.java)
+                gson.fromJson(json, SchemaTwoProjectManifest::class.java),
+                checkDirectoryName
             )
             LEGACY_PROJECT_SCHEMA_VERSION -> migrateLegacyManifest(
                 projectDirectory,
-                gson.fromJson(json, LegacyProjectManifest::class.java)
+                gson.fromJson(json, LegacyProjectManifest::class.java),
+                checkDirectoryName
             )
             else -> throw IllegalArgumentException("Unsupported project schema version")
         }
@@ -769,7 +776,8 @@ class ProjectRepository(
 
     private fun readAndRepairCurrentManifest(
         projectDirectory: File,
-        json: JsonObject
+        json: JsonObject,
+        checkDirectoryName: Boolean
     ): ProjectManifest {
         val parsed = gson.fromJson(json, ProjectManifest::class.java)
         val repairedSourceCompatibility = parsed.sourceCompatibility ?: parsed.baseEsxRelativePath?.let {
@@ -796,7 +804,7 @@ class ProjectRepository(
                 }
             }
         )
-        validateManifest(projectDirectory, repaired)
+        validateManifest(projectDirectory, repaired, checkDirectoryName)
         if (repaired != parsed) writeJsonAtomically(File(projectDirectory, MANIFEST_FILE), repaired)
         return repaired
     }
@@ -806,9 +814,10 @@ class ProjectRepository(
 
     private fun migrateSchemaTwoManifest(
         projectDirectory: File,
-        previous: SchemaTwoProjectManifest
+        previous: SchemaTwoProjectManifest,
+        checkDirectoryName: Boolean
     ): ProjectManifest {
-        require(previous.id == projectDirectory.name) { "Project identity does not match its directory" }
+        require(!checkDirectoryName || previous.id == projectDirectory.name) { "Project identity does not match its directory" }
         val migrated = ProjectManifest(
             id = previous.id,
             title = previous.title,
@@ -831,16 +840,17 @@ class ProjectRepository(
             updatedAt = previous.updatedAt,
             lastOpenedAt = previous.lastOpenedAt
         )
-        validateManifest(projectDirectory, migrated)
+        validateManifest(projectDirectory, migrated, checkDirectoryName)
         writeJsonAtomically(File(projectDirectory, MANIFEST_FILE), migrated)
         return migrated
     }
 
     private fun migrateLegacyManifest(
         projectDirectory: File,
-        legacy: LegacyProjectManifest
+        legacy: LegacyProjectManifest,
+        checkDirectoryName: Boolean
     ): ProjectManifest {
-        require(legacy.id == projectDirectory.name) { "Project identity does not match its directory" }
+        require(!checkDirectoryName || legacy.id == projectDirectory.name) { "Project identity does not match its directory" }
         val mapFile = resolveProjectFile(projectDirectory, legacy.mapRelativePath)
         val surveyFile = File(projectDirectory, LEGACY_SURVEY_FILE)
         require(mapFile.isFile) { "Project map is missing" }
@@ -868,15 +878,15 @@ class ProjectRepository(
             updatedAt = legacy.updatedAt,
             lastOpenedAt = legacy.lastOpenedAt
         )
-        validateManifest(projectDirectory, migrated)
+        validateManifest(projectDirectory, migrated, checkDirectoryName)
         writeJsonAtomically(File(projectDirectory, MANIFEST_FILE), migrated)
         return migrated
     }
 
-    private fun validateManifest(projectDirectory: File, manifest: ProjectManifest): ProjectManifest {
+    private fun validateManifest(projectDirectory: File, manifest: ProjectManifest, checkDirectoryName: Boolean = true): ProjectManifest {
         require(manifest.schemaVersion == PROJECT_SCHEMA_VERSION) { "Unsupported project schema version" }
         require(PROJECT_ID_PATTERN.matches(manifest.id)) { "Invalid project ID" }
-        require(manifest.id == projectDirectory.name) { "Project identity does not match its directory" }
+        require(!checkDirectoryName || manifest.id == projectDirectory.name) { "Project identity does not match its directory" }
         require(manifest.floors.isNotEmpty()) { "Project has no floor plans" }
         require(manifest.floors.size <= MAX_FLOORS) { "The project contains too many floor plans" }
         require(manifest.floors.map(FloorManifest::id).distinct().size == manifest.floors.size) {
