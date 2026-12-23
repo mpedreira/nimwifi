@@ -8,6 +8,7 @@ nimWifi is a personal fork of [WiProber](https://github.com/htechno/WiProber) (M
 - **The roaming trace keeps the seconds around each event.** With the trace enabled, the attempts within 30 s of each cut or AP change are kept (the closest ones if they exceed the limit); before, the first 3 000 attempts were kept, so an event after the first ~25 minutes of a route had none. A route with no events keeps the first attempts as before.
 
 ### Added
+- **Zones of work from a label on planned points.** A point template may carry a `zone` (CSV column or JSON key). The report shows, for each SSID, a table by zone with the points planned, measured, that meet, that fail, inconclusive and pending («Muelle 4: 9 de 12 puntos medidos, 2 fallan y 3 pendientes»), and `wiprober-performance.json` has the same under `zones` in each verdict row (additive). Points without a zone are not in any zone; a zone nobody planned points for is not required. Same criteria in every zone for now.
 - **`rfScanWindows`** in each Continuous session of `wiprober-performance.json`: every RF scan attempt (start, end, outcome), so an event can be set beside the scans around it. Additive; readers that do not know it ignore it.
 
 ## 5.7.0 — 2026-12-23

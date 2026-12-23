@@ -41,6 +41,7 @@ A1,Dock 1,200,160
 - Repeated ids inside the template and points outside the plan are listed on the preview; only the first point with each id is added.
 - `x`/`y` are pixels of the plan the template was made for (`image`; CSV without it: the current plan). If that plan has a different size but the same proportions (±1 %), points are scaled; different proportions are rejected, because the template belongs to another drawing.
 - Points outside the plan are ignored. Ids are derived from the floor and the template `id`, so importing the same template again adds nothing twice.
+- **Zones.** An optional `zone` (JSON `"zone": "Dock 4"`, CSV column `zone`) puts a point in a zone of work (docks, picking, forklift aisles). The report then has a *Por zona* table for each SSID: points planned, measured, that meet the criteria, that fail, inconclusive and pending (planned and not measured yet), also in `wiprober-performance.json` (`zones` in each verdict row, additive). A zone is only its points: one with no planned point does not appear (not required), and one with planned points and none measured shows them all as pending. The criteria are the same for every zone; a profile per zone is not there yet.
 - Planned points are saved with the floor; they are not written to the ESX.
 
 ## Compatibility with external consumers
