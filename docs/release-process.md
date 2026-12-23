@@ -59,6 +59,7 @@ Each artifact has `nimWifi-<version>-debug.apk`, `SHA256SUMS`, `output-metadata.
 | `5.6.0` | 5060099 | 2026-12-22 | release + debug (debug added afterwards) | AP inventory file with manufacturer (OUI) per capture, EXIF rotation of imported plans, docs renamed `nimwifi-*`. Debug APK attached afterwards as for 5.5.1 |
 | `5.7.0` | 5070099 | 2026-12-23 | release + debug | Scanning adapts to the system's scan limit (Stop & Go, Continuous), roaming and second-AP verdicts need evidence, join radios of an AP, APs of other floors, restore of project copies fixed |
 | `5.8.0` | 5080099 | 2026-12-23 | release + debug | Roaming trace kept around each event, `rfScanWindows` in the export, zones of work on planned points with a per-zone summary |
+| `5.9.0` | 5090099 | 2026-12-23 | release + debug | PDF and AutoCAD DXF floor plans (turned into an image when chosen); `.dwg` not supported yet |
 
 What each version changed is in [CHANGELOG.md](../CHANGELOG.md); what changed in the results file is in the history table of [nimwifi-performance.md](nimwifi-performance.md).
 
