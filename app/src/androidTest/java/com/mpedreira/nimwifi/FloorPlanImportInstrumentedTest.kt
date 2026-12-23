@@ -40,7 +40,16 @@ class FloorPlanImportInstrumentedTest {
 
     private fun decode(file: File): Bitmap = BitmapFactory.decodeFile(file.path)
 
-    private fun dark(bitmap: Bitmap) = (0 until bitmap.height step 8).sumOf { y -> (0 until bitmap.width step 8).count { x -> Color.red(bitmap.getPixel(x, y)) < 100 } }
+    /** Dark pixels, every one counted (the lines of a DXF are about 2 px wide: sampling could step over them). */
+    private fun dark(bitmap: Bitmap): Int {
+        val row = IntArray(bitmap.width)
+        var count = 0
+        for (y in 0 until bitmap.height) {
+            bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+            count += row.count { Color.red(it) < 100 }
+        }
+        return count
+    }
 
     @Test fun aPdfPageBecomesAWhiteImageOfTheRightProportionWithItsLines() {
         val source = FloorPlanImport.open(context, fileWith("one.pdf", pdf(1)))
